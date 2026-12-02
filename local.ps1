@@ -279,19 +279,26 @@ if ($NeedsInstall -and $null -eq $NpmCmd) {
 }
 
 if ($NeedsInstall -and -not $CheckOnly) {
-    Write-Host '[SETUP] Installing npm dependencies...' -ForegroundColor Yellow
+    $LockFilePath = Join-Path $RepoRoot 'package-lock.json'
+    $UseCi = Test-Path -LiteralPath $LockFilePath -PathType Leaf
+    $NpmSubCmd = if ($UseCi) { 'ci' } else { 'install' }
+    Write-Host ("[SETUP] Installing npm dependencies (npm {0})..." -f $NpmSubCmd) -ForegroundColor Yellow
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
         Push-Location -LiteralPath $RepoRoot
-        & npm install
+        if ($UseCi) {
+            & npm ci
+        } else {
+            & npm install
+        }
         $npmExit = $LASTEXITCODE
     } finally {
         Pop-Location
         $ErrorActionPreference = $prevEap
     }
     if ($npmExit -ne 0) {
-        Write-Error "npm install failed with exit code $npmExit."
+        Write-Error "npm $NpmSubCmd failed with exit code $npmExit."
         exit $npmExit
     }
     $HasNodeModules = Test-Path -LiteralPath $NodeModulesPath -PathType Container
