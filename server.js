@@ -38,6 +38,7 @@ import features from './src/config/features.js';
 import { notFound, errorHandler, validateCsrf } from './middleware/error.js';
 import { setLocals, rememberMeAuth } from './middleware/auth.js';
 import { originCheck } from './middleware/origin-check.js';
+import { frozenModule } from './middleware/frozen.js';
 
 // ── Telemetry (Prompt 69 — OTel-style observability) ──
 import { telemetryMiddleware, wrapSocketEvent } from './middleware/telemetry.js';
@@ -292,6 +293,9 @@ export async function createApp() {
   const mobileCriticalCss = existsSync(mobileCssFile) ? readFileSync(mobileCssFile, 'utf8') : '';
   app.use((req, res, next) => {
     res.locals.mobileCriticalCss = mobileCriticalCss;
+    // 12/2026: sodda rejim holati — barcha view'lar uchun yagona manba
+    // (muzlatilgan modullar navigatsiyada shu flag orqali ko'rsatiladi)
+    res.locals.simpleMode = features.isEnabled('simpleMode');
     next();
   });
 
@@ -430,6 +434,20 @@ app.get('/health', (req, res) => {
       uptime: process.uptime(),
       timestamp: Date.now(),
     });
+  });
+
+  // ── MUZLATILGAN MODULLAR (12/2026 — user qarori) ───────────────────
+  // Sodda rejim: hozir faqat SAVOLLAR (testlar) + CAST ishlaydi.
+  // Taqdimot/slayd, AI va ilg'or modullar alohida "Muzlatilgan" bo'limga
+  // ko'chirildi va hamma uchun o'chirildi (HTML → 410 sahifa, API → 410 JSON).
+  // Qayta yoqish: FEATURE_SIMPLE_MODE=false.
+  // Prefiks ro'yxati: app.use(path, ...) o'rniga req.path bo'yicha tekshiruv —
+  // '/admin/ai-' kabi yarim-segment prefikslar ham ishonchli ushlanadi.
+  const FROZEN_MODULE_RE = /^\/(?:user\/presentations|user\/api\/presentations|user\/ai-studio|api\/ai|admin\/presentations|admin\/google-slides|admin\/canva|admin\/deck-export|admin\/quiz-deck|admin\/claude|admin\/provider|admin\/resource-reco|admin\/ai-)/;
+  const frozenGuard = frozenModule();
+  app.use((req, res, next) => {
+    if (FROZEN_MODULE_RE.test(req.path)) return frozenGuard(req, res, next);
+    return next();
   });
 
   // ── Routes ──

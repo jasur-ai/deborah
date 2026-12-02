@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('partials/head') %>
+  <style>
+    .frozen-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--deborah-semantic-color-surface-default, #080C1A);}
+    .frozen-page .frozen-box{width:100%;max-width:480px;}
+    .frozen-mark{width:56px;height:56px;margin-bottom:18px;opacity:.95;}
+    .frozen-code{font-family:var(--font-display, 'Manrope', sans-serif);font-size:clamp(2.6rem,8vw,4.5rem);line-height:1;font-weight:800;color:var(--deborah-semantic-color-action-primary, #1746D1);margin-bottom:10px;letter-spacing:-.02em;}
+    .frozen-title{font-size:1.15rem;font-weight:700;color:var(--deborah-semantic-color-text-primary, #F2F4F8);margin-bottom:8px;}
+    .frozen-desc{font-size:.92rem;line-height:1.65;color:var(--deborah-semantic-color-text-secondary, #A8B0C4);margin-bottom:6px;}
+    .frozen-label{font-size:.78rem;color:var(--text-tertiary, #6B7288);margin:6px 0 0;}
+    .frozen-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;}
+    .frozen-actions .btn{min-height:44px;}
+  </style>
+</head>
+<body>
+  <div class="frozen-page">
+    <div class="frozen-box">
+      <img src="/images/brand/evidence-mark.svg" alt="Deborah" class="frozen-mark" width="56" height="56">
+      <div class="frozen-code"><%= typeof status !== 'undefined' ? status : 410 %></div>
+      <h1 class="frozen-title">Bo'lim muzlatilgan</h1>
+      <p class="frozen-desc">Hozir Deborah'da asosiy oqim soddalashtirilgan: <strong>savollar (testlar)</strong> va <strong>Cast</strong> ishlaydi. Bu bo'lim vaqtincha o'chirilgan.</p>
+      <% if (typeof label !== 'undefined' && label) { %>
+        <p class="frozen-label">Bo'lim: <%= label %></p>
+      <% } %>
+      <div class="frozen-actions">
+        <a href="/user/panel" class="btn btn-primary">Panelga qaytish</a>
+        <a href="/user/tests" class="btn btn-secondary">Testlarim</a>
+        <a href="/play" class="btn btn-quiet">Cast'ga qo'shilish</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

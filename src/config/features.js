@@ -46,6 +46,15 @@ const FEATURE_REGISTRY = {
     description: 'Excel question import',
     envVar: 'FEATURE_EXCEL_IMPORT',
   },
+  // ── 12/2026 (user qarori): SODDA REJIM ──
+  // Faqat savollar (testlar) + Cast. Taqdimot/slayd, AI va boshqa ilg'or
+  // modullar alohida "Muzlatilgan" bo'limga ko'chirildi va o'chirildi.
+  // Qayta yoqish: FEATURE_SIMPLE_MODE=false (yoki setOverride('simpleMode', false))
+  simpleMode: {
+    default: true,
+    description: "Sodda rejim: faqat savollar + Cast (ilg'or modullar muzlatilgan)",
+    envVar: 'FEATURE_SIMPLE_MODE',
+  },
   // ── AUTH D-21 §10: gradual rollout flaglari (5% → 25% → 100%) ──
   authMfaRequired: {
     default: false,

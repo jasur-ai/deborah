@@ -251,6 +251,8 @@
         </span>
       </div>
 
+      <% /* 12/2026 (sodda rejim): Taqdimotlar muzlatilgan — karta umuman render qilinmaydi */ %>
+      <% if (!(typeof simpleMode === 'undefined' || simpleMode)) { %>
       <details class="ov-card ov-xpand" id="ov-xpand-pres">
         <summary>
           <span class="ov-card-ic"><%- icon('monitor', 18) %></span>
@@ -274,6 +276,7 @@
           <% } %>
         </div>
       </details>
+      <% } %>
 
       <div class="ov-card ov-card--last">
         <span class="ov-card-ic"><%- icon('clock', 18) %></span>
@@ -502,9 +505,9 @@
   </div>
 
   <!-- Cast Setup Studio (STEP 28 — partial + cast-studio.css)
-       09/2026 (user qarori): VIP bo'lmagan foydalanuvchiga soddalashgan
-       Jonli-viktorina-uslub xona sozlamalari; VIPga to'liq sozlamalar qoladi -->
-  <%- include('../partials/cast-studio', { studioSimple: !(typeof isVip !== 'undefined' && isVip) }) %>
+       12/2026 (user qarori): Cast HAMMA uchun — hammada soddalashtirilgan
+       Jonli-viktorina sozlamalari (studioSimple=true) -->
+  <%- include('../partials/cast-studio', { studioSimple: true }) %>
 
   <script>
     // AUTH A-27: passkey nudge — faqat WebAuthn qo'llab-quvvatlansa va passkey bo'lmasa

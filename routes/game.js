@@ -6,11 +6,33 @@
 import { Router } from 'express';
 import { fb } from '../firebase/admin.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireVip } from '../middleware/vip.js';
 import { CARTOON_CHARS, GAME_SETTINGS, DB_PATHS } from '../utils/constants.js';
 import { normalizeQuestion } from '../utils/helpers.js';
 
 const router = Router();
+
+/**
+ * Raw savolni host-o'yin formatiga keltiradi.
+ * 12/2026: mock/pre seed'lari `options: ['A','B']` + `correct: 0` shaklida
+ * (cast normalizer ham shu shaklni qo'llaydi), eski builder esa
+ * `options: [{text,isCorrect}]` beradi — ikkalasi ham qo'llab-quvvatlanadi.
+ */
+function normalizeGameQuestion(q) {
+  const opts = Array.isArray(q?.options) ? q.options : [];
+  const strings = opts.map((o) => (o && typeof o === 'object') ? String(o.text ?? '') : String(o ?? ''));
+  let correctIdx = typeof q?.correct === 'number' ? q.correct : (Array.isArray(q?.correct) ? q.correct[0] : -1);
+  if (!(correctIdx >= 0 && correctIdx < strings.length)) {
+    correctIdx = opts.findIndex((o) => o && typeof o === 'object' && o.isCorrect);
+  }
+  if (!(correctIdx >= 0 && correctIdx < strings.length)) correctIdx = 0;
+  return {
+    text: q?.text || '',
+    options: strings,
+    correct: correctIdx,
+    is_double: !!q?.is_double,
+    explanation: q?.explanation || '',
+  };
+}
 
 /**
  * Load questions from Firebase based on source type
@@ -57,17 +79,7 @@ async function loadGameQuestions(source, key, chunk) {
         const selectedChunk = chunk ? chunks.find(c => c.id === chunk) : chunks[0];
         if (selectedChunk) {
           const rawQs = selectedChunk.questions || [];
-          questions = rawQs.map(q => {
-            const opts = q.options || [];
-            const strings = opts.map(o => o.text || '');
-            const correctIdx = opts.findIndex(o => o.isCorrect);
-            return {
-              text: q.text || '',
-              options: strings,
-              correct: correctIdx >= 0 ? correctIdx : 0,
-              is_double: false
-            };
-          });
+          questions = rawQs.map(normalizeGameQuestion);
           testName = `PRE: ${data.title} — ${selectedChunk.name}`;
         }
       }
@@ -84,25 +96,12 @@ async function loadGameQuestions(source, key, chunk) {
   return { questions, testName };
 }
 
-// ── VIP gate: mock/pre manbalarini HOST qilish — faqat TEACHER/ADMIN + VIP ──
-// Foydalanuvchi qarori 2026-08-26: user-VIP va teacher-VIP BIR XIL EMAS.
-// Talaba VIP = panel'da mock/pre kutubxonasi (routes/user.js /panel).
-// Teacher VIP = mock/pre manbasidan o'yin HOST qilish (bu yer). VIP talaba
-// /host'ga ursa — 404 (yashirin, vip.js paradigmasi).
-function vipGateForMockPre(req, res, next) {
-  const { source } = req.query;
-  if (source === 'mock' || source === 'pre') {
-    const role = req.session?.user?.role;
-    if (role !== 'teacher' && role !== 'admin') {
-      return res.status(404).render('error', { title: '404', message: 'Sahifa topilmadi', status: 404 });
-    }
-    return requireVip(req, res, next);
-  }
-  next();
-}
+// 12/2026 (user qarori): mock/pre host qilish HAMMA uchun ochiq.
+// Eski VIP/teacher sharti olib tashlandi — Cast va mashq to'plamlari
+// VIP ham, oddiy foydalanuvchi ham bir xil ishlatadi.
 
 // ── Host Game Page (with test data from query params) ──
-router.get('/host', requireAuth, vipGateForMockPre, async (req, res) => {
+router.get('/host', requireAuth, async (req, res) => {
   const { testName: tn, source, key, chunk, time, type, auto } = req.query;
   
   let questions = [];
@@ -149,6 +148,9 @@ router.get('/play', async (req, res) => {
           title: 'Deborah — O\'yinga Kirish',
           characters: CARTOON_CHARS,
           initialCode: code,
+          // 12/2026: view `?castMiss=1` ni ham, shu lokalni ham o'qiydi —
+          // avval xabar hech qachon ko'rinmasdi (route qiymatni uzatmasdi).
+          castMiss: 1,
         });
       }
       if (sessionId) {

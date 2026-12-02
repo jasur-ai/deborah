@@ -7,7 +7,7 @@ import { Router } from 'express';
 import crypto from 'crypto';
 import { fb } from '../firebase/admin.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireVip, isCurrentUserVip } from '../middleware/vip.js';
+import { isCurrentUserVip } from '../middleware/vip.js';
 import { DB_PATHS, GAME_SETTINGS, CARTOON_CHARS } from '../utils/constants.js';
 import { normalizeQuestion } from '../utils/helpers.js';
 // AUTH B-01: users final schema — /api/me DTO (public/private, PII minimal).
@@ -929,13 +929,9 @@ async function loadPracticeQuestions(req, res) {
     return { err: res.status(404).json({ ok: false, error: 'not_found' }) };
   }
   if (source === 'mock' || source === 'pre') {
-    // Faqat VIP (imtihonga tayyorlanish to'plamlari — S22 qarori)
-    const vipSnap = await fb.get(`users/${user.safeKey}/isVip`);
-    const isVip = vipSnap.exists() && vipSnap.val() === true;
-    const isStaff = ['teacher', 'admin', 'board'].includes(user.role);
-    if (!isVip && !isStaff) {
-      return { err: res.status(403).json({ ok: false, error: 'vip_required' }) };
-    }
+    // 12/2026 (user qarori): mashq to'plamlari HAMMA uchun ochiq —
+    // VIP cheklovi olib tashlandi (Cast ham hamma uchun).
+    // Xavfsizlik: source.key yuqorida whitelist'dan o'tgan.
     if (source === 'mock') {
       const snap = await fb.get(`mock_fans/${key}`);
       if (!snap.exists()) return { err: res.status(404).json({ ok: false, error: 'not_found' }) };

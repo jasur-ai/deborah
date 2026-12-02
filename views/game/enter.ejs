@@ -332,7 +332,10 @@
     }
     // BUG-020: cast kodi yuborilgan lekin sessiya topilmadi — jim o'yin formasi
     // o'rniga aniq xabar (avval foydalanuvchi hech narsa tushunmasdi)
-    const castMiss = new URLSearchParams(location.search).get('castMiss');
+    // 12/2026: server endi `castMiss` lokalini ham beradi (avval faqat URL'dan
+    // o'qilardi va route qiymat uzatmagani uchun xabar ko'rinmasdi).
+    const castMissFlag = <%- JSON.stringify(typeof castMiss !== 'undefined' && castMiss ? 1 : 0) %>;
+    const castMiss = castMissFlag ? String(castMissFlag) : new URLSearchParams(location.search).get('castMiss');
     if (castMiss) {
       showMsg('code-msg', 'Cast kodi topilmadi yoki sessiya hozir tayyorlanmoqda — kodni tekshirib, bir necha soniyadan keyin qayta urinib ko\'ring.');
     }

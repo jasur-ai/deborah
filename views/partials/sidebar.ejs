@@ -19,6 +19,8 @@ const _roleLabel = (_sb && _sb[_roleKey])
   ? _sb[_roleKey]
   : ((typeof roleLabel !== 'undefined' && roleLabel) ? roleLabel : ({ admin: 'Administrator', teacher: "O'qituvchi", student: 'Talaba', proctor: 'Proktor', marker: 'Baholovchi', board: "Hay'at" })[_role] || 'Talaba');
 const _nav = (typeof navItems !== 'undefined' && navItems) ? navItems : null;
+// 12/2026: sodda rejim — ilg'or modullar "Muzlatilgan" bo'limida
+const _simpleMode = (typeof simpleMode === 'undefined') ? true : !!simpleMode;
 const _isActive = (href) => {
   if (!href || href === '/') return _active === href;
   return _active === href || _active.indexOf(href) === 0;
@@ -87,15 +89,15 @@ const _nT = (k, fb) => {
       <a href="/admin/marking" class="shell-nav-link<%= _isActive('/admin/marking') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('checkCircle', 16) %></span><span>Marking</span></a>
       <a href="/admin/board" class="shell-nav-link<%= _isActive('/admin/board') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('award', 16) %></span><span>Board Ratification</span></a>
       <a href="/admin/consideration" class="shell-nav-link<%= _isActive('/admin/consideration') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('alertTriangle', 16) %></span><span>Consideration</span></a>
-      <a href="/admin/ai-question-gen" class="shell-nav-link<%= _isActive('/admin/ai-question-gen') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('info', 16) %></span><span>AI Question Gen</span></a>
-      <div class="shell-nav-sec">AI</div>
+      <div class="shell-nav-sec">Muzlatilgan — AI</div>
+      <a href="/admin/ai-question-gen" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('info', 16) %></span><span>AI Question Gen</span></a>
       <a href="/admin/ai-grading" class="shell-nav-link<%= _isActive('/admin/ai-grading') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('cpu', 16) %></span><span>AI Grading</span></a>
       <a href="/admin/ai-mlops" class="shell-nav-link<%= _isActive('/admin/ai-mlops') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('layers', 16) %></span><span>AI MLOps</span></a>
       <a href="/admin/ai-checkpoint" class="shell-nav-link<%= _isActive('/admin/ai-checkpoint') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('shieldCheck', 16) %></span><span>AI Checkpoint</span></a>
       <a href="/admin/claude" class="shell-nav-link<%= _isActive('/admin/claude') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span>Claude</span></a>
       <a href="/admin/provider" class="shell-nav-link<%= _isActive('/admin/provider') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('settings', 16) %></span><span>AI Provider</span></a>
       <a href="/admin/resource-reco" class="shell-nav-link<%= _isActive('/admin/resource-reco') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('search', 16) %></span><span>Resource Reco</span></a>
-      <div class="shell-nav-sec">Taqdimot & Eksport</div>
+      <div class="shell-nav-sec">Muzlatilgan — Taqdimot & Eksport</div>
       <a href="/admin/presentations" class="shell-nav-link<%= _isActive('/admin/presentations') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('play', 16) %></span><span>Presentation</span></a>
       <a href="/admin/canva" class="shell-nav-link<%= _isActive('/admin/canva') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('gift', 16) %></span><span>Canva</span></a>
       <a href="/admin/google-slides" class="shell-nav-link<%= _isActive('/admin/google-slides') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('play', 16) %></span><span>Google Slides</span></a>
@@ -128,8 +130,6 @@ const _nT = (k, fb) => {
       <div class="shell-nav-sec"><%= _st('secTools', 'Asboblar') %></div>
       <a href="/user/tests" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('book', 16) %></span><span><%= _st('myTests', 'Testlarim') %></span></a>
       <a href="/user/create-test" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('plus', 16) %></span><span><%= _st('newTest', 'Yangi test') %></span></a>
-      <a href="/user/presentations" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('presentations', 'Taqdimotlar') %></span></a>
-      <a href="/user/ai-studio" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span>AI Studiya</span></a>
     <% } else if (_role === 'student') { %>
       <% /* 09/2026: Portfolio bo'limi olib tashlandi (foydalanuvchi qarori).
              'Ish maydoni' bo'limi ichida workspace (Panelim) turadi; Xavfsizlik Akkaunt'ga o'tdi. */ %>
@@ -137,10 +137,6 @@ const _nT = (k, fb) => {
       <a href="/user/panel" class="shell-nav-link<%= _active === 'panel' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('grid', 16) %></span><span><%= _st('myPanel', 'Ish maydonim') %></span></a>
       <% /* C4-10: Testlar alohida bo'lim — Taqdimotlar kabi (panel = umumiy ko'rinish) */ %>
       <a href="/user/tests" class="shell-nav-link<%= _active === 'tests' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('fileText', 16) %></span><span><%= _st('myTests', 'Testlar') %></span></a>
-      <% /* 09/2026: Taqdimotlar bo'limi — Google Slides/Canva uslubi, sayt ichida */ %>
-      <a href="/user/presentations" class="shell-nav-link<%= _active === 'presentations' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('presentations', 'Taqdimotlar') %></span></a>
-      <% /* 09/2026 user qarori: AI Studiya hamma userlarga (oddiy/VIP/teacher) */ %>
-      <a href="/user/ai-studio" class="shell-nav-link<%= _active === 'ai-studio' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span><%= _st('aiStudio', 'AI Studiya') %></span></a>
     <% } else if (_role === 'proctor') { %>
       <div class="shell-nav-sec"><%= _st('roleProctor', 'Proktor') %></div>
       <a href="/proctor" class="shell-nav-link<%= _active === 'monitor' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('liveMonitor', 'Jonli monitoring') %></span></a>
@@ -156,6 +152,19 @@ const _nT = (k, fb) => {
       <a href="/board" class="shell-nav-link<%= _active === 'ratify' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('award', 16) %></span><span><%= _st('ratification', 'Ratifikatsiya') %></span></a>
       <a href="/admin/board" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('shield', 16) %></span><span>Board</span></a>
       <a href="/admin/grading" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('trendUp', 16) %></span><span>Grading</span></a>
+    <% } %>
+    <% /* 12/2026 (user qarori): ilg'or modullar alohida "Muzlatilgan" bo'limida.
+           Hozir faqat savollar (testlar) + Cast asosiy oqimda qoladi. */ %>
+    <% if (_role === 'student' || _role === 'teacher') { %>
+      <% if (_simpleMode) { %>
+        <div class="shell-nav-sec">Muzlatilgan</div>
+        <a href="/user/presentations" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span>Taqdimotlar</span><span class="shell-nav-frozen-chip">muzlatilgan</span></a>
+        <a href="/user/ai-studio" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span>AI Studiya</span><span class="shell-nav-frozen-chip">muzlatilgan</span></a>
+      <% } else { %>
+        <div class="shell-nav-sec"><%= _st('secTools', 'Asboblar') %></div>
+        <a href="/user/presentations" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('presentations', 'Taqdimotlar') %></span></a>
+        <a href="/user/ai-studio" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span><%= _st('aiStudio', 'AI Studiya') %></span></a>
+      <% } %>
     <% } %>
     <div class="shell-nav-sec"><%= _st('secAccount', 'Akkaunt') %></div>
     <a href="/user/profile" class="shell-nav-link<%= _isActive('/user/profile') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('user', 16) %></span><span><%= _st('myProfile', 'Profilim') %></span></a>
