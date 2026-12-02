@@ -34,6 +34,10 @@
     'auth.userInvalid':'2–50 belgi: lotin harflari, raqam, . _ -',
     'auth.passHint':'Kamida 8 belgi — harf va raqam',
     'auth.role':'Rolingiz','auth.roleStudent':'Talaba','auth.roleTeacher':"O'qituvchi",'auth.teacherLink':"O'qituvchi uchun to'liq ariza →",'auth.applyTeacher':"O'qituvchi arizasi berish →",
+    'auth.tabApply':'Ariza yuborish','auth.inviteCode':'Taklif kodi (ixtiyoriy)','auth.applySubmit':'Ariza yuborish','auth.inviteSubmit':'Taklif orqali kirish',
+    'auth.applyHint':"Taklif kodisiz arizangiz adminga yuboriladi — natija emailga boradi.",
+    'auth.inviteHint':"Taklif kodi kiritildi — hisob darhol faollashadi.",
+    'auth.applyDone':"Arizangiz adminga yuborildi. Natija email manzilingizga yuboriladi.",
     'err.net':'Tarmoq xatosi — qayta urinib ko\'ring',
     'err.wait':'Bir necha soniya kuting...','auth.or':'yoki email bilan',
     'auth.name':'Ism va familiya','auth.email':'Email','auth.pass':'Parol',
@@ -159,6 +163,10 @@
     'auth.userInvalid':'2–50 белги: лотин ҳарфлари, рақам, . _ -',
     'auth.passHint':'Камида 8 белги — ҳарф ва рақам',
     'auth.role':'Ролингиз','auth.roleStudent':'Талаба','auth.roleTeacher':'Ўқитувчи','auth.teacherLink':"Ўқитувчи учун тўлиқ ариза →",'auth.applyTeacher':"Ўқитувчи аризаси бериш →",
+    'auth.tabApply':'Ариза юбориш','auth.inviteCode':'Таклиф коди (ихтиёрий)','auth.applySubmit':'Ариза юбориш','auth.inviteSubmit':'Таклиф орқали кириш',
+    'auth.applyHint':"Таклиф кодисиз аризангиз админга юборилади — натижа emailга боради.",
+    'auth.inviteHint':"Таклиф коди киритилди — ҳисоб дарҳол фаоллашади.",
+    'auth.applyDone':"Аризангиз админга юборилди. Натижа email манзилингизга юборилади.",
     'err.net':'Тармоқ хатоси — қайта уриниб кўринг',
     'err.wait':'Бир неча сония кутинг...','auth.or':'ёки email билан',
     'auth.name':'Исм ва фамилия','auth.email':'Email','auth.pass':'Парол',
@@ -281,6 +289,10 @@
     'auth.userInvalid':'2–50 символов: латиница, цифры, . _ -',
     'auth.passHint':'Минимум 8 символов — буквы и цифры',
     'auth.role':'Ваша роль','auth.roleStudent':'Студент','auth.roleTeacher':'Преподаватель','auth.teacherLink':'Полная заявка преподавателя →','auth.applyTeacher':'Подать заявку преподавателя →',
+    'auth.tabApply':'Подать заявку','auth.inviteCode':'Код приглашения (необязательно)','auth.applySubmit':'Отправить заявку','auth.inviteSubmit':'Войти по приглашению',
+    'auth.applyHint':'Без кода приглашения заявка отправляется администратору — результат придёт на email.',
+    'auth.inviteHint':'Код приглашения указан — доступ откроется сразу.',
+    'auth.applyDone':'Заявка отправлена администратору. Результат придёт на ваш email.',
     'err.net':'Ошибка сети — попробуйте ещё раз',
     'err.wait':'Подождите несколько секунд...','auth.or':'или по email',
     'auth.name':'Имя и фамилия','auth.email':'Email','auth.pass':'Пароль',
@@ -405,6 +417,10 @@
     'auth.userInvalid':'2–50 chars: letters, digits, . _ -',
     'auth.passHint':'At least 8 characters — letters and digits',
     'auth.role':'Your role','auth.roleStudent':'Student','auth.roleTeacher':'Teacher','auth.teacherLink':'Full teacher application →','auth.applyTeacher':'Apply as teacher →',
+    'auth.tabApply':'Apply','auth.inviteCode':'Invite code (optional)','auth.applySubmit':'Submit application','auth.inviteSubmit':'Join with invite',
+    'auth.applyHint':'Without an invite code your application goes to the admin — result will be emailed.',
+    'auth.inviteHint':'Invite code entered — account activates immediately.',
+    'auth.applyDone':'Application sent to admin. The result will be sent to your email.',
     'err.net':'Network error — please retry',
     'err.wait':'Please wait a few seconds...','auth.or':'or with email',
     'auth.name':'Full name','auth.email':'Email','auth.pass':'Password',
@@ -510,7 +526,7 @@
     document.querySelectorAll('.lang button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-lang')===lang);});
     try{localStorage.setItem('deborah-lang',lang);}catch(e){}
     /* Real formalar: hidden lang sinxron */
-    ['loginLang','regLang'].forEach(function(id){var i=document.getElementById(id);if(i)i.value=lang;});
+    ['loginLang','regLang','applyLang'].forEach(function(id){var i=document.getElementById(id);if(i)i.value=lang;});
   }
   function applyTheme(t){
     /* DeborahTheme engine (theme-core.js) — yagona haqiqat manbai (S07) */
@@ -546,37 +562,44 @@
   var joinErr=document.getElementById('joinErr');
   var joinGo=document.getElementById('joinGo');
   var joinMsg=document.getElementById('joinMsg');
-  function openJoin(){joinOv.classList.add('open');joinCode.value='';joinErr.classList.remove('show');joinMsg.classList.remove('show');joinGo.style.display='inline-block';setTimeout(function(){joinCode.focus();},80);}
-  function closeJoin(){joinOv.classList.remove('open');}
-  document.getElementById('joinClose').addEventListener('click',closeJoin);
-  joinOv.addEventListener('click',function(e){if(e.target===joinOv)closeJoin();});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&joinOv.classList.contains('open'))closeJoin();});
-  joinCode.addEventListener('input',function(){
-    /* BUG-049: cast kodlari A-Z2-9 (6 belgi) — faqat raqam emas */
-    joinCode.value=joinCode.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7);
-    joinErr.classList.remove('show');
-  });
-  joinGo.addEventListener('click',function(){
-    var v=joinCode.value.trim().toUpperCase();
-    if(!/^[A-Z0-9]{5,6}$/.test(v)){joinErr.classList.add('show');joinCode.focus();return;}
-    joinErr.classList.remove('show');
-    joinMsg.classList.add('show');
-    joinMsg.querySelector('.ok').style.display='none';
-    joinMsg.querySelector('.load').style.display='flex';
-    /* REAL: cast sessiyasiga o'tish */
-    window.location.href='/play?code='+encodeURIComponent(v);
-  });
+  var joinCloseBtn=document.getElementById('joinClose');
+  function openJoin(){if(!joinOv||!joinCode||!joinErr||!joinMsg||!joinGo)return;joinOv.classList.add('open');joinCode.value='';joinErr.classList.remove('show');joinMsg.classList.remove('show');joinGo.style.display='inline-block';setTimeout(function(){joinCode.focus();},80);}
+  function closeJoin(){if(joinOv)joinOv.classList.remove('open');}
+  if(joinCloseBtn)joinCloseBtn.addEventListener('click',closeJoin);
+  if(joinOv)joinOv.addEventListener('click',function(e){if(e.target===joinOv)closeJoin();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&joinOv&&joinOv.classList.contains('open'))closeJoin();});
+  if(joinCode&&joinErr){
+    joinCode.addEventListener('input',function(){
+      /* BUG-049: cast kodlari A-Z2-9 (6 belgi) — faqat raqam emas */
+      joinCode.value=joinCode.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7);
+      joinErr.classList.remove('show');
+    });
+  }
+  if(joinGo&&joinCode&&joinErr&&joinMsg){
+    joinGo.addEventListener('click',function(){
+      var v=joinCode.value.trim().toUpperCase();
+      if(!/^[A-Z0-9]{5,6}$/.test(v)){joinErr.classList.add('show');joinCode.focus();return;}
+      joinErr.classList.remove('show');
+      joinMsg.classList.add('show');
+      joinMsg.querySelector('.ok').style.display='none';
+      joinMsg.querySelector('.load').style.display='flex';
+      /* REAL: cast sessiyasiga o'tish */
+      window.location.href='/play?code='+encodeURIComponent(v);
+    });
+  }
   document.querySelectorAll('a[href="#cast"]').forEach(function(a){
     a.addEventListener('click',function(e){e.preventDefault();openJoin();});
   });
   /* Hamburger menyu */
   var hbtn=document.getElementById('hbtn'),hmenu=document.getElementById('hmenu');
-  hbtn.addEventListener('click',function(e){e.stopPropagation();var open=hmenu.classList.toggle('open');hbtn.setAttribute('aria-expanded',open?'true':'false');});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'){hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');}});
-  document.addEventListener('click',function(e){
-    if(!hmenu.contains(e.target)&&e.target!==hbtn)hmenu.classList.remove('open');
-  });
-  hmenu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){hmenu.classList.remove('open');});});
+  if(hbtn&&hmenu){
+    hbtn.addEventListener('click',function(e){e.stopPropagation();var open=hmenu.classList.toggle('open');hbtn.setAttribute('aria-expanded',open?'true':'false');});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');}});
+    document.addEventListener('click',function(e){
+      if(!hmenu.contains(e.target)&&e.target!==hbtn)hmenu.classList.remove('open');
+    });
+    hmenu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){hmenu.classList.remove('open');});});
+  }
 
 
   /* ═══ REAL: Providerlar (Google) ═══ */
@@ -597,19 +620,78 @@
     });
   });
 
-  function L(){return I18N[document.documentElement.getAttribute('lang')]||I18N.uz;}
+  function L(){var al=(document.documentElement.getAttribute('lang')||'uz').toLowerCase();return I18N[al]||I18N.uz;}
+
+  /* ═══ Tabs: Kirish <-> Ariza yuborish (/ustoz) & Kirish <-> Register (cast-landing) ═══ */
+  var tabBtns=document.querySelectorAll('.tabs button[data-tab]');
+  var fLoginEl=document.getElementById('fLogin');
+  var fRegEl=document.getElementById('fReg');
+  var fApplyEl=document.getElementById('fTeacherApply');
+  if(tabBtns.length&&fLoginEl){
+    tabBtns.forEach(function(b){
+      b.addEventListener('click',function(){
+        var tab=b.getAttribute('data-tab');
+        tabBtns.forEach(function(x){
+          var active=(x===b);
+          x.classList.toggle('on',active);
+          if(x.hasAttribute('aria-selected'))x.setAttribute('aria-selected',active?'true':'false');
+        });
+        var showLogin=(tab==='login');
+        fLoginEl.hidden=!showLogin;
+        fLoginEl.style.display=showLogin?'':'none';
+        if(fRegEl){
+          var showReg=(tab==='reg');
+          fRegEl.hidden=!showReg;
+          fRegEl.style.display=showReg?'':'none';
+        }
+        if(fApplyEl){
+          var showApply=(tab==='apply');
+          fApplyEl.hidden=!showApply;
+          fApplyEl.style.display=showApply?'':'none';
+        }
+      });
+    });
+  }
+
+  /* Live username check helper (fReg va fTeacherApply uchun) */
+  function bindUsernameCheck(inputId,hintId){
+    var inp=document.getElementById(inputId);
+    var hint=document.getElementById(hintId);
+    if(!inp||!hint)return;
+    var timer=null;
+    inp.addEventListener('input',function(){
+      clearTimeout(timer);
+      var v=inp.value.trim();
+      if(!v){hint.textContent='';hint.className='fld-hint';return;}
+      timer=setTimeout(function(){
+        var d=L();
+        fetch('/user/login/username-check?username='+encodeURIComponent(v),{credentials:'same-origin'})
+          .then(function(r){return r.json();})
+          .then(function(j){
+            if(j&&j.ok){hint.textContent=d['auth.userFree'];hint.className='fld-hint ok';}
+            else if(j&&j.reason==='taken'){hint.textContent=d['auth.userTaken'];hint.className='fld-hint err';}
+            else if(j&&j.reason==='reserved'){hint.textContent=d['auth.userReserved'];hint.className='fld-hint err';}
+            else{hint.textContent=d['auth.userInvalid'];hint.className='fld-hint err';}
+          })
+          .catch(function(){});
+      },350);
+    });
+  }
+  bindUsernameCheck('rUser','rUserHint');
+  bindUsernameCheck('taUser','taUserHint');
 
   /* ═══ REAL: fetch submit (X-Landing JSON rejimi) — xato JOYIDA, 2-panel YO'Q ═══ */
   function submitAuth(formId,msgId,preCb){
     var form=document.getElementById(formId);
     var msg=document.getElementById(msgId);
+    if(!form||!msg)return;
     var btn=form.querySelector('.auth-submit');
     form.addEventListener('submit',function(e){
       e.preventDefault();
       var d=L();
       if(preCb&&preCb(d)===false){return;}
       btn.disabled=true;var old=btn.innerHTML;btn.textContent=d['err.wait']||'...';
-      msg.classList.remove('show');
+      msg.classList.remove('show','err');
       fetch(form.getAttribute('action'),{
         method:'POST',
         headers:{'content-type':'application/x-www-form-urlencoded','X-Landing':'1'},
@@ -619,13 +701,93 @@
         .then(function(r){
           if(r.j&&r.j.ok&&r.j.redirect){window.location.href=r.j.redirect;return;}
           msg.textContent=(r.j&&r.j.error)||d['err.net'];
-          msg.classList.add('show');
+          msg.classList.add('show','err');
         })
-        .catch(function(){msg.textContent=d['err.net'];msg.classList.add('show');})
+        .catch(function(){msg.textContent=d['err.net'];msg.classList.add('show','err');})
         .then(function(){btn.disabled=false;btn.innerHTML=old;});
     });
   }
   submitAuth('fLogin','doneLogin');
+  if(fRegEl){submitAuth('fReg','doneReg');}
+
+  /* ═══ /ustoz: O'qituvchi arizasi + Taklif kodi (/api/ustoz/apply) ═══ */
+  if(fApplyEl){
+    var taInvite=document.getElementById('taInvite');
+    var taInviteHint=document.getElementById('taInviteHint');
+    var taSubmitBtn=document.getElementById('taSubmitBtn');
+    var taDone=document.getElementById('doneApply');
+    function syncInviteMode(){
+      var d=L();
+      var hasCode=!!(taInvite&&taInvite.value.trim());
+      if(taSubmitBtn){
+        taSubmitBtn.textContent=hasCode?(d['auth.inviteSubmit']||'Taklif orqali kirish'):(d['auth.applySubmit']||'Ariza yuborish');
+      }
+      if(taInviteHint){
+        taInviteHint.textContent=hasCode?(d['auth.inviteHint']||''):(d['auth.applyHint']||'');
+        taInviteHint.className='fld-hint'+(hasCode?' ok':'');
+      }
+    }
+    if(taInvite){
+      taInvite.addEventListener('input',function(){
+        taInvite.value=taInvite.value.toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,32);
+        syncInviteMode();
+      });
+    }
+    fApplyEl.addEventListener('submit',function(e){
+      e.preventDefault();
+      var d=L();
+      var csrfEl=fApplyEl.querySelector('input[name="_csrf"]');
+      var csrf=csrfEl?csrfEl.value:'';
+      var fd=new FormData(fApplyEl);
+      var payload={
+        name:String(fd.get('name')||'').trim(),
+        email:String(fd.get('email')||'').trim(),
+        username:String(fd.get('username')||'').trim(),
+        password:String(fd.get('password')||''),
+        inviteCode:String(fd.get('inviteCode')||'').trim(),
+        website:String(fd.get('website')||''),
+        lang:String(fd.get('lang')||'uz')
+      };
+      taSubmitBtn.disabled=true;
+      taSubmitBtn.textContent=d['err.wait']||'...';
+      taDone.classList.remove('show','err');
+      fetch('/api/ustoz/apply',{
+        method:'POST',
+        headers:{'content-type':'application/json','X-CSRF-Token':csrf},
+        body:JSON.stringify(payload),
+        credentials:'same-origin'
+      }).then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});})
+        .then(function(r){
+          if(r.j&&r.j.ok&&r.j.redirect){
+            taDone.textContent=r.j.message||'Muvaffaqiyatli! Yo\'naltirilmoqda...';
+            taDone.classList.remove('err');
+            taDone.classList.add('show');
+            window.location.href=r.j.redirect;
+            return;
+          }
+          if(r.j&&r.j.ok){
+            taDone.textContent=r.j.message||d['auth.applyDone'];
+            taDone.classList.remove('err');
+            taDone.classList.add('show');
+            fApplyEl.reset();
+            var uHint=document.getElementById('taUserHint');
+            if(uHint){uHint.textContent='';uHint.className='fld-hint';}
+            return;
+          }
+          taDone.textContent=(r.j&&r.j.error)||d['err.net'];
+          taDone.classList.add('show','err');
+        })
+        .catch(function(){
+          taDone.textContent=d['err.net'];
+          taDone.classList.add('show','err');
+        })
+        .then(function(){
+          taSubmitBtn.disabled=false;
+          syncInviteMode();
+        });
+    });
+  }
+  window.__ustozAuthInit=true;
 
   /* ═══ Tema — yumshoq o'tish (DeborahTheme engine) ═══ */
   var fx=document.getElementById('modeFx');
@@ -818,23 +980,25 @@
   var runner=document.getElementById('runner');
   var checks=document.querySelectorAll('.j-check');
   var cards=document.querySelectorAll('.j-card');
-  var totalLen=route?route.getTotalLength():0;
-  if(totalLen){gold.style.strokeDasharray=totalLen;gold.style.strokeDashoffset=totalLen;}
+  var totalLen=(route&&typeof route.getTotalLength==='function')?route.getTotalLength():0;
+  if(totalLen&&gold){gold.style.strokeDasharray=totalLen;gold.style.strokeDashoffset=totalLen;}
   function onScroll(){
-    if(!route||!svg)return;
+    if(!route||!svg||!totalLen||typeof route.getPointAtLength!=='function')return;
     var r=svg.getBoundingClientRect(),vh=window.innerHeight;
     var p=Math.min(Math.max((vh*.6-r.top)/(r.height+vh*.3),0),1);
     var pt=route.getPointAtLength(totalLen*p);
-    runner.setAttribute('transform','translate('+pt.x+','+pt.y+')');
-    runner.style.opacity=(p>.02&&p<.98)?1:0;
-    gold.style.strokeDashoffset=totalLen*(1-p);
+    if(runner){
+      runner.setAttribute('transform','translate('+pt.x+','+pt.y+')');
+      runner.style.opacity=(p>.02&&p<.98)?1:0;
+    }
+    if(gold)gold.style.strokeDashoffset=totalLen*(1-p);
     checks.forEach(function(c,i){
       c.classList.toggle('on',p>=(i+.5)/checks.length-.04);
       var card=cards[i];
       if(card){card.style.borderColor=(p>=(i+.5)/checks.length-.1&&p<=(i+.5)/checks.length+.14)?'var(--line2)':'';}
     });
   }
-  if(svg){window.addEventListener('scroll',onScroll,{passive:true});onScroll();}
+  if(svg&&totalLen){window.addEventListener('scroll',onScroll,{passive:true});onScroll();}
 
   /* ═══ S33: Signal panel — mosaic + countUp ═══ */
   function mosaic(el,dist){

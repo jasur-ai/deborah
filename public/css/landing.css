@@ -452,3 +452,7 @@ input#rUser.err{border-color:#c98a5c}
   .logo-word { font-size: .82rem; letter-spacing: .34em; }
   .btn-gold, .btn { min-height: 44px; font-size: .92rem; }
 }
+
+.hp-field{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ta-pw-wrap{display:block;position:relative}
+.ta-invite-inp{text-transform:uppercase;letter-spacing:.08em;font-family:'IBM Plex Mono',Consolas,monospace}

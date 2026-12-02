@@ -316,31 +316,12 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
       return res.status(409).json({ ok: false, error: decide.error, role: decide.role });
     }
 
-    // Xabar (A-19 §11): email/Telegram infra P2 — hozircha user record + audit
+    // Xabar (A-19 §11): user record + email
     await fb.set(`users/${userId}/notification_last`, {
       type: 'teacher_approved',
       message: 'Tabriklaymiz, o\'qituvchi sifatida tasdiqlandingiz!',
       at: now,
     }).catch(() => {});
-
-    // AUTH A-23: teacher_approved email (user email bo'lsa; fire-and-forget).
-    // Admin tasdiqlashi orqali email tasdiqlanadi — email_verified shu yerda
-    // (keyingi blokda) true qilinadi, shuning uchun yuborish uchun faqat email
-    // tekshiriladi.
-    const userSnap = await fb.get(`users/${userId}`);
-    const uData = userSnap.exists() ? userSnap.val() : {};
-    if (uData.email) {
-      const { renderTeacherApproved } = await import('../../src/modules/email/templates.js');
-      const { sendEmail } = await import('../../src/modules/email/provider.js');
-      const tpl = renderTeacherApproved({ username: uData.username || userId, lang: uData.lang || 'uz' });
-      await sendEmail({
-        to: uData.email,
-        subject: tpl.subject,
-        html: tpl.html,
-        text: tpl.text,
-        tag: 'teacher_approved',
-      }).catch((err) => console.warn('[email:teacher_approved] send failed:', err?.message || err));
-    }
 
     // AUTH B-25 §06: rol o'zgarganda (teacher_pending → teacher) eski sessiyalar
     // revoke — pending holatida ochilgan sessiyalar yangi rolni bilmaydi.
@@ -348,55 +329,85 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
       await revokeByUser(userId, { reason: 'teacher_approve' });
     } catch (_) { /* non-critical */ }
 
-    // ── O'qituvchi akkaunti: login = email oldincha qismi ──
-    // Ariza faqat yuborilgan (registerdan o'tilmagan), shuning uchun akkaunt
-    // shu yerda yaratiladi: login = email local part, parol = username123 (hash).
-    let login = null, shownPassword = null;
-    try {
-      const uSnap = await fb.get(`users/${userId}`);
-      const uData = uSnap.exists() ? uSnap.val() : {};
-      const email = uData.email || '';
-      const emailLocal = String(email).split('@')[0] || uData.username || userId;
-      login = emailLocal.replace(/[^a-zA-Z0-9_.-]/g, '_').toLowerCase();
-      shownPassword = login + '123';
-      // Username ni yangilash
-      if (login && (!uData.username || uData.username !== login)) {
-        await fb.set(`users/${userId}/username`, login);
-      }
-      // Akkauntni to'liq yaratish: parol hash + email verified (admin tasdiqlashi orqali)
-      const hashed = await hashPassword(shownPassword);
-      await fb.set(`users/${userId}/password`, hashed);
-      await fb.set(`users/${userId}/email_verified`, true);
-      await fb.set(`users/${userId}/teacher_credentials_shown`, {
-        login, shownPassword, shownAt: Date.now(), shownBy: req.session?.admin?.username || 'admin',
-      });
-    } catch (_) { /* credentials create fail-soft */ }
+    const userSnap = await fb.get(`users/${userId}`);
+    const uData = userSnap.exists() ? (userSnap.val() || {}) : {};
+    const hasExistingPassword = typeof uData.password === 'string' && uData.password.length > 0;
+    const lang = uData.lang || 'uz';
 
-    // Email xabar: "tasdiqlandi, login va parol shu"
-    try {
-      const uSnap2 = await fb.get(`users/${userId}`);
-      const uData2 = uSnap2.exists() ? uSnap2.val() : {};
-      if (uData2.email && uData2.email_verified) {
-        const { sendEmail } = await import('../../src/modules/email/provider.js');
-        const { renderTeacherApproved } = await import('../../src/modules/email/templates.js');
-        const lang = uData2.lang || 'uz';
-        const tpl = renderTeacherApproved({ username: login || userId, lang });
-        // Login/parolni xabarga qo'shamiz (plain-text, spam-free)
-        const credHtml = `<p style="font-family:monospace;background:rgba(255,255,255,.06);border:1px solid rgba(194,160,106,.2);border-radius:8px;padding:12px 16px;margin:14px 0;line-height:1.6">Login: <b>${login}</b><br>Parol: <b>${shownPassword}</b></p>`;
-        await sendEmail({
-          to: uData2.email,
-          subject: tpl.subject,
-          html: tpl.html.replace('</body>', credHtml + '</body>'),
-          text: tpl.text + '\nLogin: ' + login + '\nParol: ' + shownPassword + '\n',
-          tag: 'teacher_approved_credentials',
-        }).catch((err) => console.warn('[email:teacher_approved_creds] send failed:', err?.message || err));
+    let login = uData.username || userId;
+    let shownPassword = null;
+    let credentialsCreated = false;
+    let emailSent = false;
+
+    if (hasExistingPassword) {
+      // Ariza yuboruvchi o'z login va parolini tanlagan — parolga tegilmaydi
+      await fb.set(`users/${userId}/email_verified`, true).catch(() => {});
+      await fb.set(`users/${userId}/email_status`, 'verified').catch(() => {});
+
+      if (uData.email) {
+        try {
+          const { renderTeacherApproved } = await import('../../src/modules/email/templates.js');
+          const { sendEmail } = await import('../../src/modules/email/provider.js');
+          const tpl = renderTeacherApproved({ username: login, lang });
+          const sendRes = await sendEmail({
+            to: uData.email,
+            subject: tpl.subject,
+            html: tpl.html,
+            text: tpl.text,
+            tag: 'teacher_approved',
+          });
+          emailSent = !!sendRes?.ok;
+        } catch (err) {
+          console.warn('[email:teacher_approved] send failed:', err?.message || err);
+        }
       }
-    } catch (_) { /* email fail-soft */ }
+    } else {
+      // Legacy parolsiz ariza fallback: login = email local part, parol = login123
+      try {
+        const email = uData.email || '';
+        const emailLocal = String(email).split('@')[0] || uData.username || userId;
+        login = emailLocal.replace(/[^a-zA-Z0-9_.-]/g, '_').toLowerCase();
+        shownPassword = login + '123';
+        if (login && (!uData.username || uData.username !== login)) {
+          await fb.set(`users/${userId}/username`, login);
+        }
+        const hashed = await hashPassword(shownPassword);
+        await fb.set(`users/${userId}/password`, hashed);
+        await fb.set(`users/${userId}/email_verified`, true);
+        await fb.set(`users/${userId}/email_status`, 'verified');
+        await fb.set(`users/${userId}/teacher_credentials_shown`, {
+          login, shownPassword, shownAt: Date.now(), shownBy: req.session?.admin?.username || 'admin',
+        });
+        credentialsCreated = true;
+      } catch (_) { /* credentials create fail-soft */ }
+
+      if (uData.email) {
+        try {
+          const { sendEmail } = await import('../../src/modules/email/provider.js');
+          const { renderTeacherApproved } = await import('../../src/modules/email/templates.js');
+          const tpl = renderTeacherApproved({ username: login || userId, lang });
+          const credHtml = shownPassword
+            ? `<p style="font-family:monospace;background:rgba(255,255,255,.06);border:1px solid rgba(194,160,106,.2);border-radius:8px;padding:12px 16px;margin:14px 0;line-height:1.6">Login: <b>${login}</b><br>Parol: <b>${shownPassword}</b></p>`
+            : '';
+          const credText = shownPassword ? `\nLogin: ${login}\nParol: ${shownPassword}\n` : '';
+          const sendRes = await sendEmail({
+            to: uData.email,
+            subject: tpl.subject,
+            html: credHtml ? tpl.html.replace('</body>', credHtml + '</body>') : tpl.html,
+            text: tpl.text + credText,
+            tag: 'teacher_approved',
+          });
+          emailSent = !!sendRes?.ok;
+        } catch (err) {
+          console.warn('[email:teacher_approved_creds] send failed:', err?.message || err);
+        }
+      }
+    }
 
     // AUTH D-06 §06: teacher approval metric (Prometheus)
     try { recordMetric('auth_teacher_approval_total', 1, { type: 'counter', labels: { outcome: 'approved' } }); } catch (_) {}
 
-    res.json({ ok: true, role: 'teacher', login, shownPassword, credentialsCreated: !!login });
+    res.json({ ok: true, role: 'teacher', login, ...(shownPassword ? { shownPassword } : {}), credentialsCreated, emailSent });
   } catch (err) {
     console.error('Teacher approve error:', err);
     res.status(500).json({ ok: false, error: err.message });
@@ -445,13 +456,38 @@ router.post('/api/teachers/:id/reject', requireRecentAdminAuth, requireAdminMfaS
       return res.status(409).json({ ok: false, error: decide.error, role: decide.role });
     }
 
-    // Xabar (A-19 §12): sabab bilan — user record (email infra P2)
+    // Xabar (A-19 §12): sabab bilan — user record + email
     await fb.set(`users/${userId}/notification_last`, {
       type: 'teacher_rejected',
       message: 'Arizangiz rad etildi',
       reason: justification,
       at: now,
     }).catch(() => {});
+
+    let emailSent = false;
+    try {
+      const userSnap = await fb.get(`users/${userId}`);
+      const uData = userSnap.exists() ? (userSnap.val() || {}) : {};
+      if (uData.email) {
+        const { renderTeacherRejected } = await import('../../src/modules/email/templates.js');
+        const { sendEmail } = await import('../../src/modules/email/provider.js');
+        const tpl = renderTeacherRejected({
+          username: uData.username || userId,
+          lang: uData.lang || 'uz',
+          reason: justification,
+        });
+        const sendRes = await sendEmail({
+          to: uData.email,
+          subject: tpl.subject,
+          html: tpl.html,
+          text: tpl.text,
+          tag: 'teacher_rejected',
+        });
+        emailSent = !!sendRes?.ok;
+      }
+    } catch (err) {
+      console.warn('[email:teacher_rejected] send failed:', err?.message || err);
+    }
 
     // AUTH B-25 §06: rol o'zgarganda (teacher_pending → teacher_rejected)
     // eski sessiyalar ham revoke qilinadi.
@@ -461,7 +497,7 @@ router.post('/api/teachers/:id/reject', requireRecentAdminAuth, requireAdminMfaS
     // AUTH D-06 §06: teacher approval metric (Prometheus)
     try { recordMetric('auth_teacher_approval_total', 1, { type: 'counter', labels: { outcome: 'rejected' } }); } catch (_) {}
 
-    res.json({ ok: true, role: 'teacher_rejected' });
+    res.json({ ok: true, role: 'teacher_rejected', emailSent });
   } catch (err) {
     console.error('Teacher reject error:', err);
     res.status(500).json({ ok: false, error: err.message });

@@ -73,6 +73,7 @@
     <div class="admin-sidebar" id="admin-sidebar">
       <div class="admin-side-label">Bo'limlar</div>
       <a href="/admin/teachers" class="admin-side-btn" style="--c:var(--accent-glow);--cbg:rgba(100,116,139,.14)"><span class="admin-side-ico"><%- icon('bookOpen', 16) %></span>Teacher arizalari</a>
+      <a href="/admin/teacher-invites" class="admin-side-btn"><span class="admin-side-ico"><%- icon('key', 16) %></span>Taklif kodlari</a>
       <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Dashboard</a>
     </div>
 
@@ -226,7 +227,9 @@
       document.getElementById('teacher-modal-title').innerHTML =
         (isApprove ? '<%- icon("checkCircle", 16) %> ' : '<%- icon("alertTriangle", 16) %> ') + (isApprove ? 'Tasdiqlash' : 'Rad etish') + ': <span style="font-weight:600">' + name + '</span>';
       document.getElementById('teacher-modal-sub').textContent =
-        isApprove ? 'Asoslanish majburiy — audit va xatda saqlanadi.' : 'Sabab majburiy — foydalanuvchiga ko\'rsatiladi, 30 kun cooldown boshlanadi.';
+        isApprove
+          ? 'Asoslanish majburiy — auditda saqlanadi va tasdiqlash xati foydalanuvchi emailiga yuboriladi.'
+          : 'Sabab majburiy — sabab ko\'rsatilgan xat foydalanuvchi emailiga yuboriladi, 30 kun cooldown boshlanadi.';
       submitBtn.textContent = isApprove ? 'Tasdiqlash' : 'Rad etish';
       submitBtn.className = 'btn ' + (isApprove ? 'btn-success' : 'btn-danger');
       textEl.value = '';
@@ -279,16 +282,20 @@
           j = await r.json();
         }
         if (r.ok && j.ok) {
-          if (modalAction === 'approve' && j.credentialsCreated && j.login && j.password) {
-            showMsg('✅ Tasdiqlandi. Login: <b>' + j.login + '</b>, parol: <b>' + j.password + '</b> — ekranda ko'rsatildi va emailga yuborildi.', true);
+          if (modalAction === 'approve' && j.credentialsCreated && j.login && j.shownPassword) {
+            showMsg('Tasdiqlandi. Login: ' + j.login + ', parol: ' + j.shownPassword + (j.emailSent ? ' — emailga yuborildi.' : ' — ekranda saqlang.'), true);
             setTimeout(() => {
               document.querySelector('tr[data-id="' + modalId + '"]')?.remove();
               closeModal();
             }, 3000);
           } else {
-            showMsg(modalAction === 'approve' ? '✅ Tasdiqlandi' : 'Rad etildi', true);
+            const note = modalAction === 'approve'
+              ? (j.emailSent ? 'Tasdiqlandi — xat foydalanuvchi emailiga yuborildi.' : 'Tasdiqlandi.')
+              : (j.emailSent ? 'Rad etildi — sababi foydalanuvchi emailiga yuborildi.' : 'Rad etildi.');
+            showMsg(note, true);
             document.querySelector('tr[data-id="' + modalId + '"]')?.remove();
             closeModal();
+          }
         } else {
           showMsg('Xato: ' + (j.error || r.status), false);
         }

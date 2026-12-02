@@ -14,8 +14,9 @@ import crypto from 'crypto';
 import { safeKey } from '../utils/helpers.js';
 import { getMfaStatus } from '../src/modules/auth/mfa-totp.js';
 import { ADMIN_MFA_ACCOUNT } from '../src/modules/auth/admin-security.js';
-// AUTH A-19/B-15: teacher approval + B-34 signup review queue
+// AUTH A-19/B-15: teacher approval + B-34 signup review queue + teacher invites
 import teacherRoutes from './admin/teachers.js';
+import teacherInviteRoutes from './admin/teacher-invites.js';
 // BUG-029: Barcha funksiyalar — bir ko'rinish indeks (sidebar'dan avto-katalog)
 import adminIndexRoutes from './admin/index.js';
 import signupReviewRoutes from './admin/signup-reviews.js';
@@ -45,6 +46,7 @@ const router = Router();
 
 router.use(requireAdmin);
 router.use(teacherRoutes);
+router.use(teacherInviteRoutes);
 router.use(adminIndexRoutes); // GET /admin/index — BUG-029
 router.use(signupReviewRoutes);
 router.use(studentRoutes);

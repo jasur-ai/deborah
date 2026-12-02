@@ -233,6 +233,10 @@
             <div class="k" data-i18n="auth.k">Deborah hisobi</div>
             <h2 data-i18n="auth.h2">Hisobingizga kiring</h2>
           </div>
+          <div class="tabs" role="tablist" aria-label="Kirish yoki ariza yuborish">
+            <button type="button" class="on" data-tab="login" role="tab" aria-selected="true" data-i18n="auth.t1">Kirish</button>
+            <button type="button" data-tab="apply" role="tab" aria-selected="false" data-i18n="auth.tabApply">Ariza yuborish</button>
+          </div>
           <form id="fLogin" action="/user/login" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="mode" value="login">
@@ -245,13 +249,43 @@
             </div>
             <div class="sep"><span data-i18n="auth.or">yoki email bilan</span></div>
             <div class="fld"><label for="lEmail" data-i18n="auth.loginId">Email yoki username</label><input id="lEmail" name="username" type="text" autocomplete="username" required></div>
-            <div class="fld"><label for="lPass" data-i18n="auth.pass">Parol</label><span class="pw-wrap" style="display:block;position:relative"><input id="lPass" name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" data-pw-toggle="lPass" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button></span></div>
+            <div class="fld"><label for="lPass" data-i18n="auth.pass">Parol</label><span class="pw-wrap ta-pw-wrap"><input id="lPass" name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" data-pw-toggle="lPass" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button></span></div>
             <button class="btn btn-gold auth-submit" type="submit" data-i18n="auth.login">Kirish</button>
             <div class="auth-msg" id="doneLogin"></div>
           </form>
-          <div style="text-align:center;margin-top:16px">
-            <a class="btn btn-gold" href="/user/register?role=teacher" data-i18n="auth.applyTeacher">O'qituvchi arizasi berish →</a>
-          </div>
+          <form id="fTeacherApply" action="/api/ustoz/apply" method="POST" hidden>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="lang" value="<%= lang %>" id="applyLang">
+            <input type="text" name="website" class="hp-field" tabindex="-1" autocomplete="off" value="" aria-hidden="true">
+            <div class="fld">
+              <label for="taName" data-i18n="auth.name">Ism va familiya</label>
+              <input id="taName" name="name" type="text" autocomplete="name" minlength="2" maxlength="100" required>
+            </div>
+            <div class="fld">
+              <label for="taEmail" data-i18n="auth.email">Email</label>
+              <input id="taEmail" name="email" type="email" autocomplete="email" maxlength="120" required>
+            </div>
+            <div class="fld">
+              <label for="taUser" data-i18n="auth.username">Login</label>
+              <input id="taUser" name="username" type="text" autocomplete="username" spellcheck="false" minlength="2" maxlength="50" required>
+              <div class="fld-hint" id="taUserHint" aria-live="polite"></div>
+            </div>
+            <div class="fld">
+              <label for="taPass" data-i18n="auth.pass">Parol</label>
+              <span class="pw-wrap ta-pw-wrap">
+                <input id="taPass" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+                <button type="button" class="pw-toggle" data-pw-toggle="taPass" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button>
+              </span>
+              <div class="fld-hint" data-i18n="auth.passHint">Kamida 8 belgi — harf va raqam</div>
+            </div>
+            <div class="fld">
+              <label for="taInvite" data-i18n="auth.inviteCode">Taklif kodi (ixtiyoriy)</label>
+              <input id="taInvite" class="ta-invite-inp" name="inviteCode" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="USTOZ-XXXX-XXXX">
+              <div class="fld-hint" id="taInviteHint" data-i18n="auth.applyHint">Taklif kodisiz arizangiz adminga yuboriladi — natija emailga boradi.</div>
+            </div>
+            <button class="btn btn-gold auth-submit" id="taSubmitBtn" type="submit" data-i18n="auth.applySubmit">Ariza yuborish</button>
+            <div class="auth-msg" id="doneApply" role="status" aria-live="polite"></div>
+          </form>
         </div>
       </div>
     </div>
@@ -321,29 +355,61 @@
   </defs>
 </svg>
 
-<script src="/js/landing.js?v=s34d" defer></script>
+<script src="/js/landing.js?v=ustoz2" defer></script>
 <script>
-/* Universal parol ko'rsatish/yashirish (auth.js yuklanmagan sahifalar uchun) */
+/* Universal parol ko'rsatish/yashirish + eski SW keshidan himoya fallback */
 (function(){
-  if (window.__pwToggleInit) return; window.__pwToggleInit = true;
-  function bind(scope){
-    (scope || document).querySelectorAll('[data-pw-toggle]').forEach(function(btn){
-      if (btn.__pwBound) return;
-      var input = document.getElementById(btn.getAttribute('data-pw-toggle'));
-      if (!input) return;
-      btn.__pwBound = true;
-      btn.addEventListener('click', function(){
-        var show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
-        var l = btn.querySelector('[data-pw-toggle-label]');
-        if (l) l.textContent = show ? '\uD83D\uDE48' : '\uD83D\uDC41';
-        try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+  if (!window.__pwToggleInit) {
+    window.__pwToggleInit = true;
+    function bind(scope){
+      (scope || document).querySelectorAll('[data-pw-toggle]').forEach(function(btn){
+        if (btn.__pwBound) return;
+        var input = document.getElementById(btn.getAttribute('data-pw-toggle'));
+        if (!input) return;
+        btn.__pwBound = true;
+        btn.addEventListener('click', function(){
+          var show = input.type === 'password';
+          input.type = show ? 'text' : 'password';
+          btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+          var l = btn.querySelector('[data-pw-toggle-label]');
+          if (l) l.textContent = show ? '\uD83D\uDE48' : '\uD83D\uDC41';
+          try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+        });
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ bind(); });
+    else bind();
+  }
+  function fallbackUstozTabs(){
+    if (window.__ustozAuthInit) return;
+    var tabs = document.querySelectorAll('.tabs button[data-tab]');
+    var fL = document.getElementById('fLogin');
+    var fA = document.getElementById('fTeacherApply');
+    if (!tabs.length || !fL || !fA) return;
+    tabs.forEach(function(b){
+      b.addEventListener('click', function(){
+        var tab = b.getAttribute('data-tab');
+        tabs.forEach(function(x){
+          var active = (x === b);
+          x.classList.toggle('on', active);
+          x.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        var showLogin = (tab === 'login');
+        fL.hidden = !showLogin; fL.style.display = showLogin ? '' : 'none';
+        fA.hidden = showLogin; fA.style.display = showLogin ? 'none' : '';
       });
     });
+    var inv = document.getElementById('taInvite');
+    var btn = document.getElementById('taSubmitBtn');
+    if (inv && btn) {
+      inv.addEventListener('input', function(){
+        inv.value = inv.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32);
+        btn.textContent = inv.value.trim() ? 'Taklif orqali kirish' : 'Ariza yuborish';
+      });
+    }
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ bind(); });
-  else bind();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fallbackUstozTabs);
+  else fallbackUstozTabs();
 })();
 </script>
 

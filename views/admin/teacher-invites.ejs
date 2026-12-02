@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/admin.css?v=nv4">
+  <style>
+    .ti-logo-img{height:34px;width:auto}
+    .ti-stats{display:flex;flex-wrap:wrap;gap:14px;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:12px 16px;margin:12px 0}
+    .ti-stat{display:flex;flex-direction:column;min-width:110px}
+    .ti-stat-n{font-family:'Manrope',sans-serif;font-size:1.3rem;font-weight:800;color:var(--deborah-semantic-color-text-primary)}
+    .ti-stat-ok{color:var(--deborah-semantic-color-status-success,var(--green))}
+    .ti-stat-off{color:var(--deborah-semantic-color-status-warning,var(--amber))}
+    .ti-stat-used{color:var(--deborah-semantic-color-action-primary)}
+    .ti-stat-l{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--deborah-semantic-color-text-muted)}
+    .ti-gen{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:14px 16px;margin:12px 0}
+    .ti-gen input{flex:1;min-width:220px;padding:10px 12px;border-radius:var(--deborah-radius-sm,8px);border:1px solid var(--deborah-semantic-color-border-subtle);background:var(--deborah-semantic-color-surface-default);color:var(--deborah-semantic-color-text-primary);min-height:42px}
+    .ti-gen .btn{min-height:42px;padding:0 18px}
+    .ti-created{display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;margin:10px 0;border-radius:12px;border:1px solid var(--deborah-semantic-color-status-success,var(--green));background:rgba(16,185,129,.08)}
+    .ti-created.show{display:flex}
+    .ti-code{font-family:'IBM Plex Mono',Consolas,monospace;font-weight:700;letter-spacing:.06em;font-size:.95rem;color:var(--deborah-semantic-color-text-primary)}
+    .ti-code-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .ti-copy-btn{min-height:32px;padding:4px 10px;font-size:.75rem}
+    .ti-note{font-size:.78rem;color:var(--deborah-semantic-color-text-muted);margin-top:3px}
+    .ti-filter{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
+    .ti-filter button{padding:8px 14px;border-radius:var(--deborah-radius-sm,8px);border:1px solid var(--deborah-semantic-color-border-subtle);background:var(--gradient-glass);color:var(--deborah-semantic-color-text-secondary);font-size:.84rem;cursor:pointer;min-height:40px}
+    .ti-filter button.on{background:var(--deborah-semantic-color-action-primary);border-color:var(--deborah-semantic-color-action-primary);color:var(--deborah-semantic-color-action-on-action,#041018);font-weight:600}
+    .ti-badge-ok{background:rgba(0,229,160,.15);color:var(--green)}
+    .ti-badge-off{background:rgba(245,158,11,.15);color:var(--amber)}
+    .ti-badge-used{background:rgba(100,116,139,.18);color:var(--deborah-semantic-color-text-secondary)}
+    .ti-switch-wrap{display:inline-flex;align-items:center;gap:8px}
+    .ti-switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
+    .ti-switch input{opacity:0;width:0;height:0}
+    .ti-slider{position:absolute;cursor:pointer;inset:0;background:rgba(148,163,184,.35);border-radius:999px;transition:background-color .18s ease}
+    .ti-slider::before{position:absolute;content:'';height:18px;width:18px;left:3px;bottom:3px;background:var(--deborah-semantic-color-surface-default,#fff);border-radius:50%;transition:transform .18s ease}
+    .ti-switch input:checked + .ti-slider{background:var(--deborah-semantic-color-status-success,#10b981)}
+    .ti-switch input:checked + .ti-slider::before{transform:translateX(20px)}
+    .ti-switch input:disabled + .ti-slider{opacity:.45;cursor:not-allowed}
+    .ti-switch input:focus-visible + .ti-slider{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:2px}
+    .ti-state-lbl{font-size:.8rem;font-weight:600;color:var(--deborah-semantic-color-text-secondary)}
+    .ti-muted{font-size:.76rem;color:var(--deborah-semantic-color-text-muted)}
+    .ti-empty{color:var(--deborah-semantic-color-text-secondary);font-size:.88rem;padding:24px 0;text-align:center}
+    .ti-side-active{border-color:var(--deborah-semantic-color-action-primary)}
+    .ti-msg-ok{display:block;color:var(--green)}
+    .ti-msg-err{display:block;color:var(--danger)}
+  </style>
+  <link rel="stylesheet" href="/design/admin-command.css">
+</head>
+<body>
+  <a href="#main" class="skip-link">Asosiy kontentga o'tish</a>
+  <nav class="admin-navbar">
+    <div class="admin-nav-left">
+      <button type="button" class="admin-nav-hamburger" aria-label="Menyu" aria-expanded="false" aria-controls="admin-sidebar" onclick="toggleAdminDrawer()"><span></span><span></span><span></span></button>
+      <a href="/" class="admin-nav-brand">
+        <span class="admin-nav-logo"><img src="/images/logo-vintage.png" alt="Deborah" class="logo-img ti-logo-img"></span>
+        <span class="admin-nav-badge">ADMIN</span>
+      </a>
+    </div>
+    <div class="flex items-center gap-8">
+      <a href="/admin/teachers" class="admin-nav-btn"><%- icon('bookOpen', 14) %> Arizalar</a>
+      <a href="/admin/dashboard" class="admin-nav-btn"><%- icon('arrowLeft', 14) %> Dashboard</a>
+      <a href="/admin/logout" class="admin-nav-btn"><%- icon('logOut', 14) %> Chiqish</a>
+    </div>
+  </nav>
+
+  <div class="admin-layout">
+    <div class="admin-drawer-overlay" id="admin-drawer-overlay" onclick="toggleAdminDrawer()"></div>
+    <div class="admin-sidebar" id="admin-sidebar">
+      <div class="admin-side-label">Bo'limlar</div>
+      <a href="/admin/teachers" class="admin-side-btn"><span class="admin-side-ico"><%- icon('bookOpen', 16) %></span>Teacher arizalari</a>
+      <a href="/admin/teacher-invites" class="admin-side-btn active ti-side-active"><span class="admin-side-ico"><%- icon('key', 16) %></span>Taklif kodlari</a>
+      <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Dashboard</a>
+    </div>
+
+    <div class="admin-panel" id="main">
+      <div class="admin-sec-hd">
+        <div class="admin-sec-title"><%- icon('key', 18) %> O'qituvchi taklif kodlari</div>
+      </div>
+      <p class="ti-muted">Bir martalik taklif kodlari o'qituvchilarga /ustoz sahifasidan darhol kirish huquqini beradi. Kodlar o'chirilmaydi — ishlatilmagan kodlarni istalgan payt Faol yoki Nofaol qilishingiz mumkin.</p>
+
+      <div class="admin-msg" id="ti-msg" role="status" aria-live="polite"></div>
+
+      <section class="ti-stats" aria-label="Taklif kodlari statistikasi">
+        <div class="ti-stat"><span class="ti-stat-n" id="st-total"><%= stats.total %></span><span class="ti-stat-l">Jami kodlar</span></div>
+        <div class="ti-stat"><span class="ti-stat-n ti-stat-ok" id="st-active"><%= stats.activeUnused %></span><span class="ti-stat-l">Faol (ishlatilmagan)</span></div>
+        <div class="ti-stat"><span class="ti-stat-n ti-stat-off" id="st-inactive"><%= stats.inactiveUnused %></span><span class="ti-stat-l">Nofaol</span></div>
+        <div class="ti-stat"><span class="ti-stat-n ti-stat-used" id="st-used"><%= stats.used %></span><span class="ti-stat-l">Ishlatilgan</span></div>
+      </section>
+
+      <form class="ti-gen" id="ti-gen-form">
+        <label class="sr-only" for="ti-note-input">Izoh</label>
+        <input id="ti-note-input" type="text" maxlength="120" placeholder="Izoh (ixtiyoriy, masalan: Fizika kafedrasi yoki o'qituvchi ismi)">
+        <button type="submit" class="btn btn-primary" id="ti-gen-btn"><%- icon('plus', 14) %> Yangi taklif kodi yaratish</button>
+      </form>
+
+      <div class="ti-created" id="ti-created-box" role="status" aria-live="polite">
+        <div>
+          <div class="ti-muted">Yangi taklif kodi yaratildi:</div>
+          <div class="ti-code" id="ti-created-code"></div>
+        </div>
+        <button type="button" class="btn btn-secondary ti-copy-btn" id="ti-created-copy">Nusxa olish</button>
+      </div>
+
+      <nav class="ti-filter" id="ti-filter-bar" aria-label="Kodlar filtri">
+        <button type="button" class="on" data-filter="all">Barchasi</button>
+        <button type="button" data-filter="unused">Ishlatilmagan</button>
+        <button type="button" data-filter="used">Ishlatilgan</button>
+        <button type="button" data-filter="active">Faol</button>
+        <button type="button" data-filter="inactive">Nofaol</button>
+      </nav>
+
+      <div class="table-wrap dt-wrap is-reflow">
+        <table class="dt" data-density="default">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Taklif kodi</th>
+              <th scope="col">Foydalanish</th>
+              <th scope="col">Holat (Faol / Nofaol)</th>
+              <th scope="col" class="dt-ts">Yaratilgan</th>
+            </tr>
+          </thead>
+          <tbody id="ti-tbody">
+            <% if (!invites || invites.length === 0) { %>
+              <tr><td colspan="5"><div class="ti-empty">Hozircha taklif kodlari yaratilmagan.</div></td></tr>
+            <% } else { %>
+              <% invites.forEach((inv, idx) => { %>
+                <tr data-code="<%= inv.code %>" data-used="<%= inv.used ? '1' : '0' %>" data-active="<%= inv.active ? '1' : '0' %>">
+                  <td><%= idx + 1 %></td>
+                  <td>
+                    <div class="ti-code-wrap">
+                      <span class="ti-code"><%= inv.code %></span>
+                      <button type="button" class="btn btn-secondary ti-copy-btn" data-copy-code="<%= inv.code %>">Nusxa</button>
+                    </div>
+                    <% if (inv.note) { %><div class="ti-note"><%= inv.note %></div><% } %>
+                  </td>
+                  <td>
+                    <% if (inv.used) { %>
+                      <span class="badge ti-badge-used">Ishlatildi</span>
+                      <div class="ti-note">
+                        <strong><%= inv.usedByName || inv.usedBy || '—' %></strong>
+                        <% if (inv.usedBy) { %> (@<%= inv.usedBy %>)<% } %>
+                        <% if (inv.usedByEmail) { %> · <%= inv.usedByEmail %><% } %>
+                        <% if (inv.usedAt) { %> · <%= new Date(inv.usedAt).toLocaleDateString('uz-UZ', { day: '2-digit', month: 'short', year: 'numeric' }) %><% } %>
+                      </div>
+                    <% } else { %>
+                      <span class="badge ti-badge-ok">Ishlatilmadi</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (inv.used) { %>
+                      <div class="ti-switch-wrap">
+                        <label class="ti-switch" title="Allaqachon ishlatilgan">
+                          <input type="checkbox" disabled aria-label="<%= inv.code %> holati">
+                          <span class="ti-slider"></span>
+                        </label>
+                        <span class="ti-muted">Ishlatilgan</span>
+                      </div>
+                    <% } else { %>
+                      <div class="ti-switch-wrap">
+                        <label class="ti-switch">
+                          <input type="checkbox" data-toggle-code="<%= inv.code %>" <%= inv.active ? 'checked' : '' %> aria-label="<%= inv.code %> faolligi">
+                          <span class="ti-slider"></span>
+                        </label>
+                        <span class="ti-state-lbl"><%= inv.active ? 'Faol' : 'Nofaol' %></span>
+                      </div>
+                    <% } %>
+                  </td>
+                  <td class="dt-ts">
+                    <%= inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('uz-UZ', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' %>
+                    <div class="ti-muted"><%= inv.createdBy || 'admin' %></div>
+                  </td>
+                </tr>
+              <% }) %>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CSRF = <%- JSON.stringify(csrfToken || '') %>;
+    let currentFilter = 'all';
+    let allInvites = <%- JSON.stringify(invites || []) %>;
+
+    function esc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtDate(ts) {
+      if (!ts) return '—';
+      try {
+        return new Date(ts).toLocaleDateString('uz-UZ', { day: '2-digit', month: 'short', year: 'numeric' });
+      } catch (_) {
+        return '—';
+      }
+    }
+
+    function showMsg(text, ok) {
+      const el = document.getElementById('ti-msg');
+      el.textContent = text;
+      el.className = 'admin-msg ' + (ok ? 'ti-msg-ok' : 'ti-msg-err');
+      setTimeout(() => { el.className = 'admin-msg'; el.textContent = ''; }, 4000);
+    }
+
+    function updateStats() {
+      let activeUnused = 0, inactiveUnused = 0, used = 0;
+      for (const inv of allInvites) {
+        if (inv.used) used++;
+        else if (inv.active) activeUnused++;
+        else inactiveUnused++;
+      }
+      document.getElementById('st-total').textContent = String(allInvites.length);
+      document.getElementById('st-active').textContent = String(activeUnused);
+      document.getElementById('st-inactive').textContent = String(inactiveUnused);
+      document.getElementById('st-used').textContent = String(used);
+    }
+
+    function matchesFilter(inv) {
+      if (currentFilter === 'unused') return !inv.used;
+      if (currentFilter === 'used') return !!inv.used;
+      if (currentFilter === 'active') return !inv.used && !!inv.active;
+      if (currentFilter === 'inactive') return !inv.used && !inv.active;
+      return true;
+    }
+
+    function renderRows() {
+      const tbody = document.getElementById('ti-tbody');
+      const visible = allInvites.filter(matchesFilter);
+      if (visible.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5"><div class="ti-empty">Bu filtr bo\'yicha taklif kodlari topilmadi.</div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = visible.map((inv, idx) => {
+        const usageHtml = inv.used
+          ? `<span class="badge ti-badge-used">Ishlatildi</span>
+             <div class="ti-note"><strong>${esc(inv.usedByName || inv.usedBy || '—')}</strong>${inv.usedBy ? ' (@' + esc(inv.usedBy) + ')' : ''}${inv.usedByEmail ? ' · ' + esc(inv.usedByEmail) : ''}${inv.usedAt ? ' · ' + esc(fmtDate(inv.usedAt)) : ''}</div>`
+          : `<span class="badge ti-badge-ok">Ishlatilmadi</span>`;
+
+        const stateHtml = inv.used
+          ? `<div class="ti-switch-wrap">
+               <label class="ti-switch" title="Allaqachon ishlatilgan">
+                 <input type="checkbox" disabled aria-label="${esc(inv.code)} holati">
+                 <span class="ti-slider"></span>
+               </label>
+               <span class="ti-muted">Ishlatilgan</span>
+             </div>`
+          : `<div class="ti-switch-wrap">
+               <label class="ti-switch">
+                 <input type="checkbox" data-toggle-code="${esc(inv.code)}" ${inv.active ? 'checked' : ''} aria-label="${esc(inv.code)} faolligi">
+                 <span class="ti-slider"></span>
+               </label>
+               <span class="ti-state-lbl">${inv.active ? 'Faol' : 'Nofaol'}</span>
+             </div>`;
+
+        return `<tr data-code="${esc(inv.code)}">
+          <td>${idx + 1}</td>
+          <td>
+            <div class="ti-code-wrap">
+              <span class="ti-code">${esc(inv.code)}</span>
+              <button type="button" class="btn btn-secondary ti-copy-btn" data-copy-code="${esc(inv.code)}">Nusxa</button>
+            </div>
+            ${inv.note ? `<div class="ti-note">${esc(inv.note)}</div>` : ''}
+          </td>
+          <td>${usageHtml}</td>
+          <td>${stateHtml}</td>
+          <td class="dt-ts">${esc(fmtDate(inv.createdAt))}<div class="ti-muted">${esc(inv.createdBy || 'admin')}</div></td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function copyCode(code) {
+      try {
+        await navigator.clipboard.writeText(code);
+        showMsg('Nusxa olindi: ' + code, true);
+      } catch (_) {
+        showMsg('Kod: ' + code, true);
+      }
+    }
+
+    document.getElementById('ti-gen-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('ti-gen-btn');
+      const noteEl = document.getElementById('ti-note-input');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/admin/api/teacher-invites/generate', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
+          body: JSON.stringify({ note: noteEl.value.trim() }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok && data.invite) {
+          allInvites.unshift(data.invite);
+          noteEl.value = '';
+          updateStats();
+          renderRows();
+          const box = document.getElementById('ti-created-box');
+          document.getElementById('ti-created-code').textContent = data.invite.code;
+          box.classList.add('show');
+          showMsg('Yangi taklif kodi yaratildi: ' + data.invite.code, true);
+        } else {
+          showMsg('Xatolik: ' + (data.error || res.status), false);
+        }
+      } catch (_) {
+        showMsg('Tarmoq xatosi', false);
+      }
+      btn.disabled = false;
+    });
+
+    document.getElementById('ti-created-copy').addEventListener('click', () => {
+      const code = document.getElementById('ti-created-code').textContent;
+      if (code) copyCode(code);
+    });
+
+    document.getElementById('ti-filter-bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-filter]');
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      document.querySelectorAll('#ti-filter-bar button').forEach((b) => b.classList.toggle('on', b === btn));
+      renderRows();
+    });
+
+    document.getElementById('ti-tbody').addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('button[data-copy-code]');
+      if (copyBtn) {
+        copyCode(copyBtn.dataset.copyCode);
+      }
+    });
+
+    document.getElementById('ti-tbody').addEventListener('change', async (e) => {
+      const cb = e.target.closest('input[data-toggle-code]');
+      if (!cb) return;
+      const code = cb.dataset.toggleCode;
+      const nextActive = cb.checked;
+      cb.disabled = true;
+      try {
+        const res = await fetch('/admin/api/teacher-invites/' + encodeURIComponent(code) + '/toggle', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
+          body: JSON.stringify({ active: nextActive }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok && data.invite) {
+          allInvites = allInvites.map((item) => (item.code === code ? data.invite : item));
+          updateStats();
+          renderRows();
+          showMsg(code + ' -> ' + (data.invite.active ? 'Faol' : 'Nofaol'), true);
+        } else {
+          cb.checked = !nextActive;
+          cb.disabled = false;
+          showMsg('Yangilab bo\'lmadi: ' + (data.error || res.status), false);
+        }
+      } catch (_) {
+        cb.checked = !nextActive;
+        cb.disabled = false;
+        showMsg('Tarmoq xatosi', false);
+      }
+    });
+  </script>
+  <script src="/js/admin/common.js"></script>
+</body>
+</html>

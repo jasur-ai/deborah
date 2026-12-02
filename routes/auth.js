@@ -130,6 +130,7 @@ import { normalizeUsername, isReserved, isConfusableReserved } from '../src/modu
 
 // AUTH B-14: teacher approval state machine — canonical ariza record
 import { submitTeacherApplication } from '../src/modules/auth/teacher-approval.js';
+import { validateTeacherInvite, redeemTeacherInvite } from '../src/modules/auth/teacher-invites.js';
 // AUTH A-23: email provider + welcome template
 import { sendEmail } from '../src/modules/email/provider.js';
 import { renderWelcome } from '../src/modules/email/templates.js';
@@ -3097,6 +3098,282 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
     return res.status(500).json({ ok: false, error: 'server' });
   }
 });
+
+// ── /ustoz: O'qituvchi arizasi yoki Taklif kodi orqali tezkor kirish ──
+router.post('/api/ustoz/apply',
+  (req, res, next) => {
+    const limiter = req.app?.get('authRateLimiter');
+    if (!limiter) return next();
+    return limiter('register')(req, res, next);
+  },
+  redirectIfAuth,
+  async (req, res) => {
+    try {
+      const lang = resolveAuthLang(req.body?.lang || req.query?.lang || req.cookies?.lang);
+      const copy = AUTH_COPY[lang] || AUTH_COPY.uz;
+
+      // Silent honeypot
+      if (req.body?.website && String(req.body.website).trim().length > 0) {
+        await new Promise((r) => setTimeout(r, 400 + Math.floor(Math.random() * 500)));
+        return res.json({
+          ok: true,
+          mode: 'application',
+          message: "Arizangiz adminga yuborildi! Ko'rib chiqilgach, natija email manzilingizga yuboriladi.",
+        });
+      }
+
+      const name = String(req.body?.name || '').trim();
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const rawUsername = String(req.body?.username || '').trim();
+      const password = String(req.body?.password || '');
+      const inviteCode = String(req.body?.inviteCode || '').trim();
+      const hasInvite = inviteCode.length > 0;
+
+      if (name.length < 2 || name.length > 100) {
+        return res.status(400).json({ ok: false, error: copy.errors.nameShort || 'Ism va familiya kamida 2 belgi bo\'lishi kerak.' });
+      }
+      if (!email || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        return res.status(400).json({ ok: false, error: copy.errors.emailInvalid || 'Email manzil noto\'g\'ri.' });
+      }
+
+      const normalizedUsername = normalizeUsername(rawUsername);
+      if (!/^[a-zA-Z0-9_.-]{2,50}$/.test(normalizedUsername)) {
+        return res.status(400).json({ ok: false, error: copy.errors.usernameChars || 'Login 2–50 belgi (lotin harf, raqam, . _ -) bo\'lishi kerak.' });
+      }
+      if (isReserved(normalizedUsername) || isConfusableReserved(normalizedUsername)) {
+        return res.status(400).json({ ok: false, error: copy.errors.usernameReserved || 'Bu login tizim uchun ajratilgan.' });
+      }
+      if (password.length < 8 || password.length > 128) {
+        return res.status(400).json({ ok: false, error: copy.errors.passwordMin || 'Parol kamida 8 belgi bo\'lishi kerak.' });
+      }
+
+      const regLimit = checkRegisterLimit(req.ip);
+      if (!regLimit.allowed) {
+        return res.status(429).json({ ok: false, error: copy.errors.locked || 'Juda ko\'p urinish. Keyinroq urinib ko\'ring.' });
+      }
+      const { checkEmailRegisterLimit } = await import('../src/modules/auth/bot-guard.js');
+      const emailLimit = checkEmailRegisterLimit(email);
+      if (!emailLimit.allowed) {
+        return res.status(429).json({ ok: false, error: copy.errors.locked || 'Juda ko\'p urinish. Keyinroq urinib ko\'ring.' });
+      }
+
+      const { validateFast } = await import('../src/modules/email/validation.js');
+      const vEmail = await validateFast(email);
+      if (!vEmail.ok && (vEmail.reason === 'disposable' || vEmail.reason === 'no-mx')) {
+        return res.status(400).json({
+          ok: false,
+          error: vEmail.reason === 'disposable'
+            ? (copy.errors.emailDisposable || 'Vaqtinchalik email manzillar qabul qilinmaydi.')
+            : (copy.errors.emailInvalid || 'Email domenida pochta serveri topilmadi.'),
+        });
+      }
+
+      const hibp = await isPasswordBreached(password);
+      if (hibp.breached) {
+        return res.status(400).json({ ok: false, error: copy.errors.passwordWeak || 'Bu parol xavfsiz emas — boshqa parol tanlang.' });
+      }
+
+      const userKey = safeKey(normalizedUsername);
+      const snap = await fb.get(`users/${userKey}`);
+      let appeal = false;
+
+      if (snap.exists()) {
+        const existing = snap.val() || {};
+        if (!hasInvite && existing.role === 'teacher_rejected') {
+          const decidedAt = existing.teacher_decision_at || 0;
+          const cooldownMs = CONFIG.TEACHER_REJECT_COOLDOWN_MS || 30 * 24 * 60 * 60 * 1000;
+          if (Date.now() - decidedAt < cooldownMs) {
+            return res.status(429).json({ ok: false, error: copy.errors.teacherCooldown || 'Rad etilgandan so\'ng qayta ariza muddati hali tugamadi.' });
+          }
+          appeal = true;
+          await fb.remove(`users/${userKey}/teacher_rejection_reason`).catch(() => {});
+        } else {
+          return res.status(409).json({ ok: false, error: copy.errors.duplicate || 'Bu login allaqachon band.' });
+        }
+      }
+
+      if (hasInvite) {
+        const check = await validateTeacherInvite(inviteCode);
+        if (!check.ok) {
+          const errMap = {
+            invalid_code: { status: 400, msg: 'Taklif kodi noto\'g\'ri yoki topilmadi.' },
+            inactive_code: { status: 403, msg: 'Bu taklif kodi admin tomonidan nofaol qilingan.' },
+            already_used: { status: 409, msg: 'Bu taklif kodi allaqachon ishlatilgan.' },
+          };
+          const mapped = errMap[check.error] || errMap.invalid_code;
+          return res.status(mapped.status).json({ ok: false, error: mapped.msg, codeError: check.error });
+        }
+
+        const emailIdx = await indexEmail(email, userKey);
+        if (!emailIdx.ok) {
+          return res.status(409).json({ ok: false, error: copy.errors.duplicate || 'Bu email allaqachon ro\'yxatdan o\'tgan.' });
+        }
+
+        const redeemed = await redeemTeacherInvite({
+          rawCode: inviteCode,
+          userKey,
+          username: normalizedUsername,
+          name,
+          email,
+        });
+        if (!redeemed.ok) {
+          await fb.remove(`users_email_index/${safeKey(email)}`).catch(() => {});
+          const errMap = {
+            invalid_code: { status: 400, msg: 'Taklif kodi noto\'g\'ri yoki topilmadi.' },
+            inactive_code: { status: 403, msg: 'Bu taklif kodi admin tomonidan nofaol qilingan.' },
+            already_used: { status: 409, msg: 'Bu taklif kodi allaqachon ishlatilgan.' },
+          };
+          const mapped = errMap[redeemed.error] || errMap.invalid_code;
+          return res.status(mapped.status).json({ ok: false, error: mapped.msg, codeError: redeemed.error });
+        }
+
+        const hashed = await hashPassword(password);
+        const now = Date.now();
+        await fb.set(`users/${userKey}`, normalizeUserRecord({
+          username: normalizedUsername,
+          name,
+          email,
+          email_verified: true,
+          email_status: 'verified',
+          password: hashed,
+          password_updated_at: now,
+          created_at: now,
+          safeKey: userKey,
+          isVip: false,
+          role: 'teacher',
+          role_version: now,
+          invite_code: redeemed.invite.code,
+          invite_status: 'redeemed',
+          teacher_approved_via: 'invite_code',
+          teacher_decision_at: now,
+          teacher_decision_by: redeemed.invite.createdBy || 'invite',
+          settings: { lang },
+        }));
+
+        await recordConsent(userKey, CONSENT_PURPOSES.PRIVACY_POLICY, {
+          lang,
+          ipHash: ipHash(req.ip),
+        }).catch(() => {});
+
+        logAuthEvent({
+          action: AUDIT_ACTIONS.USER_REGISTER,
+          outcome: 'success',
+          method: 'invite',
+          actorId: userKey,
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent'],
+          details: { role: 'teacher', inviteId: redeemed.invite.code },
+        }).catch(() => {});
+
+        await new Promise((resolve, reject) => {
+          req.session.regenerate((err) => (err ? reject(err) : resolve()));
+        });
+        req.session.user = {
+          username: normalizedUsername,
+          safeKey: userKey,
+          isVip: false,
+          role: 'teacher',
+          email,
+          emailVerified: true,
+          passwordUpdatedAt: now,
+          roleVersion: now,
+        };
+        req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+        req.session.lastActiveAt = now;
+        req.session.startedAt = now;
+        req.session.lastRotatedAt = now;
+
+        recordSession({
+          userId: userKey,
+          sessionId: req.sessionID,
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent'],
+          authMethod: 'invite',
+          remember: false,
+          role: 'teacher',
+          isVip: false,
+        }).catch(() => {});
+
+        await new Promise((resolve) => req.session.save(resolve));
+        return res.json({
+          ok: true,
+          mode: 'invite',
+          redirect: '/teacher',
+          message: "Taklif kodi tasdiqlandi! O'qituvchi paneliga yo'naltirilmoqdasiz.",
+        });
+      }
+
+      // Taklif kodisiz: admin tasdiqlaydigan ariza (login + parol saqlanadi)
+      const emailIdx = await indexEmail(email, userKey);
+      if (!emailIdx.ok) {
+        return res.status(409).json({ ok: false, error: copy.errors.duplicate || 'Bu email allaqachon ro\'yxatdan o\'tgan.' });
+      }
+
+      const hashed = await hashPassword(password);
+      const now = Date.now();
+      await fb.set(`users/${userKey}`, normalizeUserRecord({
+        username: normalizedUsername,
+        name,
+        email,
+        email_verified: false,
+        password: hashed,
+        password_updated_at: now,
+        created_at: now,
+        safeKey: userKey,
+        isVip: false,
+        role: 'teacher_pending',
+        role_version: now,
+        settings: { lang },
+      }));
+
+      await recordConsent(userKey, CONSENT_PURPOSES.PRIVACY_POLICY, {
+        lang,
+        ipHash: ipHash(req.ip),
+      }).catch(() => {});
+
+      const appResult = await submitTeacherApplication({
+        userKey,
+        username: normalizedUsername,
+        email,
+        name,
+        university: '',
+        subject: '',
+        experience: '',
+        reason: '',
+        lang,
+        appeal,
+      });
+
+      if (!appResult || !appResult.ok) {
+        return res.status(409).json({
+          ok: false,
+          error: appResult?.error === 'duplicate_application'
+            ? (copy.errors.duplicate_application || 'Sizda allaqachon faol ariza mavjud.')
+            : (copy.errors.server || 'Ariza yuborishda xatolik yuz berdi.'),
+        });
+      }
+
+      logAuthEvent({
+        action: AUDIT_ACTIONS.TEACHER_APPLICATION,
+        outcome: 'submitted',
+        method: 'ustoz_apply',
+        actorId: userKey,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        details: { role: 'teacher_pending', appId: appResult.appId },
+      }).catch(() => {});
+
+      return res.json({
+        ok: true,
+        mode: 'application',
+        message: "Arizangiz adminga yuborildi! Ko'rib chiqilgach, natija email manzilingizga yuboriladi.",
+      });
+    } catch (err) {
+      console.error('Ustoz apply error:', err?.message || err);
+      return res.status(500).json({ ok: false, error: 'Server xatosi — qayta urinib ko\'ring.' });
+    }
+  }
+);
 
 // AUTH A-29: security events feed (PII-minimal — ip_hash/raw UA chiqmaydi)
 router.get('/api/account/security-events', requireAuth, async (req, res) => {
