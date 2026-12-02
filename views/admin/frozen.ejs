@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/admin.css?v=nv4">
+  <style>
+    .fz-sub{font-size:.82rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;margin:0 0 6px;max-width:70ch;line-height:1.6;}
+    .fz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-top:18px;}
+    .fz-card{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-subtle);border-radius:14px;padding:16px;box-shadow:var(--shadow-sm);}
+    .fz-card h3{margin:0 0 10px;font-size:.9rem;display:flex;align-items:center;gap:8px;}
+    .fz-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;}
+    .fz-item{display:flex;align-items:center;gap:8px;font-size:.76rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);padding:7px 9px;border-radius:9px;background:var(--bg-elevated);}
+    .fz-item code{margin-left:auto;font-size:.64rem;color:var(--text-tertiary);}
+    .fz-chip{font-size:.58rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:rgba(239,68,68,.12);color:#ef4444;margin-left:auto;}
+    .fz-note{margin-top:18px;font-size:.76rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;border-left:3px solid var(--deborah-semantic-color-action-primary);padding:10px 12px;background:var(--bg-elevated);border-radius:8px;}
+  </style>
+</head>
+<body>
+  <div class="adm-shell">
+    <%- include('../partials/sidebar', { active: '/admin/frozen', role: 'admin', user }) %>
+    <main class="main" id="main-content" tabindex="-1">
+      <div class="topbar">
+        <h1>Muzlatilgan modullar</h1>
+        <div class="topbar-right">
+          <a href="/admin/dashboard" class="btn btn-quiet"><%- icon('grid', 14) %> Dashboard</a>
+        </div>
+      </div>
+
+      <p class="fz-sub">Sodda rejim yoqilgan: admin panelda faqat <strong>kuzatuv/loglar</strong>, <strong>arizalar</strong> va <strong>userlar</strong> ishlaydi. Quyidagi modullar vaqtincha o'chirilgan — har biriga kirishga urinish 410 "muzlatilgan" sahifasini qaytaradi.</p>
+
+      <div class="fz-grid">
+        <% (typeof groups !== 'undefined' ? groups : []).forEach(function (g) { %>
+          <section class="fz-card" aria-label="<%= g.name %>">
+            <h3><%- icon('lock', 14) %> <%= g.name %> <span class="fz-chip">muzlatilgan</span></h3>
+            <ul class="fz-list">
+              <% (g.items || []).forEach(function (it) { %>
+                <li class="fz-item"><span><%= it.label %></span><code><%= it.href %></code></li>
+              <% }); %>
+            </ul>
+          </section>
+        <% }); %>
+      </div>
+
+      <p class="fz-note">Qayta yoqish uchun: <code>FEATURE_SIMPLE_MODE=false</code> — barcha modullar va navigatsiya avtomatik tiklanadi.</p>
+    </main>
+  </div>
+</body>
+</html>
