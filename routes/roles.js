@@ -66,7 +66,19 @@ function roleLocals(role, active, extra = {}) {
 // kutubxonasi teacher'ga ko'rinmaydi (imtihon tayyorlash maxsadi bilan).
 router.get('/teacher', requireRole('teacher'), async (req, res) => {
   const role = 'teacher';
-  const tab = req.query.tab || 'overview';
+  // 12/2026: o'qituvchi bo'limi 3 tabga soddalashtirildi. Eski havolalar
+  // (?tab=courses / assessments / grading / ai / environments) buzilmasin —
+  // alias orqali yangi tabga yo'naltiriladi.
+  const TAB_ALIAS = {
+    overview: 'monitor',
+    courses: 'exams',
+    assessments: 'exams',
+    grading: 'exams',
+    ai: 'exams',
+    environments: 'cast',
+  };
+  const requested = String(req.query.tab || '');
+  const tab = TAB_ALIAS[requested] || (['monitor', 'exams', 'cast'].includes(requested) ? requested : 'monitor');
   const canOverride = can(role, 'grade:override');
   const canPublish = can(role, 'test:publish');
   const username = req.session?.user?.username || '';

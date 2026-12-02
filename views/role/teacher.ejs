@@ -23,6 +23,10 @@
     .rc-code{font-size:.7rem;color:var(--deborah-semantic-color-text-muted);}
     .hi-sub{font-size:.74rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
     .hi-name{color:var(--deborah-semantic-color-text-primary);}
+    .rc-list{display:grid;gap:10px;margin-top:16px;}
+    .rc-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:12px 14px;}
+    .rc-row .rc-title{margin:0;}
+    .rc-row-meta{margin-left:auto;font-size:.74rem;color:var(--deborah-semantic-color-text-muted);}
   </style>
 </head>
 <body>
@@ -36,76 +40,87 @@
       </div>
     </div>
 
+    <% /* 12/2026 (user qarori): faqat KUZATUV, IMTHON va CAST BOSHQARUV.
+          VIP / AI / slide / Gamma / Claude kartalari olib tashlandi —
+          ular "Muzlatilgan" bo'limida va o'chirilgan. */ %>
     <div class="role-tabs" role="tablist" aria-label="Bo'limlar">
-      <a href="/teacher" class="role-tab <%= tab === 'overview' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'overview' %>"><%- icon('grid', 14) %> Umumiy ko'rinish</a>
-      <a href="/teacher?tab=courses" class="role-tab <%= tab === 'courses' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'courses' %>"><%- icon('bookOpen', 14) %> Kurslar</a>
-      <a href="/teacher?tab=assessments" class="role-tab <%= tab === 'assessments' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'assessments' %>"><%- icon('target', 14) %> Baholashlar</a>
-      <a href="/teacher?tab=grading" class="role-tab <%= tab === 'grading' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'grading' %>"><%- icon('clipboard', 14) %> Baholash navbati</a>
-      <a href="/teacher?tab=environments" class="role-tab <%= tab === 'environments' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'environments' %>"><%- icon('monitor', 14) %> Muhitlarim</a>
-      <a href="/teacher?tab=ai" class="role-tab <%= tab === 'ai' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'ai' %>"><%- icon('sparkles', 14) %> AI &amp; Taqdimot</a>
+      <a href="/teacher?tab=monitor" class="role-tab <%= tab === 'monitor' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'monitor' %>"><%- icon('monitor', 14) %> Kuzatuv</a>
+      <a href="/teacher?tab=exams" class="role-tab <%= tab === 'exams' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'exams' %>"><%- icon('target', 14) %> Imtihon</a>
+      <a href="/teacher?tab=cast" class="role-tab <%= tab === 'cast' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'cast' %>"><%- icon('play', 14) %> Cast boshqaruv</a>
     </div>
 
-    <% if (tab === 'overview') { %>
+    <% if (tab === 'monitor') { %>
       <div class="ov-stats">
-        <div class="ov-stat"><div class="n"><%= myTests.length %></div><div class="l">Mening testlarim</div></div>
-        <div class="ov-stat"><div class="n"><%= mySessions.length %></div><div class="l">Mening Cast sessiyalarim</div></div>
-        <div class="ov-stat"><div class="n"><%= mySessions.filter(s => s.status === 'active' || s.status === 'waiting').length %></div><div class="l">Aktiv/kutayotgan sessiya</div></div>
-        <div class="ov-stat"><div class="n"><%= practiceCount %></div><div class="l">Yakka mashqlar (kuzatuv)</div></div>
+        <div class="ov-stat"><div class="n"><%= mySessions.filter(s => s.status === 'active').length %></div><div class="l">Aktiv sessiyalar</div></div>
+        <div class="ov-stat"><div class="n"><%= mySessions.filter(s => s.status === 'waiting').length %></div><div class="l">Kutayotgan sessiyalar</div></div>
+        <div class="ov-stat"><div class="n"><%= mySessions.reduce((a, s) => a + s.players, 0) %></div><div class="l">Jami ishtirokchilar</div></div>
+        <div class="ov-stat"><div class="n"><%= practiceCount %></div><div class="l">Yakka mashqlar</div></div>
       </div>
       <div class="quick-grid">
         <div class="role-card">
-          <div class="rc-ico rc-ico--primary"><%- icon('plus', 20) %></div>
-          <div class="rc-title">Yangi test yaratish</div>
-          <div class="rc-sub">Savollar bankidan yoki Excel import orqali</div>
-          <a href="/user/create-test" class="rc-link"><%- icon('arrowRight', 13) %> Boshlash</a>
-          <a href="/user/profile" style="display:inline-block;margin-top:6px;text-decoration:none;font-weight:700;font-size:.8rem"><%- icon('user', 13) %> Profilim</a>
-        </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--sky"><%- icon('target', 20) %></div>
-          <div class="rc-title">Baholashlar</div>
-          <div class="rc-sub">Assessment builder &amp; blueprint</div>
-          <a href="/teacher?tab=assessments" class="rc-link rc-link--sky"><%- icon('arrowRight', 13) %> O'tish</a>
-        </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--mint"><%- icon('clipboard', 20) %></div>
-          <div class="rc-title">Baholash navbati</div>
-          <div class="rc-sub">AI first-pass + teacher final model</div>
-          <a href="/teacher?tab=grading" class="rc-link rc-link--mint"><%- icon('arrowRight', 13) %> O'tish</a>
-        </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--amber"><%- icon('users', 20) %></div>
-          <div class="rc-title">Kurslar &amp; guruhlar</div>
-          <div class="rc-sub">Groups / Cohorts / Students</div>
-          <a href="/teacher?tab=courses" class="rc-link rc-link--amber"><%- icon('arrowRight', 13) %> O'tish</a>
-        </div>
-        <div class="role-card">
           <div class="rc-ico rc-ico--violet"><%- icon('monitor', 20) %></div>
-          <div class="rc-title">Muhitlarim — monitoring</div>
-          <div class="rc-sub">Faqat o'zingiz yaratgan Cast sessiyalari ustidan nazorat</div>
-          <a href="/teacher?tab=environments" class="rc-link rc-link--violet"><%- icon('arrowRight', 13) %> O'tish</a>
+          <div class="rc-title">Jonli kuzatuv</div>
+          <div class="rc-sub">Faol Cast sessiyalari va ishtirokchilar ustidan nazorat</div>
+          <a href="/teacher?tab=cast" class="rc-link rc-link--violet"><%- icon('arrowRight', 13) %> Sessiyalarni ko'rish</a>
         </div>
         <div class="role-card">
-          <div class="rc-ico rc-ico--primary"><%- icon('sparkles', 20) %></div>
-          <div class="rc-title">AI Studiya</div>
-          <div class="rc-sub">Savol/slayd generator, OCR → xlsx/pptx/eksport</div>
-          <a href="/user/ai-studio" class="rc-link"><%- icon('arrowRight', 13) %> O'tish</a>
+          <div class="rc-ico rc-ico--sky"><%- icon('clipboard', 20) %></div>
+          <div class="rc-title">Yakka mashqlar</div>
+          <div class="rc-sub">O'quvchilar mustaqil mashq natijalari — jami <%= practiceCount %> ta</div>
+          <a href="/teacher?tab=exams" class="rc-link rc-link--sky"><%- icon('arrowRight', 13) %> Imtihonlarga o'tish</a>
+        </div>
+        <div class="role-card">
+          <div class="rc-ico rc-ico--mint"><%- icon('target', 20) %></div>
+          <div class="rc-title">Imtihonlar</div>
+          <div class="rc-sub">Sizning testlaringiz: <%= myTests.length %> ta</div>
+          <a href="/teacher?tab=exams" class="rc-link rc-link--mint"><%- icon('arrowRight', 13) %> O'tish</a>
         </div>
       </div>
-    <% } else if (tab === 'courses') { %>
-      <%- include('../partials/states', { state: 'empty', iconName: 'bookOpen', title: "Kurslar bo'limi", sub: 'Kurs yaratish va guruhlarni boshqarish' }) %>
-    <% } else if (tab === 'assessments') { %>
-      <%- include('../partials/states', { state: 'empty', iconName: 'target', title: 'Baholashlar', sub: 'Assessment builder, blueprint va monitoring' }) %>
-    <% } else if (tab === 'grading') { %>
-      <%- include('../partials/states', { state: 'job', iconName: 'cpu', title: "Baholash navbati bo'sh", sub: canOverride ? 'Model override huquqiga egasiz' : "Faqat o'qish rejimi" }) %>
-    <% } else if (tab === 'environments') { %>
+    <% } else if (tab === 'exams') { %>
+      <div class="quick-grid">
+        <div class="role-card">
+          <div class="rc-ico rc-ico--primary"><%- icon('plus', 20) %></div>
+          <div class="rc-title">Yangi imtihon</div>
+          <div class="rc-sub">Savollarni qo'lda kiriting yoki Excel'dan import qiling</div>
+          <a href="/user/create-test" class="rc-link"><%- icon('arrowRight', 13) %> Boshlash</a>
+        </div>
+        <div class="role-card">
+          <div class="rc-ico rc-ico--mint"><%- icon('book', 20) %></div>
+          <div class="rc-title">Testlarim</div>
+          <div class="rc-sub">Barcha imtihonlar kutubxonasi: <%= myTests.length %> ta</div>
+          <a href="/user/tests" class="rc-link rc-link--mint"><%- icon('arrowRight', 13) %> Ochish</a>
+        </div>
+        <div class="role-card">
+          <div class="rc-ico rc-ico--sky"><%- icon('play', 20) %></div>
+          <div class="rc-title">Cast qilish</div>
+          <div class="rc-sub">Testni tanlab, jonli sessiya boshlang</div>
+          <a href="/user/tests" class="rc-link rc-link--sky"><%- icon('arrowRight', 13) %> Test tanlash</a>
+        </div>
+      </div>
+
+      <div class="rc-list" aria-label="Imtihonlar ro'yxati">
+        <% if (myTests.length === 0) { %>
+          <%- include('../partials/states', { state: 'empty', iconName: 'target', title: "Imtihonlar hali yo'q", sub: "Yangi imtihon yarating — savollar kiritilgach Cast ham ishlaydi" }) %>
+        <% } else { %>
+          <% myTests.forEach(t => { %>
+            <div class="rc-row">
+              <span class="rc-ico rc-ico--primary"><%- icon('fileText', 16) %></span>
+              <span class="rc-title"><%= t.name %></span>
+              <span class="rc-code"><%= t.count %> ta savol</span>
+              <span class="rc-row-meta"><%= new Date(t.createdAt || Date.now()).toLocaleDateString('uz-UZ') %></span>
+            </div>
+          <% }); %>
+        <% } %>
+      </div>
+    <% } else { %>
       <div class="ov-stats">
         <div class="ov-stat"><div class="n"><%= mySessions.length %></div><div class="l">Jami sessiyalarim</div></div>
         <div class="ov-stat"><div class="n"><%= mySessions.reduce((a, s) => a + s.players, 0) %></div><div class="l">Jami ishtirokchilar</div></div>
         <div class="ov-stat"><div class="n"><%= myTests.length %></div><div class="l">Testlarim</div></div>
       </div>
-      <div class="quick-grid" style="margin-bottom:20px">
+      <div class="quick-grid">
         <% if (mySessions.length === 0) { %>
-          <%- include('../partials/states', { state: 'empty', iconName: 'monitor', title: 'Hali sessiya yo\u2018q', sub: "Panel'dagi 'Cast' tugmasi bilan muhit yarating — shu yerda ko\u2018rinadi" }) %>
+          <%- include('../partials/states', { state: 'empty', iconName: 'monitor', title: 'Hali sessiya yo\u2018q', sub: "Testlar bo'limidan test tanlab 'Cast' tugmasini bosing — sessiya shu yerda ko'rinadi" }) %>
         <% } else { %>
           <% mySessions.forEach(s => { %>
             <div class="role-card">
@@ -116,39 +131,6 @@
             </div>
           <% }); %>
         <% } %>
-      </div>
-    <% } else if (tab === 'ai') { %>
-      <div class="quick-grid">
-        <div class="role-card">
-          <div class="rc-ico rc-ico--primary"><%- icon('sparkles', 20) %></div>
-          <div class="rc-title">AI Studiya</div>
-          <div class="rc-sub">Mavzudan savollar/slaydlar, OCR: fayl → savol/slayd, xlsx/pptx eksport</div>
-          <a href="/user/ai-studio" class="rc-link"><%- icon('arrowRight', 13) %> O'tish</a>
-        </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--sky"><%- icon('book', 20) %></div>
-          <div class="rc-title">Mening testlarim</div>
-          <div class="rc-sub">O'zingiz yaratgan testlar — Cast/mashq muhitlari shu yerdan</div>
-          <a href="/user/panel" class="rc-link rc-link--sky"><%- icon('arrowRight', 13) %> O'tish</a>
-        </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--mint"><%- icon('play', 20) %></div>
-          <div class="rc-title">Taqdimot vositalari</div>
-          <div class="rc-sub">Google Slides, Gamma, Canva, Manus, Claude — tashqi platformalar</div>
-          <a href="/user/ai-studio?tab=e" class="rc-link rc-link--mint"><%- icon('arrowRight', 13) %> Ko'rish</a>
-        </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--primary"><%- icon('bookOpen', 20) %></div>
-          <div class="rc-title">Dars reja tayyorlash</div>
-          <div class="rc-sub">Fan + mavzu + vaqt → AI to'liq reja (maqsadlar, bosqichlar, baholash) · PDF/Word</div>
-          <a href="/user/ai-studio?tab=plan" class="rc-link"><%- icon('arrowRight', 13) %> Tuzish</a>
-        </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--sky"><%- icon('search', 20) %></div>
-          <div class="rc-title">Maqola / material tavsiya</div>
-          <div class="rc-sub">Mavzu bo'yicha o'qish ro'yxati + Scholar/Google/YouTube havolalari</div>
-          <a href="/user/ai-studio?tab=materials" class="rc-link rc-link--sky"><%- icon('arrowRight', 13) %> Olish</a>
-        </div>
       </div>
     <% } %>
   </main>

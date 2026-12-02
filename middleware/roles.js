@@ -65,17 +65,14 @@ export const ROLE_NAV = {
     { href: '/board', icon: 'award', label: "Hay'at" },
     { href: '/student', icon: 'user', label: 'Talaba' },
   ],
+  // 12/2026 (user qarori): o'qituvchi bo'limi soddalashtirildi — faqat
+  // KUZATUV, IMTHON va CAST BOSHQARUV. VIP/AI/slayd/Gamma/Claude olib
+  // tashlandi (muzlatilgan modullar bo'limida, o'chirilgan).
   teacher: [
-    { section: "Ish maydoni" },
-    { href: '/teacher', icon: 'grid', label: "Umumiy ko'rinish" },
-    { href: '/teacher?tab=courses', icon: 'bookOpen', label: 'Kurslar' },
-    { href: '/teacher?tab=assessments', icon: 'target', label: 'Baholashlar' },
-    { href: '/teacher?tab=grading', icon: 'clipboard', label: 'Baholash navbati' },
-    { section: "Asboblar" },
-    { href: '/user/panel', icon: 'book', label: 'Testlarim' },
-    { href: '/user/create-test', icon: 'plus', label: 'Yangi test' },
-    // S22 matritsa: teacher → AI + presentations ko'rinadi
-    { href: '/user/ai-studio', icon: 'sparkles', label: 'AI Studiya' },
+    { section: "O'qituvchi" },
+    { href: '/teacher?tab=monitor', icon: 'monitor', label: 'Kuzatuv' },
+    { href: '/teacher?tab=exams', icon: 'target', label: 'Imtihon' },
+    { href: '/teacher?tab=cast', icon: 'play', label: 'Cast boshqaruv' },
   ],
   student: [
     { section: "Talaba" },
