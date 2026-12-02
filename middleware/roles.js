@@ -61,8 +61,7 @@ export const ROLE_NAV = {
     { section: "Rol workspace'lar" },
     { href: '/teacher', icon: 'bookOpen', label: "O'qituvchi" },
     { href: '/proctor', icon: 'monitor', label: 'Proktor' },
-    { href: '/marker', icon: 'clipboard', label: 'Baholovchi' },
-    { href: '/board', icon: 'award', label: "Hay'at" },
+    // 12/2026: /marker va /board muzlatilgan — frontend havolalari olib tashlandi
     { href: '/student', icon: 'user', label: 'Talaba' },
   ],
   // 12/2026 (user qarori): o'qituvchi bo'limi soddalashtirildi — faqat
@@ -86,11 +85,9 @@ export const ROLE_NAV = {
     { href: '/admin/camera-review', icon: 'camera', label: 'Kamera tekshiruvi' },
     { href: '/admin/command-center', icon: 'zap', label: 'Boshqaruv markazi' },
   ],
+  // 12/2026: baholovchi ish maydoni va marking muzlatilgan (simple mode)
   marker: [
-    { section: "Baholovchi" },
-    { href: '/marker', icon: 'clipboard', label: 'Baholash navbati' },
-    { href: '/admin/marking', icon: 'checkCircle', label: 'Belgilash' },
-    { href: '/admin/consideration', icon: 'alertTriangle', label: "Ko'rib chiqish" },
+    { section: "Muzlatilgan" },
   ],
   board: [
     { section: "Hay'at" },

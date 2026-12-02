@@ -3,7 +3,8 @@
 <head>
   <%- include('../partials/head') %>
   <link rel="stylesheet" href="/css/admin.css?v=nv4">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <% /* 12/2026: XLSX ~900KB — render'ni bloklamasin (admin sekinligining asosiy sababi) */ %>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
   <link rel="stylesheet" href="/design/admin-command.css">
 </head>
 <body>
@@ -113,22 +114,14 @@
           <th scope="col" data-sort="name">Login</th>
           <th scope="col" class="dt-ts" data-sort="created">Ro'yxatdan o'tgan</th>
           <th scope="col" class="dt-num" data-sort="tests">Testlar</th>
-          <th scope="col">VIP</th>
           <th scope="col" class="dt-actions">O'chirish</th>
         </tr></thead><tbody id="users-tbody">
-          <% if (users.length === 0) { %><tr><td colspan="6"><div class="admin-empty">Foydalanuvchilar yo'q</div></td></tr><% } else { %>
+          <% if (users.length === 0) { %><tr><td colspan="5"><div class="admin-empty">Foydalanuvchilar yo'q</div></td></tr><% } else { %>
             <% users.forEach((u, i) => { %>                <tr class="dt-row" data-name="<%= String(u.username||'').toLowerCase() %>" data-created="<%= u.created_at || 0 %>" data-tests="<%= u.tests || 0 %>">
                 <td><%= i + 1 %></td>
                 <td class="dt-cell-main"><span class="font-bold"><%= u.username %></span></td>
                 <td class="text-muted dt-ts" style="font-size:.76rem"><%= u.created_at ? new Date(u.created_at).toLocaleString('uz-UZ') : '—' %></td>
                 <td class="dt-num"><span class="badge badge-accent"><%= u.tests %> ta test</span></td>
-                <td>
-                  <% if (u.isVip) { %>
-                    <span class="badge badge-success" style="cursor:pointer" onclick="quickRevokeVip('<%= u.username.replace(/'/g, "\\'") %>')" title="VIP ni olib tashlash">VIP</span>
-                  <% } else { %>
-                    <button class="admin-edit-btn" onclick="quickGrantVip('<%= u.username.replace(/'/g, "\\'") %>')" style="background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.15);border-radius:7px;padding:4px 9px;color:var(--blue);font-size:.7rem;font-weight:600;cursor:pointer"><%- icon('shield', 11) %> VIP</button>
-                  <% } %>
-                </td>
                 <td><button class="admin-del-btn" onclick="deleteUser('<%= u.key %>','<%= u.username.replace(/'/g, "\\'") %>')"><%- icon('trash', 12) %> O'chirish</button></td>
               </tr>
             <% }); %>

@@ -1050,3 +1050,67 @@ body.theme-light:has(.admin-panel) {
   .adm-hint, .adm-hint li, .adm-card li, .adm-card p { font-size: .78rem !important; }
   .admin-page-title, .adm-topbar h1 { font-size: 1.05rem; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   12/2026 (user qarori): ADMIN — SODDA OQ/QORA (monoxrom) KO'RINISH
+   Eski neon/ko'k qatlamlar, takroriy yon menyu va gradientlar o'chirildi.
+   Faqat oq fon, qora matn, neytral chegaralar.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Takroriy eski yon menyu (shell sidebar allaqachon bor) */
+.admin-sidebar { display: none !important; }
+
+/* Neon fon va to'r qatlamlari */
+body:has(.admin-navbar)::before,
+body:has(.admin-navbar)::after,
+body:has(.admin-navbar) .admin-layout::before,
+.admin-navbar::after { display: none !important; }
+
+body:has(.admin-navbar),
+body:has(.adm-shell) { background: #ffffff !important; color: #111111 !important; }
+
+.admin-navbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e5e5e5 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.admin-nav-brand,
+.admin-nav-btn,
+.admin-nav-left a { color: #111111 !important; }
+.admin-nav-logo { background: none !important; -webkit-text-fill-color: #111111 !important; }
+.admin-nav-badge {
+  background: #111111 !important;
+  border-color: #111111 !important;
+  color: #ffffff !important;
+}
+.admin-nav-btn {
+  background: #ffffff !important;
+  border: 1px solid #d4d4d4 !important;
+  box-shadow: none !important;
+}
+.admin-nav-btn:hover { background: #f5f5f5 !important; border-color: #a3a3a3 !important; }
+
+/* Kartalar, panellar, jadvallar */
+.admin-panel,
+.admin-card,
+.admin-tab-pane {
+  background: #ffffff !important;
+  border: 1px solid #e5e5e5 !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+.admin-sec-title,
+.admin-card-title { color: #111111 !important; }
+.dt th { background: #fafafa !important; color: #333333 !important; border-color: #e5e5e5 !important; }
+.dt td { border-color: #eeeeee !important; color: #222222 !important; }
+.dt tr:hover td { background: #fafafa !important; }
+
+/* Badge va tugmalar — neytral */
+.badge { box-shadow: none !important; }
+.badge-accent, .badge-success, .badge-danger {
+  background: #f5f5f5 !important;
+  color: #111111 !important;
+  border: 1px solid #e0e0e0 !important;
+}

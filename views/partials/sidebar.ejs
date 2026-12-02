@@ -83,9 +83,6 @@ const _nT = (k, fb) => {
       <a href="/admin/students" class="shell-nav-link<%= _isActive('/admin/students') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('user', 16) %></span><span>Talabalar</span></a>
       <div class="shell-nav-sec">Muzlatilgan</div>
       <a href="/admin/frozen" class="shell-nav-link<%= _isActive('/admin/frozen') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('lock', 16) %></span><span>Muzlatilgan modullar</span></a>
-      <a href="/admin/vip" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('shield', 16) %></span><span>Premium / VIP</span><span class="shell-nav-frozen-chip">muzlatilgan</span></a>
-      <a href="/admin/presentations" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span>Slide, Gamma, Canva</span><span class="shell-nav-frozen-chip">muzlatilgan</span></a>
-      <a href="/admin/ai-question-gen" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span>AI (Gemini, Claude)</span><span class="shell-nav-frozen-chip">muzlatilgan</span></a>
     <% } else if (_role === 'teacher') { %>
       <% /* 12/2026 (user qarori): faqat Kuzatuv, Imtihon, Cast boshqaruv */ %>
       <div class="shell-nav-sec">O'qituvchi</div>
@@ -117,16 +114,12 @@ const _nT = (k, fb) => {
     <% } %>
     <% /* 12/2026 (user qarori): ilg'or modullar alohida "Muzlatilgan" bo'limida.
            Hozir faqat savollar (testlar) + Cast asosiy oqimda qoladi. */ %>
-    <% if (_role === 'student' || _role === 'teacher') { %>
-      <% if (_simpleMode) { %>
-        <div class="shell-nav-sec">Muzlatilgan</div>
-        <a href="/user/presentations" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span>Slide, Gamma, Canva</span><span class="shell-nav-frozen-chip">muzlatilgan</span></a>
-        <a href="/user/ai-studio" class="shell-nav-link shell-nav-link--frozen"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span>AI Studiya (Gemini, Claude)</span><span class="shell-nav-frozen-chip">muzlatilgan</span></a>
-      <% } else { %>
-        <div class="shell-nav-sec"><%= _st('secTools', 'Asboblar') %></div>
-        <a href="/user/presentations" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('presentations', 'Taqdimotlar') %></span></a>
-        <a href="/user/ai-studio" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span><%= _st('aiStudio', 'AI Studiya') %></span></a>
-      <% } %>
+    <% /* 12/2026: muzlatilgan modullar frontend'da UMUMAN ko'rsatilmaydi.
+           Faqat FEATURE_SIMPLE_MODE=false bo'lganda qaytadi. */ %>
+    <% if ((_role === 'student' || _role === 'teacher') && !_simpleMode) { %>
+      <div class="shell-nav-sec"><%= _st('secTools', 'Asboblar') %></div>
+      <a href="/user/presentations" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('presentations', 'Taqdimotlar') %></span></a>
+      <a href="/user/ai-studio" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span><%= _st('aiStudio', 'AI Studiya') %></span></a>
     <% } %>
     <div class="shell-nav-sec"><%= _st('secAccount', 'Akkaunt') %></div>
     <a href="/user/profile" class="shell-nav-link<%= _isActive('/user/profile') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('user', 16) %></span><span><%= _st('myProfile', 'Profilim') %></span></a>

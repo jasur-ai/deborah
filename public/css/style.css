@@ -835,15 +835,20 @@ body.shell-open .shell-sidebar { transform: translateX(0); }
 }
 .topbar, .shell-topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 18px; padding-bottom: 12px;
   border-bottom: 1px solid var(--deborah-semantic-color-border-default);
 }
 .topbar h1, .shell-topbar-title {
   margin: 0; font-family: 'Manrope', cursive; font-size: 1.3rem;
+  /* 12/2026: uzun sarlavha boshqa element bilan ustma-ust tushmasin */
+  min-width: 0; overflow-wrap: anywhere;
   background: linear-gradient(135deg, var(--deborah-semantic-color-action-primary), var(--gold));
   -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
 }
-.topbar-right, .shell-topbar-right { display: flex; align-items: center; gap: 8px; }
+.topbar-right, .shell-topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.role-card .rc-title { overflow-wrap: anywhere; }
+.role-card { min-width: 0; }
 .shell-burger { display: none; background: var(--deborah-semantic-color-surface-raised); border: 1px solid var(--deborah-semantic-color-border-default); border-radius: var(--deborah-radius-sm, 8px); padding: 7px 9px; color: var(--deborah-semantic-color-text-primary); cursor: pointer; }
 .shell-top-btn { display: flex; align-items: center; background: var(--deborah-semantic-color-surface-raised); border: 1px solid var(--deborah-semantic-color-border-default); border-radius: var(--deborah-radius-sm, 8px); padding: 7px 9px; color: var(--deborah-semantic-color-text-primary); cursor: pointer; transition: color, background-color, border-color, box-shadow, transform, opacity, filter .2s; }
 .shell-top-btn:hover { border-color: var(--deborah-semantic-color-action-primary); color: var(--deborah-semantic-color-action-primary); }

@@ -92,7 +92,7 @@
           <button type="button" class="btn" onclick="location.reload()" style="min-height:44px"><%- icon('refreshCw', 14) %> Yangilash</button>
         </div>
         <div class="admin-card-body">
-          <% if (error) { %>
+          <% if (typeof error !== 'undefined' && error) { %>
           <div class="err-text" style="padding:10px"><%= error %></div>
           <% } else if (!students || students.length === 0) { %>
           <div class="admin-empty">Talabalar yo'q. Iltimos, yuqorida yangi talaba qo'shing.</div>
