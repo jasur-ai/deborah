@@ -1,0 +1,858 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Deborah — ADMIN MONOXROM (oq-qora)
+   ───────────────────────────────────────────────────────────────────────
+   Bu fayl FAQAT admin sahifalarida va HAR DOIM eng oxirgi qatlam sifatida
+   yuklanadi (</head> oldidan). Sabab: /design/admin-command.css va
+   sahifa ichidagi <style> bloklari admin.css'dan KEYIN yuklanib, cyan/
+   binafsha tokenlar va gradientlarni qaytarib qo'yardi.
+
+   Qoida: oq fon, qora matn, neytral chegaralar. Gradient, neon glow,
+   rangli ikonka — yo'q.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Tokenlar: barcha ranglar kulrang shkalaga ── */
+:root,
+[data-theme="dark"],
+[data-theme="light"],
+html[data-theme="dark"],
+html[data-theme="light"],
+body,
+body.theme-light {
+  --deborah-semantic-color-surface-default: #ffffff;
+  --deborah-semantic-color-surface-raised: #ffffff;
+  --deborah-semantic-color-surface-nested: #fafafa;
+  --deborah-semantic-color-surface-alternate: #f7f7f7;
+  --deborah-semantic-color-surface-input: #ffffff;
+  --deborah-semantic-color-surface-sunken: #f5f5f5;
+  --deborah-semantic-color-surface-overlay: rgba(255, 255, 255, 0.94);
+  --deborah-semantic-color-surface-scrim: #ffffff;
+  --deborah-semantic-color-border-default: #d4d4d4;
+  --deborah-semantic-color-border-strong: #a3a3a3;
+  --deborah-semantic-color-border-subtle: #e5e5e5;
+  --deborah-semantic-color-divider: #e5e5e5;
+  --deborah-semantic-color-text-primary: #111111;
+  --deborah-semantic-color-text-secondary: #333333;
+  --deborah-semantic-color-text-muted: #555555;
+  --deborah-semantic-color-text-disabled: #8a8a8a;
+  --deborah-semantic-color-text-inverse: #ffffff;
+  --deborah-semantic-color-action-primary: #111111;
+  --deborah-semantic-color-action-primary-hover: #333333;
+  --deborah-semantic-color-action-primary-active: #000000;
+  --deborah-semantic-color-action-primary-border: #111111;
+  --deborah-semantic-color-action-primary-soft: #f2f2f2;
+  --deborah-semantic-color-action-on-action: #ffffff;
+  --deborah-semantic-color-action-signal: #111111;
+  --deborah-semantic-color-action-insight: #111111;
+  --deborah-semantic-color-brand-cobalt: #111111;
+  --deborah-semantic-color-brand-insight: #111111;
+  --deborah-semantic-color-brand-signal: #111111;
+  --deborah-semantic-color-focus: #111111;
+  --deborah-semantic-color-selection: rgba(0, 0, 0, 0.12);
+  --deborah-semantic-color-status-success: #111111;
+  --deborah-semantic-color-status-success-soft: #f2f2f2;
+  --deborah-semantic-color-status-warning: #111111;
+  --deborah-semantic-color-status-warning-soft: #f2f2f2;
+  --deborah-semantic-color-status-danger: #111111;
+  --deborah-semantic-color-status-danger-soft: #f2f2f2;
+
+  /* Legacy (style.css) aliaslari */
+  --bg-deep: #ffffff;
+  --bg-primary: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fafafa;
+  --bg-elevated: #fafafa;
+  --bg-overlay: rgba(255, 255, 255, 0.96);
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surf: #ffffff;
+  --card: #ffffff;
+  --card2: #ffffff;
+  --border-subtle: #e5e5e5;
+  --border-light: #e5e5e5;
+  --border-medium: #d4d4d4;
+  --border-strong: #a3a3a3;
+  --border: #e5e5e5;
+  --accent: #111111;
+  --accent-dark: #333333;
+  --accent-deep: #000000;
+  --accent-glow: #111111;
+  --accent-bright: #111111;
+  --accent-purple: #111111;
+  --accent-amber: #111111;
+  --accent-2: #333333;
+  --accent-3: #000000;
+  --opt-a: #111111;
+  --opt-b: #111111;
+  --opt-c: #111111;
+  --opt-d: #111111;
+  --opt-e: #111111;
+  --success: #111111;
+  --danger: #111111;
+  --warning: #111111;
+  --info: #111111;
+  --warn: #111111;
+  --gold: #111111;
+  --green: #111111;
+  --blue: #111111;
+  --cyan: #111111;
+  --purple: #111111;
+  --muted: #555555;
+  --text: #111111;
+  --text-primary: #111111;
+  --text-secondary: #333333;
+  --text-muted: #555555;
+  --text-disabled: #8a8a8a;
+  --text-tertiary: #666666;
+  --gradient-primary: none;
+  --gradient-accent: none;
+  --gradient-success: none;
+  --gradient-card: none;
+  --gradient-glass: none;
+  --ambient-1: none;
+  --ambient-2: none;
+  --ambient-3: none;
+  --ambient-4: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-glow: none;
+  --shadow-btn: none;
+  --n-grad: #111111;
+  --n-grad-soft: #f2f2f2;
+  --n-cyan: #111111;
+  --n-magenta: #111111;
+  --n-glow: none;
+  --n-glow-strong: none;
+}
+
+/* ── 2. Baza: oq fon, qora matn, ambient qatlamlarsiz ── */
+html,
+body,
+body.admin-login-neon,
+body.theme-light {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #111111 !important;
+}
+
+body::before,
+body::after,
+.admin-layout::before,
+.admin-layout::after,
+.admin-navbar::before,
+.admin-navbar::after {
+  display: none !important;
+}
+
+*,
+*::before,
+*::after {
+  text-shadow: none !important;
+}
+
+/* Gradient matn (background-clip: text) — qora oddiy matnga */
+.stat-num,
+.admin-sec-title,
+.admin-card-title,
+.admin-page-title,
+.admin-side-label,
+.admin-nav-logo,
+.shell-brand-name,
+.shell-nav-sec,
+h1, h2, h3, h4, h5, h6 {
+  background: none !important;
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+  filter: none !important;
+  color: #111111 !important;
+  text-shadow: none !important;
+}
+
+strong, b { color: #111111 !important; }
+
+/* Skip-link: fokusda qora fon ustida oq matn */
+.skip-link,
+.skip-link:focus {
+  background: #111111 !important;
+  color: #ffffff !important;
+  border: 1px solid #111111 !important;
+}
+
+p, li, span, div, label, td, dt, dd { border-image: none !important; }
+
+/* ── 3. Navbar ── */
+.admin-navbar {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-bottom: 1px solid #e5e5e5 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.admin-nav-brand,
+.admin-nav-btn,
+.admin-nav-left a,
+.admin-nav-left button {
+  color: #111111 !important;
+  background-image: none !important;
+}
+
+.admin-nav-badge {
+  background: #111111 !important;
+  background-image: none !important;
+  border: 1px solid #111111 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.admin-nav-btn {
+  background: #ffffff !important;
+  border: 1px solid #d4d4d4 !important;
+  box-shadow: none !important;
+}
+.admin-nav-btn:hover {
+  background: #f5f5f5 !important;
+  border-color: #a3a3a3 !important;
+  box-shadow: none !important;
+}
+.admin-nav-btn svg { color: #111111 !important; }
+
+.admin-nav-hamburger span {
+  background: #111111 !important;
+  box-shadow: none !important;
+}
+
+/* ── 4. Yon menyu ── */
+.admin-sidebar,
+.shell-sidebar {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-right: 1px solid #e5e5e5 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.admin-side-label,
+.admin-side-btn,
+.shell-nav-link,
+.shell-nav-sec,
+.shell-role-chip,
+.shell-role-label,
+.shell-role-user,
+.shell-brand-name,
+.shell-foot-link {
+  color: #111111 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.admin-side-label,
+.shell-nav-sec {
+  color: #666666 !important;
+  border-color: #e5e5e5 !important;
+}
+
+.admin-side-btn,
+.shell-nav-link {
+  background: #ffffff !important;
+  border: 1px solid transparent !important;
+}
+.admin-side-btn:hover,
+.shell-nav-link:hover {
+  background: #f5f5f5 !important;
+  color: #111111 !important;
+  transform: none !important;
+}
+
+.admin-side-btn.active,
+.shell-nav-link.active {
+  background: #111111 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: #111111 !important;
+  box-shadow: none !important;
+}
+.admin-side-btn.active span,
+.admin-side-btn.active svg,
+.shell-nav-link.active span,
+.shell-nav-link.active svg { color: #ffffff !important; }
+
+.admin-side-ico,
+.shell-nav-ico,
+.shell-role-ico,
+.shell-role-chip * {
+  color: #111111 !important;
+  background: none !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+.admin-side-btn.active .admin-side-ico { color: #ffffff !important; }
+
+.shell-role-chip {
+  background: #ffffff !important;
+  border: 1px solid #e5e5e5 !important;
+}
+
+.shell-overlay,
+.admin-drawer-overlay {
+  background: rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: none !important;
+}
+
+/* ── 5. Panellar, kartalar ── */
+.admin-panel,
+.admin-card,
+.admin-tab-pane,
+.admin-main,
+.admin-layout,
+.stat-card,
+.admin-fan-item,
+.admin-pre-item,
+.admin-res-card,
+.obs-card,
+.fz-card,
+.adm-card,
+.card,
+.panel {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #e5e5e5 !important;
+  box-shadow: none !important;
+  color: #111111 !important;
+}
+
+.stat-card::before,
+.stat-card::after,
+.admin-panel::before,
+.admin-panel::after,
+.admin-card::before,
+.admin-card::after,
+.card::before,
+.card::after {
+  display: none !important;
+}
+
+/* Hover'da glow/ko'tarilish yo'q */
+.stat-card:hover,
+.stat-card:focus-visible,
+.admin-fan-item:hover,
+.admin-pre-item:hover,
+.admin-res-card:hover,
+.obs-card:hover,
+.admin-card:hover {
+  background: #fafafa !important;
+  border-color: #d4d4d4 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+.stat-ico {
+  background: #f2f2f2 !important;
+  background-image: none !important;
+  color: #111111 !important;
+  box-shadow: none !important;
+}
+.stat-ico svg { color: #111111 !important; }
+.stat-lbl { color: #555555 !important; }
+
+.admin-rank-medal { filter: none !important; }
+
+/* Sarlavha chizig'i */
+.admin-sec-hd,
+.admin-page-head,
+.admin-panel hr,
+hr {
+  border-color: #e5e5e5 !important;
+}
+.admin-sec-hd { background: none !important; }
+
+/* ── 6. Tugmalar ── */
+.admin-panel button,
+.admin-panel .btn,
+.btn,
+.admin-edit-btn,
+.admin-del-btn,
+.admin-refresh-btn,
+.admin-nav-btn,
+.adm-btn {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #d4d4d4 !important;
+  color: #111111 !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+.admin-panel button:hover,
+.admin-panel .btn:hover,
+.btn:hover,
+.admin-edit-btn:hover,
+.admin-del-btn:hover,
+.admin-refresh-btn:hover,
+.adm-btn:hover {
+  background: #f5f5f5 !important;
+  border-color: #a3a3a3 !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+/* Asosiy amal tugmalari: qora fon, oq matn */
+.btn-primary,
+.btn-accent,
+.btn-warning,
+button.primary,
+.admin-panel button.primary,
+.admin-panel .btn-primary,
+.admin-panel .btn-warning,
+.admin-panel .admin-refresh-btn,
+button[type="submit"] {
+  background: #111111 !important;
+  background-image: none !important;
+  border: 1px solid #111111 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  font-weight: 800 !important;
+}
+.btn-primary:hover,
+.btn-accent:hover,
+.btn-warning:hover,
+button.primary:hover,
+.admin-panel button.primary:hover,
+.admin-panel .btn-warning:hover,
+.admin-panel .admin-refresh-btn:hover,
+button[type="submit"]:hover {
+  background: #333333 !important;
+  border-color: #333333 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+button svg,
+.btn svg { color: inherit !important; }
+
+button:disabled,
+.btn:disabled {
+  background: #f5f5f5 !important;
+  color: #8a8a8a !important;
+  border-color: #e5e5e5 !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+/* ── 7. Jadvallar ── */
+.admin-panel table,
+.dt,
+table {
+  background: #ffffff !important;
+  border-color: #e5e5e5 !important;
+}
+.admin-panel th,
+.dt th,
+th {
+  background: #fafafa !important;
+  background-image: none !important;
+  color: #333333 !important;
+  border-bottom: 1px solid #e5e5e5 !important;
+  border-color: #e5e5e5 !important;
+}
+.admin-panel td,
+.dt td,
+td {
+  color: #111111 !important;
+  border-color: #eeeeee !important;
+  background-image: none !important;
+}
+.admin-panel tbody tr:hover,
+.dt tr:hover td,
+tr:hover td {
+  background: #fafafa !important;
+}
+
+/* ── 8. Inputlar ── */
+.inp,
+.input,
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="password"],
+input[type="email"],
+input[type="tel"],
+select,
+textarea {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #d4d4d4 !important;
+  color: #111111 !important;
+  box-shadow: none !important;
+}
+.inp:focus,
+.input:focus,
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #111111 !important;
+  box-shadow: none !important;
+  outline: 2px solid #111111 !important;
+  outline-offset: 1px;
+}
+::placeholder { color: #8a8a8a !important; }
+::selection { background: rgba(0, 0, 0, 0.12) !important; color: #111111 !important; }
+
+/* ── 9. Badge / chip / holat ── */
+.badge,
+.badge-accent,
+.badge-success,
+.badge-danger,
+.badge-warning,
+.admin-badge,
+.admin-status,
+.admin-status--info,
+.admin-status--warn,
+.admin-status--danger,
+.chip,
+.admin-top-chip,
+.pill,
+.tag,
+.adm-chip {
+  background: #f5f5f5 !important;
+  background-image: none !important;
+  border: 1px solid #e0e0e0 !important;
+  color: #111111 !important;
+  box-shadow: none !important;
+}
+
+.admin-msg,
+.admin-msg.err,
+.admin-msg.ok,
+.alert {
+  background: #f5f5f5 !important;
+  background-image: none !important;
+  border: 1px solid #e0e0e0 !important;
+  color: #111111 !important;
+  box-shadow: none !important;
+}
+
+.admin-empty {
+  background: #ffffff !important;
+  border: 1px dashed #d4d4d4 !important;
+  color: #555555 !important;
+}
+
+code,
+pre,
+.adm-env-pre {
+  background: #f5f5f5 !important;
+  background-image: none !important;
+  border: 1px solid #e5e5e5 !important;
+  color: #111111 !important;
+}
+
+/* ── 10. Scrollbar ── */
+::-webkit-scrollbar-track { background: #fafafa !important; }
+::-webkit-scrollbar-thumb {
+  background: #cfcfcf !important;
+  background-image: none !important;
+  border: 2px solid #ffffff !important;
+}
+::-webkit-scrollbar-thumb:hover { background: #a3a3a3 !important; }
+
+/* ── 11. Yuqori spesifiklik: admin.css'ning [data-theme] qatlamlarini bosish ── */
+html[data-theme] body,
+html[data-theme] body:has(.admin-panel),
+html[data-theme] body:has(.admin-navbar),
+html[data-theme] body.admin-login-neon,
+html[data-theme] body.theme-light {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #111111 !important;
+}
+html[data-theme] body::before,
+html[data-theme] body::after,
+html[data-theme] body:has(.admin-panel)::before,
+html[data-theme] body:has(.admin-panel)::after {
+  display: none !important;
+  background: none !important;
+  background-image: none !important;
+}
+
+html[data-theme] .admin-navbar,
+html[data-theme] .admin-sidebar,
+html[data-theme] .admin-panel,
+html[data-theme] .admin-card,
+html[data-theme] .admin-tab-pane,
+html[data-theme] .stat-card,
+html[data-theme] .obs-card,
+html[data-theme] .fz-card,
+html[data-theme] .shell-sidebar {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-color: #e5e5e5 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme] .admin-navbar { border-bottom: 1px solid #e5e5e5 !important; }
+html[data-theme] .shell-sidebar { border-right: 1px solid #e5e5e5 !important; }
+
+html[data-theme] .admin-panel th,
+html[data-theme] .dt th {
+  background: #fafafa !important;
+  background-image: none !important;
+  color: #333333 !important;
+  border-color: #e5e5e5 !important;
+}
+html[data-theme] .admin-panel td,
+html[data-theme] .dt td {
+  color: #111111 !important;
+  border-color: #eeeeee !important;
+}
+html[data-theme] .admin-panel .inp,
+html[data-theme] .admin-panel input,
+html[data-theme] .admin-panel select,
+html[data-theme] .admin-panel textarea {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #111111 !important;
+  border-color: #d4d4d4 !important;
+}
+
+/* ── 13. Catch-all: sahifa ichidagi rangli chip/status/tag qoldiqlari ── */
+html[data-theme] .admin-nav-btn,
+html[data-theme] .admin-nav-left a,
+html[data-theme] .admin-nav-left button {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #111111 !important;
+  border: 1px solid #d4d4d4 !important;
+  box-shadow: none !important;
+}
+html[data-theme] .admin-nav-btn:hover {
+  background: #f5f5f5 !important;
+  border-color: #a3a3a3 !important;
+}
+
+html[data-theme] .admin-panel .admin-del-btn,
+html[data-theme] .admin-panel .admin-edit-btn,
+html[data-theme] .admin-del-btn,
+html[data-theme] .admin-edit-btn {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #111111 !important;
+  border: 1px solid #d4d4d4 !important;
+  box-shadow: none !important;
+}
+html[data-theme] .admin-panel .admin-del-btn:hover,
+html[data-theme] .admin-panel .admin-edit-btn:hover {
+  background: #f5f5f5 !important;
+  border-color: #a3a3a3 !important;
+  box-shadow: none !important;
+}
+html[data-theme] .admin-panel .admin-del-btn svg,
+html[data-theme] .admin-panel .admin-edit-btn svg { color: #111111 !important; }
+
+/* Holat chip'lari (sahifa ichidagi <style> larda rangli bo'lishi mumkin) */
+[class*="status"],
+[class*="chip"],
+[class*="-tag"],
+[class*="-pill"],
+[class*="badge"],
+[class*="-dot"] {
+  background: #f5f5f5 !important;
+  background-image: none !important;
+  color: #111111 !important;
+  border-color: #e0e0e0 !important;
+  box-shadow: none !important;
+}
+
+/* ── 14. Admin login (neon auth) ── */
+html[data-theme="dark"] body.admin-login-neon,
+html[data-theme="light"] body.admin-login-neon,
+body.admin-login-neon {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #111111 !important;
+}
+body.admin-login-neon::before,
+body.admin-login-neon::after { display: none !important; }
+
+html[data-theme="dark"] body.admin-login-neon .admin-topbar,
+html[data-theme="light"] body.admin-login-neon .admin-topbar {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-bottom: 1px solid #e5e5e5 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-theme="dark"] body.admin-login-neon .auth-box,
+html[data-theme="light"] body.admin-login-neon .auth-box {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #e5e5e5 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-theme="dark"] body.admin-login-neon .auth-title,
+html[data-theme="light"] body.admin-login-neon .auth-title {
+  background: none !important;
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: #111111 !important;
+  color: #111111 !important;
+  filter: none !important;
+}
+
+html[data-theme="dark"] body.admin-login-neon .auth-admin-flag,
+html[data-theme="light"] body.admin-login-neon .auth-admin-flag {
+  background: #f5f5f5 !important;
+  background-image: none !important;
+  border: 1px solid #e0e0e0 !important;
+  color: #111111 !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] body.admin-login-neon .auth-sub,
+html[data-theme="light"] body.admin-login-neon .auth-sub,
+html[data-theme="dark"] body.admin-login-neon .lbl,
+html[data-theme="light"] body.admin-login-neon .lbl { color: #555555 !important; }
+
+html[data-theme="dark"] body.admin-login-neon .inp,
+html[data-theme="light"] body.admin-login-neon .inp {
+  background: #ffffff !important;
+  border: 1px solid #d4d4d4 !important;
+  color: #111111 !important;
+}
+html[data-theme="dark"] body.admin-login-neon .inp:focus,
+html[data-theme="light"] body.admin-login-neon .inp:focus {
+  border-color: #111111 !important;
+  box-shadow: none !important;
+  outline: 2px solid #111111 !important;
+  outline-offset: 1px;
+}
+
+html[data-theme="dark"] body.admin-login-neon .auth-submit,
+html[data-theme="light"] body.admin-login-neon .auth-submit,
+html[data-theme="dark"] body.admin-login-neon .auth-form button[type="submit"],
+html[data-theme="light"] body.admin-login-neon .auth-form button[type="submit"] {
+  background: #111111 !important;
+  background-image: none !important;
+  border: 1px solid #111111 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+html[data-theme="dark"] body.admin-login-neon .auth-form button[type="submit"]:hover,
+html[data-theme="light"] body.admin-login-neon .auth-form button[type="submit"]:hover {
+  background: #333333 !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+/* ── 15. Admin profil sahifasi (pf-*) ── */
+.pf-avatar {
+  background: #111111 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.pf-title { color: #111111 !important; }
+.pf-sub,
+.pf-back-link,
+.hint,
+.row .meta,
+.item b { color: #555555 !important; }
+.pf-tab {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #d4d4d4 !important;
+  color: #333333 !important;
+}
+.pf-tab:hover { border-color: #a3a3a3 !important; color: #111111 !important; }
+.pf-tab.on {
+  background: #111111 !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.card h3 { color: #111111 !important; }
+.item,
+#reauthBox {
+  background: #fafafa !important;
+  background-image: none !important;
+  border: 1px solid #e5e5e5 !important;
+}
+.item span,
+.row .nm { color: #111111 !important; }
+.row { border-color: #e5e5e5 !important; }
+.badge.ok,
+.badge.warn,
+.badge.err,
+.msg.ok,
+.msg.err {
+  background: #f5f5f5 !important;
+  background-image: none !important;
+  border: 1px solid #e0e0e0 !important;
+  color: #111111 !important;
+}
+.btn-g {
+  background: #111111 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.btn-g:hover { background: #333333 !important; box-shadow: none !important; transform: none !important; }
+.btn-c,
+.btn-m {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #d4d4d4 !important;
+  color: #111111 !important;
+  box-shadow: none !important;
+}
+.btn-c:hover,
+.btn-m:hover { box-shadow: none !important; border-color: #a3a3a3 !important; }
+.key-box {
+  background: #fafafa !important;
+  border: 1px dashed #d4d4d4 !important;
+}
+.key-box code,
+.key-warn-note { color: #111111 !important; }
+.topbar {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-bottom: 1px solid #e5e5e5 !important;
+  box-shadow: none !important;
+}
+.topbar::after { display: none !important; }
+.topbar .brand { color: #111111 !important; }
+.topbar a { color: #111111 !important; border: 1px solid #d4d4d4 !important; }
+.topbar a:hover { color: #111111 !important; border-color: #a3a3a3 !important; }
+
+/* ── 12. Progress / meter / chart ranglari ── */
+progress,
+progress::-webkit-progress-bar,
+meter {
+  background: #f5f5f5 !important;
+  background-image: none !important;
+  color: #111111 !important;
+}
+progress::-webkit-progress-value,
+progress::-moz-progress-bar {
+  background: #111111 !important;
+  background-image: none !important;
+}
