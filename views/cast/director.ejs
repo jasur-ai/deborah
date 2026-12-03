@@ -19,7 +19,7 @@
   <%- include('../partials/critical-mobile-css') %>
 </head>
 <% const SIMPLE = !!(boot && boot.simple); %>
-<body class="cast-page<% if (SIMPLE) { %> cast-simple<% } %>" data-cast-theme="focus_dark">
+<body class="cast-page dir-page<% if (SIMPLE) { %> cast-simple<% } %>" data-cast-theme="focus_dark">
   <div class="cast-live-region" aria-live="polite" id="status-live"></div>
   <div class="cast-live-region" aria-live="assertive" id="alert-live"></div>
 

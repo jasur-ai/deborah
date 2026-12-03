@@ -34,8 +34,23 @@
 
   let code = (window.__BOOT__ && window.__BOOT__.joinCode) || '—'; // BUG-230db143b: boot'dan boshlang'ich kod
   // ── C4-10: QR (join link) yangilash + kattalashtirish modal ──
+  // 12/2026: QR/havola server bergan public manzilga tayanadi (localhost emas).
+  const JOIN_ORIGIN = (() => {
+    const u = (window.__BOOT__ && window.__BOOT__.joinUrl) || '';
+    if (u) { try { return new URL(u).origin; } catch (_) {} }
+    return location.origin;
+  })();
+  const joinUrlFor = (c) => JOIN_ORIGIN + '/play?code=' + encodeURIComponent(c || '');
+
   function refreshJoinQr() {
-    const u = (code && code !== '—') ? location.origin + '/play?code=' + encodeURIComponent(code) : '';
+    const u = (code && code !== '—') ? joinUrlFor(code) : '';
+    // 12/2026: localhost havolasi telefonda ochilmaydi — aniq maslahat beramiz
+    const hint = document.querySelector('.lobby-qr-hint');
+    if (hint) {
+      hint.textContent = /localhost|127\.0\.0\.1|\[::1\]/.test(JOIN_ORIGIN)
+        ? 'Telefon uchun LAN IP orqali oching'
+        : 'Telefon bilan kirish — skanerlang';
+    }
     const w = document.getElementById('dir-qr-wrap');
     if (w) w.hidden = !u;
     const src = u ? '/cast/qr?d=' + encodeURIComponent(u) : '';
@@ -67,7 +82,7 @@
       const jl = document.getElementById('dir-join-link');
       if (cv) cv.textContent = code;
       if (cb) cb.textContent = code;
-      if (jl) jl.textContent = location.origin + '/play?code=' + code;
+      if (jl) jl.textContent = joinUrlFor(code);
       refreshJoinQr();
     }
   })();
@@ -388,7 +403,7 @@
       case 'cast:participantJoined': {
         const countEl = $('dir-player-count');
         if (data.count !== undefined) countEl.textContent = data.count;
-        if (data.joinCode) { code = data.joinCode; $('dir-code-val').textContent = code; $('dir-code-big').textContent = code; $('dir-join-link').textContent = `${location.origin}/play?code=${code}`; refreshJoinQr(); }
+        if (data.joinCode) { code = data.joinCode; $('dir-code-val').textContent = code; $('dir-code-big').textContent = code; $('dir-join-link').textContent = joinUrlFor(code); refreshJoinQr(); }
         // C4-06: participant tracking
         if (eventName === 'cast:participantJoined' && data.participantId) {
           const wasEmpty = dirParticipants.size === 0;

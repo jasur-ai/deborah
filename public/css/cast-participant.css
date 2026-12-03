@@ -1698,3 +1698,6 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
 #part-question .sc-top #part-timer[hidden]{display:none!important;}
 [data-cast-theme='focus_light'] #part-question .sc-top #part-timer{color:#8a5a00;}
 [data-cast-theme='focus_light'] #part-question .sc-top #part-timer.urgent{color:#fff;}
+
+/* 12/2026: QR orqali kirishda kod maydoni va 1-qadam yashiriladi */
+#join-code-field[hidden],.join-step[hidden]{display:none!important;}

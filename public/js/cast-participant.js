@@ -45,6 +45,31 @@
   let a11y = null;
   // C4-04 (item 20): personal accommodation — noTimer/longTimeMs (join ack'dan)
   let accommodation = null;
+  // 12/2026: join oqimida ishlatiladigan holatlar SHU YERDA e'lon qilinadi —
+  // avval quyiroqda `let` bo'lgani uchun yuklanishdagi xato ularni TDZ'da
+  // qoldirib, "Cannot access ... before initialization" berardi.
+  let currentVoteRound = 1; // C3-03: 1 = first, 2 = revote
+  let lastSubmittedIds = null; // C3-03: showPreviousOnRevote uchun
+  let confidenceLevel = null; // C3-04: low | medium | high
+  let transferActive = false; // C3-08: transfer/redemption flow
+  let transferSource = null;
+  let transferFlowType = 'TRANSFER';
+  let transferQuestionId = null;
+  // C3-16 Self-Paced Race
+  let spCursor = null;
+  let spRank = null;
+  let spPaused = false;
+  let spSyncInterval = null;
+  // C3-17 Power-ups
+  let powerUpInv = null;
+  let powerUpPending = false;
+  // C4-01 Team Challenge
+  let myTeam = null;
+  let teamTalkTimer = null;
+  // C4-02 Hybrid / low-bandwidth
+  let netProfile = null;
+  let netSamples = [];
+  let netMonitorTimer = null;
   // C4-09: shohsupa (auto-podium) — eng so'nggi personal projection + overlay boshqaruvi
   let podiumPersonal = null;
   let podiumHideTimer = null;
@@ -260,6 +285,11 @@
       sessionStorage.setItem('castTicket', savedTicket);
       sessionStorage.setItem('castSessionId', sessionId);
       partJoined = true;
+      // Server qabul qildi — darhol lobbi ekraniga o'tamiz. Keyingi UI
+      // yaxshilanishlarida xato bo'lsa ham o'yinchi "qo'shilmadi" holatida
+      // qolib ketmaydi (quyidagi catch'da ham himoya bor).
+      show('part-waiting');
+      setState(STATE.WAITING);
       // S31.01: join stepper — 3-qadam (Lobbi) yakunlandi
       setJoinStep(3, true);
       // S31.08/09: player badge + preferences
@@ -288,8 +318,6 @@
         }
       }
       // C4-10 rev.4: "Savol taklif qilish" (Forge) ishtirokchilardan butunlay olib tashlandi
-      show('part-waiting');
-      setState(STATE.WAITING);
       if (ack.state && ack.state.phase === 'QUESTION_OPEN' && ack.question) {
         renderQuestion(ack.question, ack.state.phase);
       } else if (ack.state && ack.state.poe && ack.state.poe.phase) {
@@ -330,6 +358,14 @@
         renderTeamBadge();
       }
     } catch (err) {
+      // 12/2026: server allaqachon qabul qilgan bo'lsa, UI'dagi xato
+      // "qo'shilmadi" deb ko'rsatilmaydi — lobbi saqlanadi va konsolga yoziladi.
+      if (partJoined) {
+        console.error('[Cast] post-join UI error:', err);
+        show('part-waiting');
+        setState(STATE.WAITING);
+        return;
+      }
       // C4-06 (item 15): block qilingan ism — aniq xabar (remove'dan farqli)
       const code = err?.code || err?.error?.code;
       if (code === 'BLOCKED') {
@@ -601,28 +637,6 @@
   });
 
   // ── Events ──
-  let currentVoteRound = 1; // C3-03: 1 = first, 2 = revote
-  let lastSubmittedIds = null; // C3-03: showPreviousOnRevote uchun
-  let confidenceLevel = null; // C3-04: low | medium | high
-  let transferActive = false; // C3-08: transfer/redemption flow
-  let transferSource = null;
-  let transferFlowType = 'TRANSFER';
-  let transferQuestionId = null;
-  // C3-16 Self-Paced Race
-  let spCursor = null;      // own cursor (projectCursor shaklida)
-  let spRank = null;        // { rank, total } — private
-  let spPaused = false;
-  let spSyncInterval = null;
-  // C3-17 Power-ups
-  let powerUpInv = null;    // { enabled, allowed, counts }
-  let powerUpPending = false;
-  // C4-01 Team Challenge
-  let myTeam = null;        // { teamId, teamName, memberCount, isReporter }
-  let teamTalkTimer = null;
-  // C4-02 Hybrid / low-bandwidth
-  let netProfile = null;    // { delivery, fingerprint, lowBandwidth, networkTelemetry }
-  let netSamples = [];      // { t, latencyMs } — so'nggi ping'lar
-  let netMonitorTimer = null;
 
   // C4-02: join ack'dan network profile + low-bandwidth mode (item 10/11)
   function applyNetworkProfile(delivery, network) {
@@ -1575,11 +1589,19 @@
   // ── Init ──
   const urlCode = new URLSearchParams(location.search).get('code');
   if (urlCode) {
-    // QR orqali kirganda: kod avtomatik + qulflangan — o'yinchi faqat ism yozadi
+    // QR orqali kirganda: kod avtomatik to'ldiriladi va maydon butunlay
+    // yashiriladi — o'yinchidan faqat ism so'raladi (kod kiritish shart emas).
     const codeInput = $('join-code');
     codeInput.value = urlCode.trim().toUpperCase();
     codeInput.setAttribute('readonly', 'readonly');
+    // Yashirilgan `required` maydon formani bloklashi mumkin — olib tashlaymiz
+    codeInput.removeAttribute('required');
     codeInput.classList.add('is-locked');
+    const codeField = $('join-code-field');
+    if (codeField) codeField.hidden = true;
+    const codeStep = document.querySelector('.join-step[data-step="1"]');
+    if (codeStep) codeStep.hidden = true;
+    setJoinStep(2, false);
     const nameInput = $('join-name');
     if (nameInput) setTimeout(() => { try { nameInput.focus({ preventScroll: false }); } catch (_) { nameInput.focus(); } }, 350);
   }

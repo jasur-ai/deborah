@@ -1088,3 +1088,26 @@
 .dir-ended-name{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dir-ended-score{font-weight:800;font-variant-numeric:tabular-nums}
 .dir-ended-note{color:var(--cast-muted-text);font-size:.85rem;margin-bottom:16px}
+
+/* 12/2026 (user qarori): caster BIR EKRANGA sig'adi — sahifa scroll bo'lmaydi,
+   faqat ichki panellar (ishtirokchilar, dalillar, rail) o'z ichida scroll bo'ladi.
+   Lobby ham 2 ustunga bo'linadi: chapda kod/statistika/boshlash, o'ngda ishtirokchilar. */
+.dir-page{height:100vh;height:100svh;overflow:hidden;display:flex;flex-direction:column}
+.dir-page .dir-layout{flex:1 1 auto;min-height:0;width:100%;max-width:1600px;margin:0 auto;padding:12px 16px;gap:12px;grid-template-rows:minmax(0,1fr) auto}
+.dir-page .dir-main{min-height:0;overflow:auto;justify-content:flex-start;align-items:stretch;text-align:left;padding:16px}
+.dir-page .dir-pane{min-height:0;overflow:auto}
+.dir-page .dir-rail{max-height:24vh;overflow:auto}
+.dir-page .dir-lobby{width:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-areas:'code parts' 'stats parts' 'start parts';gap:12px;align-content:start;text-align:left}
+.dir-page .lobby-code-card{grid-area:code;margin-bottom:0;padding:18px 150px 18px 20px}
+.dir-page .lobby-stats{grid-area:stats;margin-bottom:0}
+.dir-page #dir-participant-list{grid-area:parts;margin:0;min-height:0;max-height:100%;overflow:auto}
+.dir-page #dir-participant-items{overflow:auto}
+.dir-page #btn-start-session{grid-area:start;width:100%}
+@media (max-width:1100px){
+  .dir-page{height:auto;min-height:100vh;overflow:auto;display:block}
+  .dir-page .dir-layout{display:grid;height:auto;grid-template-rows:none}
+  .dir-page .dir-main,.dir-page .dir-pane,.dir-page .dir-rail{height:auto;max-height:none;overflow:visible}
+  .dir-page .dir-main{align-items:center;text-align:center}
+  .dir-page .dir-lobby{grid-template-columns:1fr;grid-template-areas:'code' 'stats' 'parts' 'start'}
+  .dir-page .lobby-code-card{padding:20px}
+}
