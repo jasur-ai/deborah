@@ -4,113 +4,47 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= title %> — Deborah Admin</title>
-  <link rel="stylesheet" href="/css/admin.css?v=nv4">
-    <style>
-    .key-warn-note{color:#6ee7b7;font-size:.74rem}
-    #reauthBox{background:rgba(3,5,14,.7);backdrop-filter:blur(6px)}
-    .pf-back-link{color:#8b97c9;font-size:.8rem;font-weight:700;text-decoration:none}
-    /* ═══ S34e — PROFIL KOMANDA MARKAZI (neon texnik) ═══ */
-    body{background:
-      radial-gradient(1100px 520px at 12% -8%, rgba(34,211,238,.10), transparent 60%),
-      radial-gradient(900px 500px at 88% 0%, rgba(232,121,249,.09), transparent 55%),
-      #04060f;min-height:100vh}
-    body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
-      background-image:linear-gradient(rgba(148,163,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,255,.05) 1px,transparent 1px);
-      background-size:44px 44px;
-      -webkit-mask-image:radial-gradient(ellipse at 50% 0%,black 30%,transparent 78%)}
-    .pf{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:24px 18px 70px}
-    .pf-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
-    .pf-avatar{width:58px;height:58px;border-radius:14px;display:flex;align-items:center;justify-content:center;
-      font-weight:900;font-size:1.5rem;color:#04060f;background:linear-gradient(120deg,#22d3ee,#818cf8 48%,#e879f9);
-      box-shadow:0 0 26px rgba(99,140,255,.45)}
-    .pf-title{font-size:1.25rem;font-weight:900;letter-spacing:.02em}
-    .pf-sub{font-size:.75rem;color:#7c8bb8;margin-top:2px}
-    .pf-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 16px}
-    .pf-tab{padding:9px 15px;border-radius:10px;border:1px solid rgba(148,163,255,.2);background:rgba(255,255,255,.03);
-      color:#aab4dd;font-size:.74rem;font-weight:800;cursor:pointer;letter-spacing:.04em;transition:all .16s}
-    .pf-tab:hover{border-color:rgba(34,211,238,.5);color:#e0f2fe}
-    .pf-tab.on{background:linear-gradient(120deg,rgba(34,211,238,.16),rgba(232,121,249,.16));border-color:rgba(129,140,248,.55);color:#f1f5ff;box-shadow:0 0 16px rgba(99,140,255,.2)}
-    .pf-pane{display:none}
-    .pf-pane.on{display:block;animation:nFade .3s ease}
-    @keyframes nFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-    .card{position:relative;background:linear-gradient(180deg,rgba(13,18,40,.72),rgba(9,13,29,.5));border:1px solid rgba(148,163,255,.18);
-      border-radius:14px;padding:20px;margin-bottom:14px;box-shadow:0 18px 50px rgba(3,5,15,.45)}
-    .card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:14px 14px 0 0;
-      background:linear-gradient(120deg,#22d3ee,#818cf8 48%,#e879f9);opacity:.85;filter:drop-shadow(0 0 8px rgba(99,140,255,.4))}
-    .card h3{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:#c7d2fe;margin-bottom:12px}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-    .item{border:1px solid rgba(148,163,255,.14);border-radius:10px;padding:11px 13px;background:rgba(4,6,15,.35)}
-    .item b{display:block;font-size:.62rem;text-transform:uppercase;letter-spacing:.12em;color:#7c8bb8;margin-bottom:3px}
-    .item span{font-size:.9rem;font-weight:700;color:#e2e8ff;word-break:break-all}
-    .badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 11px;font-size:.7rem;font-weight:800}
-    .badge.ok{background:rgba(52,211,153,.12);color:#6ee7b7;border:1px solid rgba(52,211,153,.35)}
-    .badge.warn{background:rgba(251,191,36,.12);color:#fde68a;border:1px solid rgba(251,191,36,.35)}
-    .badge.err{background:rgba(232,121,249,.12);color:#f5d0fe;border:1px solid rgba(232,121,249,.35)}
-    .btn{padding:9px 15px;border-radius:9px;font-size:.74rem;font-weight:900;cursor:pointer;letter-spacing:.03em;transition:all .16s;border:none}
-    .btn-g{background:linear-gradient(120deg,#22d3ee,#818cf8 48%,#e879f9);color:#04060f;box-shadow:0 4px 16px rgba(99,140,255,.35)}
-    .btn-g:hover{filter:brightness(1.15);transform:translateY(-1px);box-shadow:0 6px 24px rgba(99,140,255,.5)}
-    .btn-c{background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.4);color:#a5f3fc}
-    .btn-c:hover{box-shadow:0 0 14px rgba(34,211,238,.3)}
-    .btn-m{background:rgba(232,121,249,.08);border:1px solid rgba(232,121,249,.35);color:#f5d0fe}
-    .btn-m:hover{box-shadow:0 0 14px rgba(232,121,249,.3)}
-    .btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
-    .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid rgba(148,163,255,.1)}
-    .row:last-child{border-bottom:none}
-    .row .nm{font-size:.86rem;font-weight:800;color:#e2e8ff}
-    .row .meta{font-size:.68rem;color:#8b97c9;margin-top:2px;word-break:break-all}
-    table{width:100%;border-collapse:collapse;font-size:.8rem}
-    th{text-align:left;padding:8px 10px;font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:#c7d2fe;
-      background:linear-gradient(180deg,rgba(34,211,238,.10),rgba(129,140,248,.06));border-bottom:1px solid rgba(148,163,255,.25)}
-    td{padding:8px 10px;border-bottom:1px solid rgba(148,163,255,.09);color:#c9d3f5}
-    tr:hover td{background:rgba(34,211,238,.05)}
-    .inp{width:100%;background:rgba(4,6,15,.6);border:1px solid rgba(148,163,255,.24);color:#e2e8ff;border-radius:9px;padding:10px 13px;font-size:.9rem}
-    .inp:focus{outline:none;border-color:rgba(34,211,238,.65);box-shadow:0 0 0 3px rgba(34,211,238,.14)}
-    .hint{font-size:.72rem;color:#8b97c9;line-height:1.5}
-    .msg{display:none;margin-top:10px;padding:11px 14px;border-radius:10px;font-size:.8rem;font-weight:700}
-    .msg.show{display:block}
-    .msg.ok{background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.4);color:#6ee7b7}
-    .msg.err{background:rgba(232,121,249,.08);border:1px solid rgba(232,121,249,.4);color:#f5d0fe}
-    .key-box{margin-top:12px;padding:14px;border-radius:10px;background:rgba(52,211,153,.06);border:1px dashed rgba(52,211,153,.45)}
-    .key-box code{display:block;font-family:ui-monospace,monospace;font-size:.82rem;color:#6ee7b7;word-break:break-all;margin:8px 0}
-    .topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:12px 20px;
-      background:linear-gradient(180deg,rgba(7,10,25,.94),rgba(6,8,20,.88));border-bottom:1px solid rgba(148,163,255,.16)}
-    .topbar::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(120deg,#22d3ee,#818cf8 48%,#e879f9)}
-    .topbar .brand{display:flex;align-items:center;gap:10px;font-weight:900;color:#e2e8ff;font-size:.9rem}
-    .topbar a{color:#aab4dd;font-size:.74rem;font-weight:800;text-decoration:none;padding:7px 12px;border:1px solid rgba(148,163,255,.22);border-radius:9px}
-    .topbar a:hover{border-color:rgba(34,211,238,.5);color:#e0f2fe}
-    @media(max-width:600px){.pf{padding:16px 10px 50px}.card{padding:16px 13px}}
-  /* Parol ko'rsatish tugmasi (universal pw-toggle) */
-.pw-wrap{position:relative}
-.pw-wrap>input{padding-right:52px !important;box-sizing:border-box;width:100%}
-.pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;font-size:1.05rem;line-height:1;color:inherit;opacity:.7;border-radius:10px}
-.pw-toggle:hover{opacity:1}
-</style>
-  <%- include('../partials/critical-mobile-css') %>
-  <link rel="stylesheet" href="/css/admin-mono.css?v=2">
+<script>
+(function(){var K='deborah-theme-state',s=null;try{s=localStorage.getItem(K)}catch(_){}
+var ok=['system','light','dark','hc-light','hc-dark'];if(ok.indexOf(s)<0)s='system';
+var mL=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches;
+var r=(s==='light'||s==='hc-light')?'light':(s==='dark'||s==='hc-dark')?'dark':(mL?'light':'dark');
+var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('data-resolved-theme',r);d.setAttribute('data-theme-state',s);d.style.colorScheme=r;
+})();
+</script>
+  <link rel="stylesheet" href="/css/admin-profile.css?v=1">
+      <%- include('../partials/critical-mobile-css') %>
 </head>
 <body>
   <%
     const fmt = (ts) => ts ? new Date(ts).toLocaleString('uz-UZ') : '—';
   %>
   <div class="topbar">
-    <span class="brand">◈ Deborah — Admin Profili</span>
-    <a href="/admin/dashboard">← Panelga qaytish</a>
+    <span class="brand">Deborah — Admin profili</span>
+    <div class="topbar-actions">
+      <div class="theme-seg" role="group" aria-label="Mavzu">
+        <button type="button" data-theme-state-btn="system" aria-pressed="false">Tizim</button>
+        <button type="button" data-theme-state-btn="light" aria-pressed="false">Yorug‘</button>
+        <button type="button" data-theme-state-btn="dark" aria-pressed="false">Qorong‘i</button>
+      </div>
+      <a href="/admin/dashboard">← Panelga qaytish</a>
+    </div>
   </div>
   <main class="pf" id="main">
     <div class="pf-head">
       <div class="pf-avatar"><%= (profile.username || 'A').charAt(0).toUpperCase() %></div>
       <div>
-        <div class="pf-title"><%= profile.username %> <span class="badge ok" style="vertical-align:middle;margin-left:6px">◈ ADMIN</span></div>
+        <div class="pf-title"><%= profile.username %> <span class="badge ok" style="vertical-align:middle">Admin</span></div>
         <div class="pf-sub">Kirish: <%= fmt(profile.loginAt) %> · IP: <%= profile.loginIp || '—' %> · Sessiya tugashi: <%= fmt(profile.sessionExpires) %></div>
       </div>
     </div>
 
     <div class="pf-tabs" role="tablist">
       <button class="pf-tab on" data-pane="general">Umumiy</button>
-      <button class="pf-tab" data-pane="passkeys">🔐 Passkeylar <span id="pk-count"></span></button>
-      <button class="pf-tab" data-pane="mfa">🛡 MFA kalitlar</button>
-      <button class="pf-tab" data-pane="sessions">💻 Sessiyalar</button>
-      <button class="pf-tab" data-pane="logs">📜 Loglar</button>
+      <button class="pf-tab" data-pane="passkeys">Passkeylar <span id="pk-count"></span></button>
+      <button class="pf-tab" data-pane="mfa">MFA</button>
+      <button class="pf-tab" data-pane="sessions">Sessiyalar</button>
+      <button class="pf-tab" data-pane="logs">Loglar</button>
     </div>
 
     <!-- UMUMIY -->
@@ -126,6 +60,20 @@
         </div>
       </div>
       <div class="card">
+        <h3>Parolni almashtirish</h3>
+        <p class="hint" style="margin-bottom:12px">Joriy parol talab qilinmaydi (vaqtinchalik). Kamida 8 belgi, harf va raqam bo‘lsin; juda oddiy parol qabul qilinmaydi.</p>
+        <div class="pw-grid">
+          <div class="pw-wrap">
+            <input class="inp" type="password" id="admPwNew" placeholder="Yangi parol" autocomplete="new-password">
+            <button type="button" class="pw-toggle" data-pw-toggle="admPwNew" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button>
+          </div>
+          <input class="inp" type="password" id="admPwConfirm" placeholder="Yangi parolni takrorlang" autocomplete="new-password">
+        </div>
+        <button class="btn btn-g" id="admPwSave" type="button">Parolni saqlash</button>
+        <span class="hint" id="admPwState" style="margin-left:10px"></span>
+        <div id="admPwMsg" class="msg"></div>
+      </div>
+      <div class="card">
         <h3>Oxirgi amallar (audit)</h3>
         <div id="recentLogs" class="hint">Yuklanmoqda…</div>
       </div>
@@ -134,7 +82,7 @@
     <!-- PASSKEYLAR -->
     <div class="pf-pane" id="pane-passkeys">
       <div class="card">
-        <h3>🔐 Passkeylar — biometrik / security key</h3>
+        <h3>Passkeylar — biometrik / security key</h3>
         <p class="hint" style="margin-bottom:12px">Passkey bilan parolsiz kirish (Touch ID / Face ID / Windows Hello / USB kalit). MFA bilan bir xil xavfsizlik darajasi — maxfiy kalit qurilmada qoladi.</p>
         <button class="btn btn-g" id="pkAdd">+ Passkey qo'shish</button>
         <div id="pkErr" class="msg err"></div>
@@ -145,7 +93,7 @@
     <!-- MFA -->
     <div class="pf-pane" id="pane-mfa">
       <div class="card">
-        <h3>🛡 MFA (2FA) kalitlar</h3>
+        <h3>MFA (2FA) kalitlar</h3>
         <div class="grid">
           <div class="item"><b>Holat</b><span id="mfaBadge2">…</span></div>
           <div class="item"><b>Yoqilgan</b><span id="mfaSince">—</span></div>
@@ -163,7 +111,7 @@
     <!-- SESIYALAR -->
     <div class="pf-pane" id="pane-sessions">
       <div class="card">
-        <h3>💻 Faol admin sessiyalar</h3>
+        <h3>Faol admin sessiyalar</h3>
         <p class="hint" style="margin-bottom:12px">Revoke qilingan sessiya ≤60s ichida o'chadi (keyingi so'rovda). Joriy sessiya belgilangan.</p>
         <button class="btn btn-m" id="sessRevokeAll">Boshqa barcha sessiyalarni yopish</button>
         <div id="sessErr" class="msg err"></div>
@@ -174,7 +122,7 @@
     <!-- LOGLAR -->
     <div class="pf-pane" id="pane-logs">
       <div class="card">
-        <h3>📜 O'z audit loglaringiz</h3>
+        <h3>Audit loglar</h3>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <a class="btn btn-c" href="/api/admin/profile/logs?format=csv" download>⬇ CSV eksport</a>
           <a class="btn btn-c" href="/api/admin/profile/logs?format=json" download>⬇ JSON eksport</a>
@@ -191,7 +139,7 @@
     <!-- REAUTH MODAL -->
     <div id="reauthBox" style="display:none;position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:20px">
       <div class="card" style="max-width:400px;width:100%;margin:0">
-        <h3>🔒 Qayta tasdiqlash</h3>
+        <h3>Qayta tasdiqlash</h3>
         <p class="hint" style="margin-bottom:10px">Xavfsizlik uchun admin parolini kiriting.</p>
         <div class="pw-wrap">
           <input class="inp" type="password" id="reauthPw" placeholder="Admin paroli" autocomplete="current-password">
@@ -270,6 +218,49 @@
   }
   function esc(s) { var d = document.createElement('div'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
   function fmt(ts) { return ts ? new Date(ts).toLocaleString('uz-UZ') : '—'; }
+
+  /* ── Parol almashtirish ── */
+  function admPwNote(msg, ok) {
+    var el = $('admPwMsg'); if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'msg' + (msg ? ' show ' + (ok ? 'ok' : 'err') : '');
+  }
+  function loadPwInfo() {
+    api('GET', '/api/admin/profile/password', null, function (st, d) {
+      var el = $('admPwState'); if (!el) return;
+      el.textContent = (d && d.ok && d.custom) ? ('Yangilangan: ' + fmt(d.updatedAt)) : 'Hozircha env paroli ishlatilmoqda';
+    });
+  }
+  (function bindPasswordForm() {
+    var save = $('admPwSave'); if (!save) return;
+    save.addEventListener('click', function () {
+      var np = $('admPwNew').value;
+      var cp = $('admPwConfirm').value;
+      if (!np) return admPwNote('Yangi parolni kiriting.', false);
+      if (np !== cp) return admPwNote('Parollar mos emas.', false);
+      save.disabled = true;
+      admPwNote('', true);
+      api('POST', '/api/admin/profile/password', { newPassword: np, confirmPassword: cp }, function (st, d) {
+        save.disabled = false;
+        if (st === 200 && d && d.ok) {
+          $('admPwNew').value = ''; $('admPwConfirm').value = '';
+          admPwNote('Parol yangilandi. Keyingi kirishda yangi parol ishlatiladi.', true);
+          loadPwInfo();
+          return;
+        }
+        var map = {
+          required: 'Yangi parolni kiriting.',
+          mismatch: 'Parollar mos emas.',
+          passwordMin: 'Parol juda qisqa — kamida 8 belgi.',
+          passwordMax: 'Parol juda uzun.',
+          passwordWeak: 'Parolda harf va raqam bo‘lsin.',
+          passwordStrength: 'Parol juda oddiy — kuchliroq tanlang.',
+          passwordReuse: 'Bu parol hozirgi parol bilan bir xil.'
+        };
+        admPwNote(map[d && d.error] || ('Xatolik: ' + ((d && d.error) || st)), false);
+      });
+    });
+  })();
 
   /* ── MFA holati ── */
   api('GET', '/api/admin/profile/mfa', null, function (st, d) {
@@ -402,7 +393,7 @@
   });
 
   /* ── init: tab almashtirilganda lazy-load ── */
-  loadPasskeys(); loadSessions(); loadLogs();
+  loadPasskeys(); loadSessions(); loadLogs(); loadPwInfo();
 })();
 </script>
 <script>
@@ -430,5 +421,7 @@
 })();
 </script>
 
+<script src="/js/theme-core.js"></script>
+<script src="/js/theme.js" defer></script>
 </body>
 </html>

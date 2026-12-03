@@ -20,12 +20,75 @@ import {
   rpFromRequest,
 } from '../../src/modules/auth/webauthn.js';
 import { getMfaStatus, ADMIN_MFA_ACCOUNT_FALLBACK } from './profile-helpers.js';
+import { evaluatePassword } from '../../src/modules/auth/password-policy.js';
+import { getAdminPasswordInfo, setAdminPassword, verifyAdminPassword } from '../../src/modules/auth/admin-password.js';
 import { logAuthEvent, AUDIT_ACTIONS } from '../../src/modules/auth/audit.js';
 
 const router = Router();
 
 const adminUserId = (req) => `admin:${req.session?.admin?.username || 'admin'}`;
 const adminName = (req) => req.session?.admin?.username || 'admin';
+
+/* ══════════════ PAROL ══════════════ */
+/* 12/2026: admin profilidan parol almashtirish. Joriy parol so'ralmaydi
+   (foydalanuvchi talabi — vaqtinchalik); siyosat/reuse tekshiruvi saqlanadi. */
+
+router.get('/api/admin/profile/password', requireAdmin, async (req, res) => {
+  try {
+    const info = await getAdminPasswordInfo();
+    return res.json({ ok: true, ...info });
+  } catch (_) {
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+});
+
+router.post('/api/admin/profile/password', requireAdmin, async (req, res) => {
+  try {
+    const { newPassword, confirmPassword } = req.body || {};
+    if (typeof newPassword !== 'string' || newPassword.length === 0) {
+      return res.status(400).json({ ok: false, error: 'required' });
+    }
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ ok: false, error: 'mismatch' });
+    }
+    const pol = evaluatePassword(newPassword, { mfa: true, requireStrong: true });
+    if (!pol.ok) {
+      return res.status(400).json({ ok: false, error: pol.reason, min: pol.min, score: pol.score });
+    }
+    if (await verifyAdminPassword(newPassword)) {
+      return res.status(400).json({ ok: false, error: 'passwordReuse' });
+    }
+    await setAdminPassword(newPassword);
+    // Boshqa admin sessiyalarini bekor qilamiz (joriy sessiya qoladi).
+    try {
+      const snap = await fb.get('admin_sessions');
+      if (snap.exists()) {
+        const sessions = snap.val() || {};
+        for (const [sid, s] of Object.entries(sessions)) {
+          if (sid !== req.sessionID && s && s.username === adminName(req) && !s.revoked) {
+            await fb.update(`admin_sessions/${sid}`, {
+              revoked: true,
+              revokedAt: Date.now(),
+              revokedReason: 'password_change',
+            });
+          }
+        }
+      }
+    } catch (_) { /* sessiya revoke fail-soft */ }
+    logAuthEvent({
+      action: 'admin_password_changed',
+      outcome: 'success',
+      method: 'password',
+      actorId: adminName(req),
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    }).catch(() => {});
+    return res.json({ ok: true, updatedAt: Date.now() });
+  } catch (e) {
+    console.error('[admin/profile] password change error:', e.message);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+});
 
 /* ══════════════ PASSKEYLAR ══════════════ */
 

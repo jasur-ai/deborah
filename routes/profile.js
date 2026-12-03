@@ -19,13 +19,12 @@
  *   - 5 ta noto'g'ri urinish / 15 daqiqa rate limit
  *   - audit: PROFILE_BACKUP_CODES_ROTATE (muvaffaqiyatli/fail)
  */
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { fb } from '../firebase/admin.js';
 import { verifyLoginPassword } from '../utils/helpers.js';
-import CONFIG from '../src/config/env.js';
 import { ADMIN_MFA_ACCOUNT } from '../src/modules/auth/admin-security.js';
+import { verifyAdminPassword } from '../src/modules/auth/admin-password.js';
 import { USER_PAGES, pageLangResolve, PAGE_HTML_LANG } from '../data/user-pages-i18n.js';
 import {
   hasActiveMfa,
@@ -203,12 +202,8 @@ router.post('/api/profile/backup-codes', profileAuth, async (req, res) => {
 
     let verified = false;
     if (isAdmin) {
-      // Admin: env ADMIN_PASS (timing-safe)
-      try {
-        const a = Buffer.from(String(password));
-        const b = Buffer.from(String(CONFIG.ADMIN_PASS || ''));
-        verified = a.length === b.length && crypto.timingSafeEqual(a, b);
-      } catch (_) { verified = false; }
+      // Admin: DB'dagi yangilangan parol yoki env ADMIN_PASS
+      verified = await verifyAdminPassword(password);
     } else {
       const snap = await fb.get(`users/${req.session.user.safeKey}/password`).catch(() => null);
       if (snap && snap.exists()) {

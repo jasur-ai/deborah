@@ -91,6 +91,7 @@ import {
   notifySuperAdmin,
   ADMIN_MFA_ACCOUNT,
 } from '../src/modules/auth/admin-security.js';
+import { verifyAdminPassword } from '../src/modules/auth/admin-password.js';
 
 // AUTH A-25 (review fix): re-auth uchun per-user in-memory rate limiter —
 // o'g'irlangan session + cheksiz parol sinash (online brute force) bloki.
@@ -398,8 +399,8 @@ router.post('/admin/login', redirectIfAdmin, async (req, res) => {
       }
     } catch (_) { /* Turnstile fail-soft (import xatosi) */ }
 
-    // ── 4) Parol tekshiruvi ──
-    const credsOk = username === CONFIG.ADMIN_USER && password === CONFIG.ADMIN_PASS;
+    // ── 4) Parol tekshiruvi (DB'dagi yangilangan parol yoki env ADMIN_PASS) ──
+    const credsOk = username === CONFIG.ADMIN_USER && (await verifyAdminPassword(password));
     if (!credsOk) {
       const fail = await recordAdminLoginFailure(req.ip);
       logAuthEvent({
@@ -2960,13 +2961,13 @@ router.post('/api/auth/device/trust', requireAuth, requireRecentAuth, async (req
 });
 
 // ── AUTH A-25 §09: admin re-auth (teacher approve/reject uchun) ──
-router.post('/api/admin/reauth', (req, res) => {
+router.post('/api/admin/reauth', async (req, res) => {
   if (!req.session?.admin) return res.status(401).json({ ok: false, error: 'unauthorized' });
   if (reauthLimited('admin', CONFIG.ADMIN_USER, req.ip)) {
     return res.status(429).json({ ok: false, error: 'rate-limited' });
   }
   const { password } = req.body || {};
-  if (typeof password === 'string' && password.length > 0 && password === CONFIG.ADMIN_PASS) {
+  if (typeof password === 'string' && password.length > 0 && (await verifyAdminPassword(password))) {
     req.session.adminReauthedAt = Date.now();
     return res.json({ ok: true });
   }
