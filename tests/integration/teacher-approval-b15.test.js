@@ -138,4 +138,57 @@ describe('AUTH B-15 — admin teacher paneli', () => {
     expect(res.text).not.toContain('<script>alert(1)</script>');
     expect(res.text).toContain('&lt;script&gt;');
   });
+
+  it('UI bildirishnoma (toast + banner + counter + email holati) va teacher_email_last saqlanishi', async () => {
+    await mkTeacher('b15ui_p1', { role: 'teacher_pending' });
+    await mkTeacher('b15ui_p2', { role: 'teacher_pending' });
+    await mkTeacher('b15ui_done', { role: 'teacher' });
+    await fb.set('users/b15ui_done/teacher_email_last', {
+      type: 'approved',
+      sent: true,
+      at: Date.now(),
+      target: 'b15ui_done@test.uz',
+      provider: 'smtp',
+      error: null,
+    });
+
+    const agent = await loginAsAdmin();
+    const listRes = await agent.get('/admin/teachers?filter=all');
+    expect(listRes.status).toBe(200);
+    expect(listRes.text).toContain('id="t-toast-stack"');
+    expect(listRes.text).toContain('id="t-pending-badge"');
+    expect(listRes.text).toContain('id="t-stat-pending"');
+    expect(listRes.text).toContain('id="t-stat-approved"');
+    expect(listRes.text).toContain('id="t-stat-rejected"');
+    expect(listRes.text).toContain('✓ Email yuborildi');
+
+    const csrfPage = await agent.get('/admin/teachers');
+    const m = csrfPage.text.match(/const CSRF = ("[^"]+")/);
+    const csrf = m ? JSON.parse(m[1]) : null;
+    expect(csrf).toBeTruthy();
+
+    const appRes = await agent
+      .post('/admin/api/teachers/b15ui_p1/approve')
+      .set('x-csrf-token', csrf)
+      .send({ justification: 'Tajribali ustoz, hujjatlar tasdiqlandi.' });
+    expect(appRes.status).toBe(200);
+    expect(appRes.body.ok).toBe(true);
+    expect(appRes.body.emailTarget).toBe('b15ui_p1@test.uz');
+    const savedApp = (await fb.get('users/b15ui_p1/teacher_email_last')).val();
+    expect(savedApp).toBeTruthy();
+    expect(savedApp.type).toBe('approved');
+    expect(savedApp.target).toBe('b15ui_p1@test.uz');
+
+    const rejRes = await agent
+      .post('/admin/api/teachers/b15ui_p2/reject')
+      .set('x-csrf-token', csrf)
+      .send({ justification: 'Malaka hujjati to\'liq yuklanmagan ekan.' });
+    expect(rejRes.status).toBe(200);
+    expect(rejRes.body.ok).toBe(true);
+    expect(rejRes.body.emailTarget).toBe('b15ui_p2@test.uz');
+    const savedRej = (await fb.get('users/b15ui_p2/teacher_email_last')).val();
+    expect(savedRej).toBeTruthy();
+    expect(savedRej.type).toBe('rejected');
+    expect(savedRej.target).toBe('b15ui_p2@test.uz');
+  });
 });

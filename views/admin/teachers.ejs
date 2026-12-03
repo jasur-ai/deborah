@@ -85,17 +85,23 @@
 
     <div class="admin-panel" id="main">
       <div class="admin-sec-hd">
-        <div class="admin-sec-title"><%- icon('bookOpen', 18) %> Teacher arizalari <span class="badge t-badge-primary"><%= pendingCount %> kutilmoqda</span></div>
+        <div class="admin-sec-title"><%- icon('bookOpen', 18) %> Teacher arizalari <span class="badge t-badge-primary" id="t-pending-badge"><%= pendingCount %> kutilmoqda</span></div>
       </div>
 
-      <div class="admin-msg" id="t-msg"></div>
+      <div class="t-banner" id="t-msg" role="status" aria-live="polite" hidden>
+        <div class="t-banner-main">
+          <div class="t-banner-title" id="t-msg-title"></div>
+          <div class="t-banner-body" id="t-msg-body"></div>
+        </div>
+        <button type="button" class="t-banner-close" id="t-msg-close" aria-label="Yopish">×</button>
+      </div>
 
       <!-- BUG-027b: haqiqiy statistika strip (status sonlari + 14 kunlik trend + o'rtacha qaror vaqti) -->
       <% if (typeof stats !== 'undefined' && stats) { const maxTrend = Math.max(1, ...stats.trend.map(d => Math.max(d.applied, d.decided))); %>
       <section class="t-stats" aria-label="Arizalar statistikasi">
-        <div class="t-stat"><span class="t-stat-n t-stat-pend"><%= stats.pending %></span><span class="t-stat-l">Kutilmoqda</span></div>
-        <div class="t-stat"><span class="t-stat-n t-stat-ok"><%= stats.approved %></span><span class="t-stat-l">Tasdiqlangan</span></div>
-        <div class="t-stat"><span class="t-stat-n t-stat-no"><%= stats.rejected %></span><span class="t-stat-l">Rad etilgan</span></div>
+        <div class="t-stat"><span class="t-stat-n t-stat-pend" id="t-stat-pending"><%= stats.pending %></span><span class="t-stat-l">Kutilmoqda</span></div>
+        <div class="t-stat"><span class="t-stat-n t-stat-ok" id="t-stat-approved"><%= stats.approved %></span><span class="t-stat-l">Tasdiqlangan</span></div>
+        <div class="t-stat"><span class="t-stat-n t-stat-no" id="t-stat-rejected"><%= stats.rejected %></span><span class="t-stat-l">Rad etilgan</span></div>
         <div class="t-stat"><span class="t-stat-n"><%= stats.avgDecisionHours === null ? '—' : stats.avgDecisionHours + ' soat' %></span><span class="t-stat-l">O'rtacha qaror vaqti</span></div>
         <div class="t-trend" role="img" aria-label="14 kunlik trend: ko'k = kelgan ariza, yashil = qaror qilingan">
           <% stats.trend.forEach(d => { %>
@@ -159,9 +165,14 @@
                   <% if (u.role === 'teacher_rejected') { %>
                     <div class="t-reason-box"><span class="t-reason">Sabab: <%= u.rejectionReason || '—' %></span></div>
                   <% } %>
+                  <% if (u.lastEmail) { %>
+                    <div class="t-mail-state <%= u.lastEmail.sent ? 't-mail-state--ok' : 't-mail-state--warn' %>" title="<%= u.lastEmail.at ? new Date(u.lastEmail.at).toLocaleString('uz-UZ') : '' %>">
+                      <%= u.lastEmail.sent ? '✓ Email yuborildi' : '⚠ Email yuborilmadi' %>
+                    </div>
+                  <% } %>
                   <% if (u.role === 'teacher') { %>
                     <div class="t-actions" style="margin-top:6px">
-                      <button type="button" class="btn btn-sm" data-resend-email="<%= u.id %>" title="Tasdiqlash xatini qayta yuborish"><%- icon('mail', 12) %> Xatni qayta yuborish</button>
+                      <button type="button" class="btn btn-sm" data-resend-email="<%= u.id %>" data-teacher-name="<%= u.fullName %>" data-teacher-email="<%= u.email || '' %>" title="Tasdiqlash xatini qayta yuborish"><%- icon('mail', 12) %> Xatni qayta yuborish</button>
                     </div>
                   <% } %>
                 <% } %>
@@ -195,20 +206,83 @@
     </div>
   </div>
 
+  <div class="t-toast-stack" id="t-toast-stack" aria-live="polite" aria-atomic="false"></div>
+
   <script>
     // AUTH D-10 §13: 4 til admin copy (AUTH_COPY[lang].admin) — fallback bilan
     window.__ADMIN_COPY__ = <%- JSON.stringify(adminCopy || {}) %>;
     const CSRF = <%- JSON.stringify(csrfToken || '') %>;
-    // kind: true = muvaffaqiyat, false = xato, 'warn' = bajarildi, lekin email
-    // yuborilmadi (masalan EMAIL_PROVIDER=mock) — yashil "yuborildi" demaymiz.
-    function showMsg(text, kind) {
-      const el = document.getElementById('t-msg');
-      const warn = kind === 'warn';
-      el.textContent = text;
-      el.style.display = 'block';
-      el.style.color = kind === true ? 'var(--green)' : warn ? 'var(--amber, #b45309)' : 'var(--danger)';
-      setTimeout(() => { el.style.display = 'none'; }, warn ? 12000 : 4000);
+    const CURRENT_FILTER = <%- JSON.stringify(filter || 'pending') %>;
+    let msgHideTimer = null;
+
+    function pushToast({ title, detail = '', kind = true }) {
+      const stack = document.getElementById('t-toast-stack');
+      if (!stack) return;
+      const tone = kind === true ? 'ok' : kind === 'warn' ? 'warn' : 'err';
+      const toast = document.createElement('div');
+      toast.className = 't-toast t-toast--' + tone;
+      toast.setAttribute('role', kind === false ? 'alert' : 'status');
+
+      const ico = document.createElement('span');
+      ico.className = 't-toast-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      ico.textContent = tone === 'ok' ? '✓' : tone === 'warn' ? '!' : '✕';
+
+      const content = document.createElement('div');
+      content.className = 't-toast-content';
+      const tEl = document.createElement('div');
+      tEl.className = 't-toast-title';
+      tEl.textContent = title;
+      content.appendChild(tEl);
+      if (detail) {
+        const bEl = document.createElement('div');
+        bEl.className = 't-toast-body';
+        bEl.textContent = detail;
+        content.appendChild(bEl);
+      }
+
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 't-toast-close';
+      close.setAttribute('aria-label', 'Yopish');
+      close.textContent = '×';
+      close.addEventListener('click', () => toast.remove());
+
+      toast.append(ico, content, close);
+      stack.appendChild(toast);
+      setTimeout(() => { if (toast.isConnected) toast.remove(); }, tone === 'ok' ? 7000 : 12000);
     }
+
+    // kind: true = muvaffaqiyat, false = xato, 'warn' = bajarildi, lekin email yuborilmadi
+    function showAdminNotice({ title, detail = '', kind = true }) {
+      const el = document.getElementById('t-msg');
+      const titleEl = document.getElementById('t-msg-title');
+      const bodyEl = document.getElementById('t-msg-body');
+      const tone = kind === true ? 'ok' : kind === 'warn' ? 'warn' : 'err';
+      if (el && titleEl && bodyEl) {
+        titleEl.textContent = title;
+        bodyEl.textContent = detail;
+        el.className = 't-banner t-banner--' + tone;
+        el.hidden = false;
+        if (msgHideTimer) clearTimeout(msgHideTimer);
+        msgHideTimer = setTimeout(() => { el.hidden = true; }, tone === 'ok' ? 10000 : 16000);
+      }
+      pushToast({ title, detail, kind });
+    }
+
+    const msgCloseBtn = document.getElementById('t-msg-close');
+    if (msgCloseBtn) {
+      msgCloseBtn.addEventListener('click', () => {
+        const el = document.getElementById('t-msg');
+        if (el) el.hidden = true;
+      });
+    }
+
+    function showMsg(text, kind) {
+      const title = kind === true ? 'Bajarildi ✓' : kind === 'warn' ? 'Diqqat' : 'Xatolik';
+      showAdminNotice({ title, detail: text, kind });
+    }
+
     function emailNote(j) {
       if (j && j.emailSent) return 'Email yuborildi' + (j.emailTarget ? ': ' + j.emailTarget : '.');
       if (j && j.emailSimulated) return 'Email YUBORILMADI — serverda EMAIL_PROVIDER=mock. SMTP yoki Postmark sozlang.';
@@ -216,6 +290,78 @@
       if (j && j.emailProvider) return 'Email yuborilmadi (provayder: ' + j.emailProvider + ').';
       return 'Email yuborilmadi.';
     }
+
+    function updateCounters(action) {
+      const pendBadge = document.getElementById('t-pending-badge');
+      const statPend = document.getElementById('t-stat-pending');
+      const nextPend = Math.max(0, (parseInt((statPend || pendBadge)?.textContent || '0', 10) || 0) - 1);
+      if (statPend) statPend.textContent = String(nextPend);
+      if (pendBadge) pendBadge.textContent = nextPend + ' kutilmoqda';
+      const targetStat = document.getElementById(action === 'approve' ? 't-stat-approved' : 't-stat-rejected');
+      if (targetStat) targetStat.textContent = String((parseInt(targetStat.textContent || '0', 10) || 0) + 1);
+    }
+
+    function setRowMailState(tr, sent) {
+      if (!tr) return;
+      const cell = tr.querySelector('.dt-actions');
+      if (!cell) return;
+      let st = cell.querySelector('.t-mail-state');
+      if (!st) {
+        st = document.createElement('div');
+        cell.appendChild(st);
+      }
+      st.className = 't-mail-state ' + (sent ? 't-mail-state--ok' : 't-mail-state--warn');
+      st.textContent = sent ? '✓ Email yuborildi' : '⚠ Email yuborilmadi';
+    }
+
+    function updateRowAfterDecision(tr, action, j, teacherName) {
+      if (!tr) return;
+      if (CURRENT_FILTER !== 'all') {
+        tr.remove();
+        const tbody = document.querySelector('.dt tbody');
+        if (tbody && tbody.children.length === 0) {
+          const emptyRow = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 9;
+          td.className = 't-empty';
+          td.textContent = 'Barcha arizalar ko\'rib chiqildi.';
+          emptyRow.appendChild(td);
+          tbody.appendChild(emptyRow);
+        }
+        return;
+      }
+      const badgeCell = tr.children[7];
+      if (badgeCell) {
+        badgeCell.innerHTML = action === 'approve'
+          ? '<span class="badge t-badge-green">Tasdiqlangan</span>'
+          : '<span class="badge t-badge-danger">Rad etilgan</span>';
+      }
+      const actCell = tr.querySelector('.dt-actions');
+      if (actCell) {
+        actCell.innerHTML = '';
+        const who = document.createElement('span');
+        who.className = 't-muted';
+        who.textContent = 'admin';
+        actCell.appendChild(who);
+        setRowMailState(tr, !!(j && j.emailSent));
+        if (action === 'approve') {
+          const wrap = document.createElement('div');
+          wrap.className = 't-actions';
+          wrap.style.marginTop = '6px';
+          const rbtn = document.createElement('button');
+          rbtn.type = 'button';
+          rbtn.className = 'btn btn-sm';
+          rbtn.dataset.resendEmail = modalId;
+          rbtn.dataset.teacherName = teacherName || '';
+          rbtn.dataset.teacherEmail = (j && j.emailTarget) || '';
+          rbtn.textContent = 'Xatni qayta yuborish';
+          rbtn.addEventListener('click', () => resendEmail(rbtn));
+          wrap.appendChild(rbtn);
+          actCell.appendChild(wrap);
+        }
+      }
+    }
+
     // AUTH A-25: re-auth (10 daqiqa TTL) — sensitive amal oldidan admin paroli
     async function ensureReauth() {
       const password = prompt('Xavfsizlik uchun admin parolini qayta tasdiqlang:');
@@ -235,7 +381,7 @@
     }
 
     // ── Accessible modal (B-15 §15): focus management + Esc + backdrop ──
-    let modalAction = null, modalId = null, lastFocus = null;
+    let modalAction = null, modalId = null, modalName = '', lastFocus = null;
     const overlay = document.getElementById('teacher-modal');
     const textEl = document.getElementById('teacher-modal-text');
     const countEl = document.getElementById('teacher-modal-count');
@@ -243,10 +389,14 @@
     const cancelBtn = document.getElementById('teacher-modal-cancel');
 
     function openModal(action, id, name) {
-      modalAction = action; modalId = id;
+      modalAction = action; modalId = id; modalName = name || '';
       const isApprove = action === 'approve';
-      document.getElementById('teacher-modal-title').innerHTML =
-        (isApprove ? '<%- icon("checkCircle", 16) %> ' : '<%- icon("alertTriangle", 16) %> ') + (isApprove ? 'Tasdiqlash' : 'Rad etish') + ': <span style="font-weight:600">' + name + '</span>';
+      const titleEl = document.getElementById('teacher-modal-title');
+      titleEl.innerHTML = (isApprove ? '<%- icon("checkCircle", 16) %> ' : '<%- icon("alertTriangle", 16) %> ') + (isApprove ? 'Tasdiqlash' : 'Rad etish') + ': ';
+      const nameSpan = document.createElement('span');
+      nameSpan.style.fontWeight = '600';
+      nameSpan.textContent = modalName;
+      titleEl.appendChild(nameSpan);
       document.getElementById('teacher-modal-sub').textContent =
         isApprove
           ? 'Asoslanish majburiy — auditda saqlanadi va tasdiqlash xati foydalanuvchi emailiga yuboriladi.'
@@ -283,7 +433,9 @@
     async function submitDecision() {
       const value = textEl.value.trim();
       if (value.length < 10) { alert('Asoslanish kamida 10 belgi bo\'lishi shart'); textEl.focus(); return; }
+      const defaultLabel = modalAction === 'approve' ? 'Tasdiqlash' : 'Rad etish';
       submitBtn.disabled = true;
+      submitBtn.textContent = modalAction === 'approve' ? 'Tasdiqlanmoqda…' : 'Rad etilmoqda…';
       try {
         const url = '/admin/api/teachers/' + encodeURIComponent(modalId) + '/' + (modalAction === 'approve' ? 'approve' : 'reject');
         let r = await fetch(url, {
@@ -294,7 +446,7 @@
         let j = await r.json();
         // AUTH A-25 §09: re-auth talab — parol so'rab qayta urinamiz
         if (r.status === 403 && j.error === 'reauth_required') {
-          if (!await ensureReauth()) { submitBtn.disabled = false; return; }
+          if (!await ensureReauth()) { submitBtn.disabled = false; submitBtn.textContent = defaultLabel; return; }
           r = await fetch(url, {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
@@ -303,29 +455,50 @@
           j = await r.json();
         }
         if (r.ok && j.ok) {
+          const tr = document.querySelector('tr[data-id="' + modalId + '"]');
+          const teacherLabel = modalName || modalId;
+          updateCounters(modalAction);
+          updateRowAfterDecision(tr, modalAction, j, teacherLabel);
+          closeModal();
+
           if (modalAction === 'approve' && j.credentialsCreated && j.login && j.shownPassword) {
-            showMsg('Tasdiqlandi. Login: ' + j.login + ', parol: ' + j.shownPassword + ' — ' + emailNote(j), j.emailSent ? true : 'warn');
-            setTimeout(() => {
-              document.querySelector('tr[data-id="' + modalId + '"]')?.remove();
-              closeModal();
-            }, 3000);
+            showAdminNotice({
+              title: j.emailSent ? 'Tasdiqlandi va email yuborildi ✓' : 'Tasdiqlandi — Email yuborilmadi',
+              detail: teacherLabel + ' (login: ' + j.login + ', parol: ' + j.shownPassword + '). ' + emailNote(j),
+              kind: j.emailSent ? true : 'warn',
+            });
+          } else if (modalAction === 'approve') {
+            showAdminNotice({
+              title: j.emailSent ? 'Tasdiqlandi va xat yuborildi ✓' : 'Tasdiqlandi — Email yuborilmadi',
+              detail: j.emailSent
+                ? teacherLabel + ' o\'qituvchi sifatida tasdiqlandi. Tasdiqlash xati ' + (j.emailTarget || 'emailga') + ' yuborildi.'
+                : teacherLabel + ' tasdiqlandi. ' + emailNote(j),
+              kind: j.emailSent ? true : 'warn',
+            });
           } else {
-            const note = modalAction === 'approve'
-              ? 'Tasdiqlandi. ' + emailNote(j)
-              : (j.emailSent ? 'Rad etildi — sababi foydalanuvchi emailiga yuborildi.' : 'Rad etildi. ' + emailNote(j));
-            showMsg(note, j.emailSent ? true : 'warn');
-            document.querySelector('tr[data-id="' + modalId + '"]')?.remove();
-            closeModal();
+            showAdminNotice({
+              title: j.emailSent ? 'Ariza rad etildi va xat yuborildi' : 'Rad etildi — Email yuborilmadi',
+              detail: j.emailSent
+                ? teacherLabel + ' arizasi rad etildi. Sabab ' + (j.emailTarget || 'emailga') + ' yuborildi.'
+                : teacherLabel + ' arizasi rad etildi. ' + emailNote(j),
+              kind: j.emailSent ? true : 'warn',
+            });
           }
         } else {
-          showMsg('Xato: ' + (j.error || r.status), false);
+          showAdminNotice({ title: 'Qaror saqlanmadi', detail: String(j.message || j.error || r.status), kind: false });
         }
-      } catch (e) { showMsg('Tarmoq xatosi', false); }
+      } catch (e) {
+        showAdminNotice({ title: 'Tarmoq xatosi', detail: 'Server bilan ulanishda xatolik yuz berdi.', kind: false });
+      }
       submitBtn.disabled = false;
+      submitBtn.textContent = defaultLabel;
     }
-    // Tasdiqlangan o'qituvchiga xatni qayta yuborish (SMTP keyin sozlangan bo'lsa)
+
+    // Tasdiqlangan o'qituvchiga xatni qayta yuborish
     async function resendEmail(btn) {
       const id = btn.dataset.resendEmail;
+      const teacherLabel = btn.dataset.teacherName || id;
+      const origHtml = btn.innerHTML;
       const url = '/admin/api/teachers/' + encodeURIComponent(id) + '/resend-approval-email';
       const call = () => fetch(url, {
         method: 'POST',
@@ -333,21 +506,37 @@
         body: '{}',
       });
       btn.disabled = true;
+      btn.textContent = 'Yuborilmoqda…';
       try {
         let r = await call();
         let j = await r.json().catch(() => ({}));
         if (r.status === 403 && j.error === 'reauth_required') {
-          if (!await ensureReauth()) return;
+          if (!await ensureReauth()) { btn.disabled = false; btn.innerHTML = origHtml; return; }
           r = await call();
           j = await r.json().catch(() => ({}));
         }
-        if (j.ok && j.emailSent) showMsg(emailNote(j), true);
-        else showMsg(emailNote(j), 'warn');
+        const tr = btn.closest('tr');
+        setRowMailState(tr, !!(j.ok && j.emailSent));
+        if (j.ok && j.emailSent) {
+          showAdminNotice({
+            title: 'Tasdiqlash xati yuborildi ✓',
+            detail: teacherLabel + ' (' + (j.emailTarget || btn.dataset.teacherEmail || 'email') + ') ga xat muvaffaqiyatli yuborildi.',
+            kind: true,
+          });
+          btn.textContent = '✓ Yuborildi';
+          setTimeout(() => { btn.innerHTML = origHtml; btn.disabled = false; }, 3000);
+          return;
+        }
+        showAdminNotice({
+          title: 'Email yuborilmadi',
+          detail: emailNote(j),
+          kind: 'warn',
+        });
       } catch (e) {
-        showMsg('Tarmoq xatosi', false);
-      } finally {
-        btn.disabled = false;
+        showAdminNotice({ title: 'Tarmoq xatosi', detail: 'Email qayta yuborilmadi.', kind: false });
       }
+      btn.innerHTML = origHtml;
+      btn.disabled = false;
     }
     document.querySelectorAll('button[data-resend-email]').forEach((btn) => {
       btn.addEventListener('click', () => resendEmail(btn));

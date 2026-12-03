@@ -173,6 +173,7 @@ router.get('/teachers', async (req, res) => {
           decidedAt: u.teacher_decision_at || 0,
           decidedBy: u.teacher_decision_by || '',
           rejectionReason: u.teacher_rejection_reason || '',
+          lastEmail: u.teacher_email_last || null,
         };
         // B-15 §06: qidiruv — ism/email/universitet/fan bo'yicha
         if (q) {
@@ -420,6 +421,16 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
       }
     }
 
+    // Xabar natijasini saqlaymiz — admin panelda reload'dan keyin ham ko'rinsin
+    await fb.set(`users/${userId}/teacher_email_last`, {
+      type: 'approved',
+      sent: emailSent,
+      at: Date.now(),
+      target: emailTarget,
+      provider: emailProvider,
+      error: emailError,
+    }).catch(() => {});
+
     // AUTH D-06 §06: teacher approval metric (Prometheus)
     try { recordMetric('auth_teacher_approval_total', 1, { type: 'counter', labels: { outcome: 'approved' } }); } catch (_) {}
 
@@ -469,6 +480,14 @@ router.post('/api/teachers/:id/resend-approval-email', requireRecentAdminAuth, r
 
     const simulated = !!sendRes?.simulated;
     const emailSent = !!sendRes?.ok && !simulated;
+    await fb.set(`users/${userId}/teacher_email_last`, {
+      type: 'approved',
+      sent: emailSent,
+      at: Date.now(),
+      target: u.email,
+      provider: sendRes?.provider || null,
+      error: sendRes?.ok ? null : (sendRes?.error || 'send-failed'),
+    }).catch(() => {});
     await logAuthEvent({
       action: AUDIT_ACTIONS.TEACHER_APPROVED,
       outcome: emailSent ? 'success' : 'warn',
@@ -546,10 +565,12 @@ router.post('/api/teachers/:id/reject', requireRecentAdminAuth, requireAdminMfaS
     let emailProvider = null;
     let emailSimulated = false;
     let emailError = null;
+    let emailTarget = null;
     try {
       const userSnap = await fb.get(`users/${userId}`);
       const uData = userSnap.exists() ? (userSnap.val() || {}) : {};
       if (uData.email) {
+        emailTarget = uData.email;
         const { renderTeacherRejected } = await import('../../src/modules/email/templates.js');
         const { sendEmail } = await import('../../src/modules/email/provider.js');
         const tpl = renderTeacherRejected({
@@ -579,10 +600,20 @@ router.post('/api/teachers/:id/reject', requireRecentAdminAuth, requireAdminMfaS
     try {
       await revokeByUser(userId, { reason: 'teacher_reject' });
     } catch (_) { /* non-critical */ }
+    // Xabar natijasini saqlaymiz — admin panelda reload'dan keyin ham ko'rinsin
+    await fb.set(`users/${userId}/teacher_email_last`, {
+      type: 'rejected',
+      sent: emailSent,
+      at: Date.now(),
+      target: emailTarget,
+      provider: emailProvider,
+      error: emailError,
+    }).catch(() => {});
+
     // AUTH D-06 §06: teacher approval metric (Prometheus)
     try { recordMetric('auth_teacher_approval_total', 1, { type: 'counter', labels: { outcome: 'rejected' } }); } catch (_) {}
 
-    res.json({ ok: true, role: 'teacher_rejected', emailSent, emailProvider, emailSimulated, emailError });
+    res.json({ ok: true, role: 'teacher_rejected', emailSent, emailProvider, emailSimulated, emailError, emailTarget });
   } catch (err) {
     console.error('Teacher reject error:', err);
     res.status(500).json({ ok: false, error: err.message });

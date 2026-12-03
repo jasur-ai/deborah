@@ -1396,3 +1396,145 @@ html[data-theme="dark"] progress::-webkit-progress-value,html[data-theme="dark"]
   background: #e6e9ee !important;
   background-image: none !important;
 }
+
+/* ── Admin aniq bildirishnoma (Toast + Banner + Email holati) ── */
+.t-toast-stack{
+  position:fixed;
+  top:72px;
+  right:20px;
+  z-index:60;
+  width:min(420px,calc(100vw - 32px));
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  pointer-events:none;
+}
+.t-toast{
+  pointer-events:auto;
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  padding:14px 16px;
+  border-radius:12px;
+  background:#111111 !important;
+  color:#ffffff !important;
+  border:1px solid #111111 !important;
+  border-left:4px solid #22c55e !important;
+  box-shadow:0 12px 32px rgba(0,0,0,0.22) !important;
+  animation:tToastIn 0.2s ease-out;
+}
+.t-toast--ok{ border-left-color:#22c55e !important; }
+.t-toast--warn{ border-left-color:#f59e0b !important; }
+.t-toast--err{ border-left-color:#ef4444 !important; }
+.t-toast-ico{
+  flex:0 0 26px;
+  height:26px;
+  border-radius:50%;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:0.85rem;
+  font-weight:800;
+  margin-top:1px;
+}
+.t-toast--ok .t-toast-ico{ background:#22c55e !important; color:#052e16 !important; }
+.t-toast--warn .t-toast-ico{ background:#f59e0b !important; color:#451a03 !important; }
+.t-toast--err .t-toast-ico{ background:#ef4444 !important; color:#ffffff !important; }
+.t-toast-content{ flex:1 1 auto; min-width:0; }
+.t-toast-title{
+  font-weight:700;
+  font-size:0.92rem;
+  line-height:1.3;
+  color:#ffffff !important;
+}
+.t-toast-body{
+  font-size:0.82rem;
+  line-height:1.45;
+  color:#d4d4d8 !important;
+  margin-top:3px;
+}
+.t-toast-close{
+  flex:0 0 auto;
+  min-width:28px;
+  min-height:28px;
+  padding:0 !important;
+  font-size:1.1rem;
+  line-height:1;
+  color:#d4d4d8 !important;
+  background:transparent !important;
+  border:none !important;
+  cursor:pointer;
+}
+.t-toast-close:hover{ color:#ffffff !important; }
+
+.t-banner{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 16px !important;
+  margin:10px 0 12px !important;
+  border-radius:10px !important;
+  background:#ffffff !important;
+  color:#111111 !important;
+  border:1px solid #d4d4d4 !important;
+  border-left:4px solid #22c55e !important;
+  box-shadow:0 4px 14px rgba(0,0,0,0.06) !important;
+}
+.t-banner[hidden]{ display:none !important; }
+.t-banner.t-banner--ok{ border-left-color:#22c55e !important; background:#f0fdf4 !important; }
+.t-banner.t-banner--warn{ border-left-color:#f59e0b !important; background:#fffbeb !important; }
+.t-banner.t-banner--err{ border-left-color:#ef4444 !important; background:#fef2f2 !important; }
+.t-banner-main{ flex:1 1 auto; min-width:0; }
+.t-banner-title{ font-weight:700; font-size:0.92rem; color:#111111 !important; }
+.t-banner-body{ font-size:0.84rem; color:#333333 !important; margin-top:2px; }
+.t-banner-close{
+  flex:0 0 auto;
+  min-width:28px;
+  min-height:28px;
+  padding:0 !important;
+  font-size:1.1rem;
+  background:transparent !important;
+  border:none !important;
+  color:#333333 !important;
+  cursor:pointer;
+}
+
+.t-mail-state{
+  margin-top:4px;
+  font-size:0.75rem;
+  font-weight:600;
+  color:#555555 !important;
+}
+.t-mail-state--ok{ color:#166534 !important; }
+.t-mail-state--warn{ color:#92400e !important; }
+
+html[data-theme="dark"] .t-toast{
+  background:#1c2129 !important;
+  color:#f8fafc !important;
+  border-color:#2f3540 !important;
+}
+html[data-theme="dark"] .t-toast-title{ color:#f8fafc !important; }
+html[data-theme="dark"] .t-toast-body,
+html[data-theme="dark"] .t-toast-close{ color:#cbd5e1 !important; }
+html[data-theme="dark"] .t-banner{
+  background:#1c2129 !important;
+  color:#f8fafc !important;
+  border-color:#2f3540 !important;
+}
+html[data-theme="dark"] .t-banner.t-banner--ok{ background:#14261c !important; border-left-color:#22c55e !important; }
+html[data-theme="dark"] .t-banner.t-banner--warn{ background:#261f12 !important; border-left-color:#f59e0b !important; }
+html[data-theme="dark"] .t-banner.t-banner--err{ background:#2a1618 !important; border-left-color:#ef4444 !important; }
+html[data-theme="dark"] .t-banner-title{ color:#f8fafc !important; }
+html[data-theme="dark"] .t-banner-body,
+html[data-theme="dark"] .t-banner-close{ color:#cbd5e1 !important; }
+html[data-theme="dark"] .t-mail-state--ok{ color:#86efac !important; }
+html[data-theme="dark"] .t-mail-state--warn{ color:#fcd34d !important; }
+
+@keyframes tToastIn{
+  from{ opacity:0; transform:translateY(-8px); }
+  to{ opacity:1; transform:none; }
+}
+@media (prefers-reduced-motion: reduce){
+  .t-toast{ animation:none; }
+}
