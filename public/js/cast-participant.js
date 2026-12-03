@@ -203,9 +203,11 @@
     }
     // C5-05 (item 14): second-level timer render (250ms→1000ms) — long-task profili yengillashadi
     const renderTimer = () => {
-      if (!deadline) { el.textContent = '—'; return; }
+      if (!deadline) { el.textContent = ''; el.hidden = true; return; }
       const remaining = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+      el.hidden = false;
       el.textContent = t('timer.urgent', { s: remaining });
+      el.setAttribute('aria-label', `Qolgan vaqt: ${remaining} soniya`);
       el.classList.toggle('urgent', remaining <= 10);
     };
     renderTimer();
@@ -394,6 +396,7 @@
     $('part-q-text').textContent = q.text;
     const wrap = $('part-options');
     if (!wrap) return;
+    wrap.hidden = false;
     buildOptions(wrap, q, false);
     playEntrance();
     closesAt = q.closesAt || null;
@@ -422,7 +425,13 @@
     // Single-choice: show submit when one selected; multi-select: always show
     const isMulti = currentQuestion && currentQuestion.type === 'multiple_select';
     const submitBtn = $('part-submit');
-    if (submitBtn) submitBtn.hidden = selectedIds.size === 0;
+    if (!submitBtn) return;
+    submitBtn.hidden = selectedIds.size === 0;
+    // 12/2026 (user qarori): bitta javobli savolda variant tanlanishi bilan
+    // darhol yuboriladi — "Yuborish" tugmasini bosish shart emas.
+    if (!isMulti && selectedIds.size > 0 && state === STATE.SELECTED) {
+      submitBtn.click();
+    }
   }
 
   // ── 09/2026 (user qarori): staging'da "3s" yozuv yo'q — variantlar darhol
@@ -454,98 +463,13 @@
     btn.addEventListener('click', () => {
       confidenceLevel = btn.dataset.level;
       document.querySelectorAll('.conf-btn').forEach((b) => b.classList.toggle('selected', b === btn));
-      // Confidence tanlangach javobni yuborish imkoni (after_answer prompt)
-      const sub = $('part-submit');
-      if (sub.hidden && currentQuestion && selectedIds.size > 0) {
-        sub.hidden = false;
-      }
+      // 12/2026: bitta javobli savolda yuborish tugmasi yo'q — variant tanlanishi
+      // bilan javob avtomatik ketadi, shuning uchun bu yerda tugma ochilmaydi.
     });
   });
 
-  // ── Reasoning (C3-07) ──
-  const reasoningEl = $('part-reasoning');
-  const reasoningText = $('reasoning-text');
-  const reasoningChars = $('reasoning-chars');
-  const reasoningSubmit = $('reasoning-submit');
-  const reasoningSkip = $('reasoning-skip');
-  const reasoningError = $('reasoning-error');
-
-  let currentQuestionId = null;
-
-  // Char count
-  reasoningText.addEventListener('input', () => {
-    const len = reasoningText.value.length;
-    reasoningChars.textContent = `${len} / 280`;
-    reasoningSubmit.hidden = len === 0;
-  });
-
-  // Submit reasoning
-  reasoningSubmit.addEventListener('click', async () => {
-    const text = reasoningText.value.trim();
-    if (!text || !currentQuestionId) return;
-    reasoningSubmit.disabled = true;
-    reasoningError.textContent = '';
-    try {
-      const ack = await client.sendCommand('cast:submitReasoning', {
-        questionId: currentQuestionId,
-        text,
-        attemptNo: currentVoteRound || 1,
-      });
-      if (ack.ok) {
-        reasoningText.disabled = true;
-        reasoningSubmit.textContent = '✓ Yuborildi';
-        reasoningSubmit.disabled = true;
-        reasoningSkip.hidden = true;
-      } else {
-        reasoningError.textContent = ack.error?.message || 'Xatolik';
-      }
-    } catch (err) {
-      reasoningError.textContent = err.message || 'Xatolik';
-    } finally {
-      reasoningSubmit.disabled = false;
-    }
-  });
-
-  // Skip reasoning
-  reasoningSkip.addEventListener('click', () => {
-    reasoningEl.hidden = true;
-  });
-
-  // Show reasoning after answer saved
-  function showReasoning(qId) {
-    currentQuestionId = qId;
-    reasoningText.value = '';
-    reasoningText.disabled = false;
-    reasoningChars.textContent = '0 / 280';
-    reasoningSubmit.textContent = 'Izohni yuborish';
-    reasoningSubmit.hidden = true;
-    reasoningSubmit.disabled = false;
-    reasoningSkip.hidden = false;
-    reasoningError.textContent = '';
-    reasoningEl.hidden = false;
-  }
-
-  // ── C3-10 Confusion Signal ──
-  let lastSentSignal = null;
-  const confusionEl = $('part-confusion');
-  const confusionAckEl = $('confusion-ack');
-
-  document.querySelectorAll('.conf-signal-btn').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      if (!client || !sessionId) return;
-      const signal = btn.dataset.signal;
-      lastSentSignal = signal;
-      confusionAckEl.hidden = true;
-      try {
-        const ack = await client.sendCommand('cast:confusionSignal', { signal }, { ackTimeout: 6000 });
-        if (ack.ok && !ack.throttled) {
-          btn.classList.add('sent');
-          announce('✅ Signal yuborildi');
-          setTimeout(() => btn.classList.remove('sent'), 2000);
-        }
-      } catch (_) { /* signal non-critical */ }
-    });
-  });
+  // 12/2026 (user qarori): izoh (reasoning) va "tushunarsizmi?" signallari
+  // o'yin ekranidan butunlay olib tashlandi — javob tanlanishi bilan yuboriladi.
 
   // ── C3-10 Question Wall ──
   const wallEl = $('part-wall');
@@ -584,6 +508,7 @@
     if (selectedIds.size === 0 || !currentQuestion) return;
     setState(STATE.SENDING);
     $('part-submit').disabled = true;
+    $('part-submit').hidden = true;
     try {
       const submittedIds = [...selectedIds];
       lastSubmittedIds = submittedIds; // C3-03: showPreviousOnRevote uchun
@@ -641,10 +566,6 @@
           setState(STATE.SAVED);
           $('part-submit').disabled = true;
           $('part-options').querySelectorAll('.cast-option').forEach((el) => { el.disabled = true; });
-          // C3-07: Reasoning capture (answer saved'dan keyin)
-          if (currentQuestion) {
-            showReasoning(currentQuestion.questionId || currentQuestion.id);
-          }
           // C3-16: self-paced — keyingi savolni serverdan so'raymiz
           if (ack.selfPaced && ack.selfPaced.nextQuestionId) {
             if (ack.selfPaced.finished) {
@@ -670,7 +591,8 @@
         $('part-submit').disabled = true;
       } else {
         setState(STATE.RETRYING);
-        // Auto retry same commandId
+        // Auto retry same commandId — tugma ham qayta ko'rinadi (qo'lda urinish uchun)
+        $('part-submit').hidden = false;
         setTimeout(() => $('part-submit').click(), 1500);
       }
     } finally {
@@ -962,11 +884,16 @@
           currentQuestion = q;
           selectedIds = new Set();
           stopTimer();
+          // Tayyorgarlik davomida vaqt ko'rsatilmaydi — savol ochilganda boshlanadi
+          const timerEl = $('part-timer');
+          if (timerEl) { timerEl.hidden = true; timerEl.textContent = ''; }
           show('part-question');
           $('part-q-meta').textContent = 'Savol';
           $('part-q-text').textContent = q.text;
+          // 12/2026 (user qarori): tayyorgarlik (3s) davomida faqat savol
+          // ko'rinadi — variantlar savol ochilganda chiqadi.
           const wrap = $('part-options');
-          if (wrap) buildOptions(wrap, q, true);
+          if (wrap) { wrap.innerHTML = ''; wrap.hidden = true; }
           playEntrance();
           const sub = $('part-submit'); if (sub) sub.hidden = true;
           const conf = $('part-confidence'); if (conf) conf.hidden = true;
@@ -1040,7 +967,7 @@
       case 'cast:revoteClosed':
         stopTimer();
         setState(STATE.LOCKED);
-        if (reasoningEl) reasoningEl.hidden = true;
+        
         transferActive = false; // C3-08: transfer flow yakunlandi
         break;
       case 'cast:podiumShow': {
@@ -1149,14 +1076,6 @@
           badge.hidden = false;
           const pct = Math.max(1, Math.round(((data.totalParticipants - data.personal.rank + 1) / data.totalParticipants) * 100));
           badge.textContent = `Yuqori ${pct}%`;
-        }
-        break;
-      }
-      case 'cast:confusionAggregate': {
-        // C3-10: o'z signali acknowledge bo'lsa banner ko'rsatiladi (identity yashirin)
-        if (confusionAckEl && lastSentSignal && data.acknowledged && data.acknowledged[lastSentSignal]) {
-          confusionAckEl.hidden = false;
-          lastSentSignal = null;
         }
         break;
       }

@@ -118,18 +118,6 @@
           <button type="button" class="conf-btn conf-high" data-level="high">😎 Yuqori</button>
         </div>
       </div>
-      <!-- C3-07 Reasoning Capture -->
-      <div class="part-reasoning" id="part-reasoning" hidden>
-        <div class="part-reasoning-label" data-i18n="reasoning.label">Javobingizni qisqacha izohlang</div>
-        <textarea class="cast-input part-reasoning-input" id="reasoning-text" rows="2" maxlength="280" data-i18n="reasoning.placeholder" placeholder="Fikringizni yozing…"></textarea>
-        <div class="part-reasoning-row">
-          <span class="part-reasoning-chars" id="reasoning-chars">0 / 280</span>
-          <button class="cast-btn cast-btn-primary" id="reasoning-submit" hidden>Izohni yuborish</button>
-          <button class="cast-btn" id="reasoning-skip">O‘tkazib yuborish</button>
-        </div>
-        <div class="part-err" id="reasoning-error"></div>
-      </div>
-
       <!-- C3-09 Class Goal (aggregate) + Personal Best (private) -->
       <div class="part-goal" id="part-goal" hidden>
         <div class="part-goal-title">🎯 Sinf maqsadi</div>
@@ -140,18 +128,6 @@
       <div class="part-personal-best cast-surface" id="part-personal-best" hidden>
         <span class="part-pb-label">👤 Shaxsiy natija</span>
         <span class="part-pb-text" id="part-pb-text">—</span>
-      </div>
-
-      <!-- C3-10 Confusion Signal (private quick signal) -->
-      <div class="part-confusion" id="part-confusion">
-        <div class="part-confusion-label">Biror narsa tushunarsizmi?</div>
-        <div class="part-confusion-row" id="confusion-signals">
-          <button type="button" class="conf-signal-btn" data-signal="confused">🤔 Chalkashdim</button>
-          <button type="button" class="conf-signal-btn" data-signal="too_fast"><%- icon('zap', 16) %> Juda tez</button>
-          <button type="button" class="conf-signal-btn" data-signal="technical_issue">🔧 Texnik muammo</button>
-          <button type="button" class="conf-signal-btn" data-signal="need_example"><%- icon('sparkles', 16) %> Misol kerak</button>
-        </div>
-        <div class="part-confusion-ack" id="confusion-ack" hidden>👩‍🏫 O‘qituvchi ko‘rdi — davom etamiz</div>
       </div>
 
       <!-- C3-10 Question Wall (moderated) -->

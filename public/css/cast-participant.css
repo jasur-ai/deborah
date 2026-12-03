@@ -1682,3 +1682,19 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
 .part-back-btn:hover{border-color:var(--cast-focus);}
 .part-topbar{justify-content:flex-start;}
 .part-topbar .part-net{margin-left:auto;}
+
+/* 12/2026 (user qarori): qolgan vaqt doim ko'rinadi. Element .sc-top ichida
+   bo'lgani uchun avval 0.6rem meros olib, deyarli o'qilmas edi. */
+#part-question .sc-top #part-timer{
+  font-size:clamp(1.05rem,4.5vw,1.45rem);
+  font-weight:800;letter-spacing:0;line-height:1;
+  color:var(--cast-focus);
+  padding:4px 10px;border-radius:999px;
+  border:1px solid var(--cast-border);
+  background:var(--cast-surface-2);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#part-question .sc-top #part-timer.urgent{color:#fff;background:var(--cast-red);border-color:var(--cast-red);}
+#part-question .sc-top #part-timer[hidden]{display:none!important;}
+[data-cast-theme='focus_light'] #part-question .sc-top #part-timer{color:#8a5a00;}
+[data-cast-theme='focus_light'] #part-question .sc-top #part-timer.urgent{color:#fff;}

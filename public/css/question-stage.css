@@ -37,6 +37,21 @@
   --qs-cell-base:rgba(35,30,24,.11);
   --qs-shadow:0 24px 60px rgba(55,44,22,.26);
 }
+/* 12/2026: cast sahifalari temani body[data-cast-theme] orqali beradi —
+   light rejimda .qstage ham yorug' palitraga o'tishi kerak (avval faqat
+   [data-theme="light"] qamrab olinardi va matn oq fonda oqarib qolardi). */
+[data-cast-theme="focus_light"] .qstage,
+[data-cast-theme="hc_light"] .qstage{
+  --qs-line:rgba(30,25,18,.45); --qs-line2:rgba(74,54,20,.9);
+  --qs-ivory:#15120c; --qs-mut:#221d13; --qs-dim:#2a2316;
+  --qs-gold:#7a5a1e; --qs-gold2:#543807; --qs-on-gold:#efe9da;
+  --qs-crimson:#8a5a3a; --qs-green:#3f6b3a;
+  --qs-card-bg:rgba(255,255,255,.4);
+  --qs-panel-a:rgba(255,255,255,.5); --qs-panel-b:rgba(200,190,170,.25);
+  --qs-track-bg:rgba(30,25,18,.08);
+  --qs-cell-base:rgba(35,30,24,.11);
+  --qs-shadow:0 24px 60px rgba(55,44,22,.26);
+}
 
 /* ── Karta (landing .screen bilan bir xil) ── */
 .qstage{position:relative;border:1px solid var(--qs-line);background:linear-gradient(180deg,var(--qs-panel-a),var(--qs-panel-b));box-shadow:var(--qs-shadow);overflow:hidden;max-width:620px;margin:0 auto;color:var(--qs-ivory)}

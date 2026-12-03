@@ -152,20 +152,32 @@
     opts.forEach((o, ix) => setTimeout(() => o.classList.add('in'), 460 + ix * 130));
   }
 
-  function renderQuestion(q, phase) {
+  // 12/2026 (user qarori): tayyorgarlik (thinkSeconds) davomida faqat savol
+  // ko'rsatiladi — variantlar savol ochilganda chiqadi.
+  function renderQuestion(q, phase, { options = true } = {}) {
     clearProjStageCountdown();
     $('proj-lobby').hidden = true;
     $('proj-question').hidden = false;
     $('proj-reveal').hidden = true;
     $('proj-q-text').textContent = q.text;
-    applyFontFloor($('proj-q-text'), 26);
+    applyFontFloor($('proj-q-text'), 30);
     const wrap = $('proj-options');
     wrap.innerHTML = '';
-    wrap.hidden = false;
-    q.options.forEach((o, i) => { wrap.appendChild(renderOptionRow(o, i, false)); });
+    wrap.hidden = !options;
+    if (options) q.options.forEach((o, i) => { wrap.appendChild(renderOptionRow(o, i, false)); });
     playProjEntrance();
-    if (q.closesAt) { closesAt = q.closesAt; startTimer(); }
-    else { stopTimer(); $('proj-timer-num').textContent = '—'; $('proj-timer-label').textContent = ''; }
+    if (!options) {
+      stopTimer();
+      $('proj-timer-num').textContent = '';
+      $('proj-timer-label').textContent = '';
+    } else if (q.closesAt) {
+      closesAt = q.closesAt;
+      startTimer();
+    } else {
+      stopTimer();
+      $('proj-timer-num').textContent = '—';
+      $('proj-timer-label').textContent = '';
+    }
     // S30.03: savol davrida kod kichik chip sifatida
     if (currentJoinCode) showCodeChip(currentJoinCode);
   }
@@ -279,7 +291,7 @@
         if (q) {
           window.__lastQuestion = q;
           $('proj-q-meta').textContent = 'Savol';
-          renderQuestion(q, 'THINK_TIME');
+          renderQuestion(q, 'THINK_TIME', { options: false });
           startProjThinkBar(think);
         }
         break;
@@ -319,7 +331,9 @@
         hidePodium();
         const board = $('proj-leaderboard');
         if (board) board.hidden = true;
-        const entries = (podiumTopN && podiumTopN.entries) || [];
+        // 12/2026: topN endi podiumShow payload'ida ham keladi (katta ekranda
+        // shohsupa har doim to'liq bo'lsin); eski oqim uchun fallback saqlanadi.
+        const entries = (data.topN && data.topN.entries) || (podiumTopN && podiumTopN.entries) || [];
         rows.textContent = '';
         if (!entries.length) {
           const li = document.createElement('li');

@@ -1624,6 +1624,13 @@ export function setupCastHandlers(io, socket) {
         // Participant'larga shaxsiy podium (o'z o'rni + ball) — per-participant socket'ga
         const scores = await getScores(sessionId).catch(() => ({}));
         const ranked = buildLeaderboardFromStore(parts, scores);
+        // 12/2026: shohsupa ma'lumoti podiumShow bilan birga ham yuboriladi —
+        // katta ekran avvalgi leaderboard event'iga bog'liq bo'lib qolmaydi.
+        const lbCfg = config.leaderboard || {};
+        const publicPodium = publicTopN(ranked, {
+          topN: Math.max(1, Math.min(lbCfg.topN || 5, 5)),
+          showExactScore: !!lbCfg.showExactScore,
+        });
         for (const entry of ranked) {
           const personal = personalProjection(ranked, entry.participantId, 1);
           if (!personal) continue;
@@ -1638,6 +1645,7 @@ export function setupCastHandlers(io, socket) {
         // Public/overlay (projector + director): umumiy ko'rinish
         io.to(rooms(sessionId)).emit('cast:podiumShow', {
           questionId: state.questionId,
+          topN: publicPodium,
           autoHoldMs,
           serverAt,
         });

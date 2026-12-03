@@ -624,6 +624,24 @@
 #proj-question .sc-top #proj-timer{text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap;}
 #proj-question .sc-top #proj-timer.urgent,#proj-question .sc-top #proj-timer.is-critical{color:#e07856;}
 @media (min-width:900px){
-  #proj-question .qstage .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  #proj-question .qstage .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
   #proj-question .qstage .opts .opt{margin-bottom:0;}
 }
+
+/* 12/2026 (user qarori): katta ekranda savol juda kichkina ko'rinardi —
+   karta kengaytirildi, savol va variantlar orqa qatordan o'qiladigan o'lchamga
+   chiqarildi; shohsupa ham katta ekranga moslashtirildi. */
+#proj-question .qstage{max-width:min(1500px,94vw);}
+#proj-question .qstage .sc-body{padding:clamp(24px,3vw,48px) clamp(24px,4vw,64px);}
+#proj-question .qstage .q{font-size:clamp(2rem,3.4vw,3.6rem);line-height:1.22;}
+#proj-question .qstage .opt{font-size:clamp(1.15rem,1.9vw,1.8rem);padding:clamp(12px,1.4vw,20px) clamp(16px,2vw,28px);}
+#proj-question .sc-top{font-size:clamp(.72rem,1vw,.95rem);}
+#proj-question .sc-top #proj-timer{font-size:clamp(1rem,1.6vw,1.5rem);font-weight:800;color:var(--cast-focus);}
+
+.proj-podium-inner{width:min(1200px,94vw);}
+.proj-podium .podium-kicker{font-size:clamp(.85rem,1.1vw,1.15rem);}
+.proj-podium .podium-rows{gap:clamp(10px,1.2vw,18px);}
+.proj-podium .podium-rows .p-row{padding:clamp(14px,1.6vh,22px) clamp(20px,2.4vw,34px);}
+.proj-podium .podium-rows .p-row .p-med{flex:0 0 clamp(48px,4.2vw,76px);height:clamp(48px,4.2vw,76px);font-size:clamp(1.3rem,1.9vw,2rem);}
+.proj-podium .podium-rows .p-row .p-name{font-size:clamp(20px,2.9vw,42px);}
+.proj-podium .podium-rows .p-row .p-score{font-size:clamp(18px,2.4vw,36px);}
