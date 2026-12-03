@@ -3027,10 +3027,13 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
       return res.status(400).json({ ok: false, error: 'passwordReuse' });
     }
 
-    // 3) NIST siyosat (dynamic min; teacher/admin uchun zxcvbn score >= 4)
+    // 3) NIST siyosat (dynamic min). Admin uchun kuch bahosi talab qilinmaydi —
+    // admin profilidagi parol almashtirish bilan bir xil qoida
+    // (min 8 belgi + harf + raqam), aks holda oddiy parollar 4/4 ball
+    // talabi sabab hech qachon qabul qilinmasdi.
     const pol = evaluatePassword(newPassword, {
       mfa: !!userData.twofa_enabled,
-      requireStrong: ['teacher', 'admin'].includes(userData.role),
+      requireStrong: userData.role === 'teacher',
     });
     if (!pol.ok) {
       audit({

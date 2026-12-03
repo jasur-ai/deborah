@@ -51,7 +51,10 @@ router.post('/api/admin/profile/password', requireAdmin, async (req, res) => {
     if (newPassword !== confirmPassword) {
       return res.status(400).json({ ok: false, error: 'mismatch' });
     }
-    const pol = evaluatePassword(newPassword, { mfa: true, requireStrong: true });
+    // Kuch bahosi (zxcvbn) bo'yicha to'siq YO'Q — u har xil muhitda
+    // kutilmagan natija berib, parolni umuman saqlashga yo'l qo'ymasdi.
+    // Amaldagi talab: min 8 belgi + kamida bitta harf va bitta raqam.
+    const pol = evaluatePassword(newPassword, { mfa: true });
     if (!pol.ok) {
       return res.status(400).json({ ok: false, error: pol.reason, min: pol.min, score: pol.score });
     }
