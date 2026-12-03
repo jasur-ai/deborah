@@ -167,6 +167,13 @@ describe('AUTH B-15 — admin teacher paneli', () => {
     const csrf = m ? JSON.parse(m[1]) : null;
     expect(csrf).toBeTruthy();
 
+    const reauthRes = await agent
+      .post('/api/admin/reauth')
+      .set('x-csrf-token', csrf)
+      .set('x-forwarded-for', nextIp())
+      .send({ password: process.env.ADMIN_PASS || 'admin' });
+    expect(reauthRes.status).toBe(200);
+
     const appRes = await agent
       .post('/admin/api/teachers/b15ui_p1/approve')
       .set('x-csrf-token', csrf)
