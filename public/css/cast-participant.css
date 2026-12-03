@@ -12,6 +12,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  /* a11y bar (fixed, o'ng-yuqori) ulanish chipi ustiga tushmasin — desktopda ham joy ajratamiz */
+  padding-inline-end: max(112px, env(safe-area-inset-right, 0px));
   pointer-events: none;
 }
 .player-badge {

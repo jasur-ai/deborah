@@ -348,7 +348,16 @@
       const govNote = (gov && gov.lockedFields && Object.keys(gov.lockedFields).length)
         ? govBanner
         : '';
-      const simpleSummaries = summaries.filter((s) => /--danger|--warning|Kutilgan davomiylik/.test(s));
+      // Bir xil ogohlantirish (masalan, har bir savolda "Tushuntirish yo'q")
+      // oddiy rejimda faqat bir marta ko'rsatiladi — ro'yxat tartibsiz bo'lmasin.
+      const seenWarnings = new Set();
+      const simpleSummaries = summaries.filter((s) => {
+        if (!/--danger|--warning|Kutilgan davomiylik/.test(s)) return false;
+        const key = s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+        if (seenWarnings.has(key)) return false;
+        seenWarnings.add(key);
+        return true;
+      });
       body.innerHTML = `
         <div class="cs-s-hero">
           <span class="cs-s-preset">${icon('zap', 15)} Classic Live</span>

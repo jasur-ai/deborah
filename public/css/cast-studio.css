@@ -234,6 +234,7 @@
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 .cast-summary .cs-reset:hover { background: var(--deborah-semantic-color-action-primary-soft); border-color: var(--deborah-semantic-color-action-primary-border); }
+.cast-summary .cs-reset[hidden] { display: none; } /* inline-flex huddi hidden'ni yengardi */
 
 /* ── S28.04 Essentials + Advanced accordion ── */
 .cast-studio-section {

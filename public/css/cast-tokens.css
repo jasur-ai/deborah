@@ -79,6 +79,7 @@
   background: var(--cast-page-bg);
   color: var(--cast-text);
   font-family: var(--cast-font);
+  margin: 0; /* UA body margin 8px — sahna viewport'dan 16px chiqib ketardi */
   min-height: 100vh; min-height: 100svh;
 }
 
