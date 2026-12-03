@@ -109,7 +109,6 @@
       <button class="pf-tab on" data-pane="general">Umumiy</button>
       <button class="pf-tab" data-pane="passkeys">🔐 Passkeylar <span id="pk-count"></span></button>
       <button class="pf-tab" data-pane="mfa">🛡 MFA kalitlar</button>
-      <button class="pf-tab" data-pane="apikeys">🔑 API kalitlar</button>
       <button class="pf-tab" data-pane="sessions">💻 Sessiyalar</button>
       <button class="pf-tab" data-pane="logs">📜 Loglar</button>
     </div>
@@ -159,24 +158,7 @@
       </div>
     </div>
 
-    <!-- API KALITLAR -->
-    <div class="pf-pane" id="pane-apikeys">
-      <div class="card">
-        <h3>🔑 API kalitlar</h3>
-        <p class="hint" style="margin-bottom:12px">Tashqi integratsiyalar uchun. Kalit sha256 hash holda saqlanadi — to'liq qiymati FAQAT yaratish paytida ko'rsatiladi.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input class="inp" id="akName" placeholder="Kalit nomi (masalan: n8n-integratsiya)" maxlength="60" style="flex:1;min-width:200px">
-          <button class="btn btn-g" id="akCreate">+ Kalit yaratish</button>
-        </div>
-        <div id="akKeyBox" class="key-box" style="display:none">
-          <b class="key-warn-note">⚠ YANGI KALIT — faqat hozir ko'rsatiladi:</b>
-          <code id="akKeyValue"></code>
-          <button class="btn btn-c" id="akCopy">Nusxa olish</button>
-        </div>
-        <div id="akErr" class="msg err"></div>
-        <div id="akList" style="margin-top:8px" class="hint">Yuklanmoqda…</div>
-      </div>
-    </div>
+    <!-- 12/2026 (sodda rejim): API KALITLAR muzlatilgan — bo'lim va endpointlar o'chirilgan -->
 
     <!-- SESIYALAR -->
     <div class="pf-pane" id="pane-sessions">
@@ -384,50 +366,7 @@
     });
   });
 
-  /* ═══ API KALITLAR ═══ */
-  function akErr(m) { var e = $('akErr'); e.textContent = m || ''; e.classList.toggle('show', !!m); }
-  function loadKeys() {
-    api('GET', '/api/admin/profile/api-keys', null, function (st, d) {
-      if (!d.ok) { $('akList').textContent = "Yuklab bo'lmadi."; return; }
-      var el = $('akList');
-      if (!d.keys.length) { el.textContent = 'Kalitlar yo\'q.'; return; }
-      el.innerHTML = d.keys.map(function (k) {
-        return '<div class="row"><div><div class="nm">' + esc(k.name) + ' <span class="hint" style="margin-left:6px">' + esc(k.prefix) + '…</span></div>' +
-          '<div class="meta">Yaratilgan: ' + esc(fmt(k.createdAt)) + (k.lastUsedAt ? ' · ishlatilgan: ' + esc(fmt(k.lastUsedAt)) : '') + '</div></div>' +
-          (k.revoked ? '<span class="badge err">bekor</span>' : '<button class="btn btn-m" data-ak="' + esc(k.id) + '">Bekor qilish</button>') + '</div>';
-      }).join('');
-      el.querySelectorAll('button[data-ak]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          if (!confirm('Bu kalitni bekor qilasizmi? Integratsiyalar ishlamay qoladi.')) return;
-          api('POST', '/api/admin/profile/api-keys/revoke', { id: btn.getAttribute('data-ak') }, function (st, d2) {
-            if (handle403(st, d2, function () { btn.click(); })) return;
-            loadKeys();
-          });
-        });
-      });
-    });
-  }
-  $('akCreate').addEventListener('click', function () {
-    akErr('');
-    var name = $('akName').value.trim();
-    if (!name) { akErr('Kalit nomini kiriting.'); return; }
-    var btn = $('akCreate'); btn.disabled = true;
-    api('POST', '/api/admin/profile/api-keys', { name: name }, function (st, d) {
-      btn.disabled = false;
-      if (handle403(st, d, function () { $('akCreate').click(); })) return;
-      if (!d.ok) { akErr('Xatolik: ' + (d.error || st)); return; }
-      $('akKeyBox').style.display = 'block';
-      $('akKeyValue').textContent = d.key;
-      $('akName').value = '';
-      loadKeys();
-    });
-  });
-  $('akCopy').addEventListener('click', function () {
-    navigator.clipboard.writeText($('akKeyValue').textContent).then(function () {
-      $('akCopy').textContent = '✓ Nusxalandi';
-      setTimeout(function () { $('akCopy').textContent = 'Nusxa olish'; }, 1500);
-    });
-  });
+  /* ═══ API KALITLAR — 12/2026: muzlatilgan (UI va endpointlar yopiq) ═══ */
 
   /* ═══ SESIYALAR ═══ */
   function sessErr(m) { var e = $('sessErr'); e.textContent = m || ''; e.classList.toggle('show', !!m); }
@@ -463,7 +402,7 @@
   });
 
   /* ── init: tab almashtirilganda lazy-load ── */
-  loadPasskeys(); loadKeys(); loadSessions(); loadLogs();
+  loadPasskeys(); loadSessions(); loadLogs();
 })();
 </script>
 <script>

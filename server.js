@@ -443,7 +443,7 @@ app.get('/health', (req, res) => {
   // Qayta yoqish: FEATURE_SIMPLE_MODE=false.
   // Prefiks ro'yxati: app.use(path, ...) o'rniga req.path bo'yicha tekshiruv —
   // '/admin/ai-' kabi yarim-segment prefikslar ham ishonchli ushlanadi.
-  const FROZEN_MODULE_RE = /^\/(?:marker|board|user\/presentations|user\/api\/presentations|user\/ai-studio|api\/ai|admin\/(?:presentations|presentation|google-slides|canva|deck-export|quiz-deck|ai-|claude|provider|resource-reco|vip|scheduler|seating|scan|paper|safe-submit|sources|roster|grading|marking|board|consideration|acceptance|institutional|program-quality|credentials|multilingual|accessibility|data-governance|external-integration|interventions|camera-review|command-center|api-contracts|reliability|security-guard|email-cost|index))\b/;
+  const FROZEN_MODULE_RE = /^\/(?:marker|board|user\/presentations|user\/api\/presentations|user\/ai-studio|api\/ai|api\/admin\/profile\/api-keys|admin\/(?:presentations|presentation|google-slides|canva|deck-export|quiz-deck|ai-|claude|provider|resource-reco|vip|scheduler|seating|scan|paper|safe-submit|sources|roster|grading|marking|board|consideration|acceptance|institutional|program-quality|credentials|multilingual|accessibility|data-governance|external-integration|interventions|camera-review|command-center|api-contracts|reliability|security-guard|email-cost|index))\b/;
   const frozenGuard = frozenModule();
   app.use((req, res, next) => {
     if (FROZEN_MODULE_RE.test(req.path)) return frozenGuard(req, res, next);
