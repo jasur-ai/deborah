@@ -15,6 +15,8 @@
  *   - Email'da parol/token hech qachon emas; reset'da faqat token HAVOLASI.
  */
 
+import dns from 'node:dns';
+
 // AUTH B-02: send-side email_log — status (sent|failed) + emailHash (PII minimal)
 import { logEmailRecord } from './log.js';
 
@@ -22,6 +24,10 @@ import { logEmailRecord } from './log.js';
 // eski MAIL_* nomlari backward-compat fallback sifatida qoladi.
 const DEFAULT_FROM = process.env.EMAIL_FROM || process.env.MAIL_FROM || 'Deborah <no-reply@deborah.uz>';
 const SENDING_DOMAIN = process.env.EMAIL_SENDING_DOMAIN || process.env.MAIL_SENDING_DOMAIN || 'mail.deborah.uz';
+
+function getDefaultFrom() {
+  return process.env.EMAIL_FROM || process.env.MAIL_FROM || DEFAULT_FROM;
+}
 
 const RETRY_DELAYS_MS = [1000, 3000, 9000]; // 3 marta (exponential backoff)
 
@@ -219,7 +225,7 @@ export async function sendEmail(msg, deps = {}) {
     try {
       const result = await sendOnce(
         {
-          from: DEFAULT_FROM,
+          from: getDefaultFrom(),
           ...msg,
           html: html || undefined,
           text: text || stripHtml(html || ''),
@@ -265,7 +271,7 @@ export async function sendEmail(msg, deps = {}) {
       try {
         const sres = await sendOnce(
           {
-            from: DEFAULT_FROM,
+            from: getDefaultFrom(),
             ...msg,
             html: html || undefined,
             text: text || stripHtml(html || ''),
@@ -296,7 +302,7 @@ export async function sendEmail(msg, deps = {}) {
     status: 'failed',
     error: lastErr?.message || lastErr || 'send-failed',
   }).catch(() => {});
-  return { ok: false, provider, error: 'send-failed', attempts: RETRY_DELAYS_MS.length };
+  return { ok: false, provider, error: String(lastErr?.message || 'send-failed').slice(0, 160), attempts: RETRY_DELAYS_MS.length };
 }
 
 /** Bitta urinish — provider'ga qarab. */
@@ -360,10 +366,19 @@ async function sendViaSmtp(msg) {
   const nodemailer = (await import('nodemailer')).default;
   const host = process.env.SMTP_HOST;
   if (!host) throw new Error('SMTP_HOST not set');
+  let connectHost = host;
+  try {
+    const resolved = await dns.promises.lookup(host, { family: 4 });
+    if (resolved?.address) connectHost = resolved.address;
+  } catch {
+    // Fallback to raw host if IPv4 lookup fails
+  }
   const transport = nodemailer.createTransport({
-    host,
+    host: connectHost,
+    family: 4,
     port: Number(process.env.SMTP_PORT || 587),
     secure: process.env.SMTP_SECURE === 'true',
+    tls: { servername: host },
     // BUG-039: timeout'siz transport sekin SMTP'da so'rovni minutlar bloklar
     // edi (reg POST 90-180s timeout). 10-15s chegaralar.
     connectionTimeout: 10_000,

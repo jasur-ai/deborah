@@ -4,7 +4,7 @@
   <%- include('../partials/head') %>
   <link rel="stylesheet" href="/css/admin.css?v=nv4">
   <link rel="stylesheet" href="/design/admin-command.css">
-  <link rel="stylesheet" href="/css/admin-mono.css?v=2">
+  <link rel="stylesheet" href="/css/admin-mono.css?v=3">
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content →</a>
@@ -56,27 +56,25 @@
         <input type="search" id="users-q" class="inp" placeholder="Username yoki email..." autocomplete="off" style="min-width:220px" aria-label="Foydalanuvchi qidirish">
         <select id="users-role" class="inp" aria-label="Rol filtri" style="min-width:150px">
           <option value="">Barcha rollar</option>
-          <option value="student">Student</option>
-          <option value="teacher">Teacher</option>
-          <option value="proctor">Proctor</option>
-          <option value="marker">Marker</option>
-          <option value="board">Board</option>
+          <option value="student">Talaba</option>
+          <option value="teacher">O'qituvchi</option>
         </select>
         <select id="users-status" class="inp" aria-label="Status filtri" style="min-width:150px">
           <option value="">Barcha statuslar</option>
-          <option value="active">Active</option>
+          <option value="active">Faol</option>
           <option value="blocked">Bloklangan</option>
         </select>
         <button type="button" class="btn" onclick="quickSection('')" style="min-height:44px">Barchasi</button>
+        <button type="button" class="btn" onclick="quickSection('student')" style="min-height:44px">Talabalar</button>
         <button type="button" class="btn" onclick="quickSection('teacher')" style="min-height:44px">O'qituvchilar</button>
         <button type="button" class="btn btn-primary" onclick="loadUsers(1)" style="min-height:44px"><%- icon('filter', 14) %> Filtrlash</button>
         <button type="button" class="btn" onclick="resetFilters()" style="min-height:44px">Tozalash</button>
       </div>
       <script>
-        // Bo'lim filtrlari — O'qituvchilar bir klikda
+        // Bo'lim filtrlari — Talabalar / O'qituvchilar bir klikda
         function quickSection(kind) {
           const roleSel = document.getElementById('users-role');
-          roleSel.value = kind === 'teacher' ? 'teacher' : '';
+          roleSel.value = (kind === 'teacher' || kind === 'student') ? kind : '';
           loadUsers(1);
         }
       </script>
@@ -88,11 +86,12 @@
           <th scope="col">Email</th>
           <th scope="col">Rol</th>
           <th scope="col">Status</th>
+          <th scope="col" class="dt-num">Testlar</th>
           <th scope="col">Ro'yxatdan o'tgan</th>
           <th scope="col" class="dt-actions">Amallar</th>
         </tr></thead>
         <tbody id="users-tbody">
-          <tr><td colspan="7"><div class="admin-empty">Yuklanmoqda...</div></td></tr>
+          <tr><td colspan="8"><div class="admin-empty">Yuklanmoqda...</div></td></tr>
         </tbody>
       </table></div>
 

@@ -6,7 +6,7 @@
   <% /* 12/2026: XLSX ~900KB — render'ni bloklamasin (admin sekinligining asosiy sababi) */ %>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
   <link rel="stylesheet" href="/design/admin-command.css">
-  <link rel="stylesheet" href="/css/admin-mono.css?v=2">
+  <link rel="stylesheet" href="/css/admin-mono.css?v=3">
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content →</a>
@@ -46,29 +46,67 @@
       <h1 class="sr-only">Admin panel</h1>
       <!-- Stats Row — S33.07: actionable (click'da tegishli bo'lim ochiladi) -->
       <div class="admin-stats-row" id="stats-row">
-        <a class="stat-card" href="/admin/users" style="text-decoration:none"><div class="stat-ico"><%- icon('users', 20) %></div><div><div class="stat-num" id="s-users" ><%= stats.usersCount %></div><div class="stat-lbl"><%= (adminCopy.kpiUsers || 'Foydalanuvchilar') %></div></div></a>
-        <button type="button" class="stat-card" data-go="results"><div class="stat-ico"><%- icon('gamepad', 20) %></div><div><div class="stat-num" id="s-games" ><%= stats.gamesCount %></div><div class="stat-lbl"><%= (adminCopy.kpiGames || 'O\'yinlar') %></div></div></button>
-        <button type="button" class="stat-card" data-go="fans"><div class="stat-ico"><%- icon('edit', 20) %></div><div><div class="stat-num" id="s-tests" ><%= stats.testsCount %></div><div class="stat-lbl"><%= (adminCopy.kpiTests || 'Testlar') %></div></div></button>
-        <button type="button" class="stat-card" data-go="fans" style="--c:var(--accent-purple);--cbg:rgba(100,116,139,.12)"><div class="stat-ico"><%- icon('book', 20) %></div><div><div class="stat-num" id="s-fans" style="color:var(--accent-purple)"><%= stats.fansCount %></div><div class="stat-lbl"><%= (adminCopy.kpiFans || 'Namuna fanlar') %></div></div></button>
+        <a class="stat-card" href="/admin/users" style="text-decoration:none"><div class="stat-ico"><%- icon('users', 20) %></div><div><div class="stat-num" id="s-users"><%= stats.usersCount %></div><div class="stat-lbl"><%= (adminCopy.kpiUsers || 'Foydalanuvchilar') %></div><div class="stat-sub"><%= stats.teachersCount || 0 %> o'qituvchi · <%= stats.studentsCount || 0 %> talaba</div></div></a>
+        <button type="button" class="stat-card" data-go="results"><div class="stat-ico"><%- icon('gamepad', 20) %></div><div><div class="stat-num" id="s-games"><%= stats.gamesCount %></div><div class="stat-lbl"><%= (adminCopy.kpiGames || 'O\'yinlar') %></div></div></button>
+        <button type="button" class="stat-card" data-go="fans"><div class="stat-ico"><%- icon('edit', 20) %></div><div><div class="stat-num" id="s-tests"><%= stats.testsCount %></div><div class="stat-lbl"><%= (adminCopy.kpiTests || 'Testlar') %></div></div></button>
+        <button type="button" class="stat-card" data-go="fans"><div class="stat-ico"><%- icon('book', 20) %></div><div><div class="stat-num" id="s-fans"><%= stats.fansCount %></div><div class="stat-lbl"><%= (adminCopy.kpiFans || 'Namuna fanlar') %></div></div></button>
       </div>
 
       <!-- TAB: Users -->
       <div class="admin-tab-pane <%= activeTab === 'danger' ? 'active' : '' %>" id="pane-danger">
-        <div class="admin-sec-hd"><div class="admin-sec-title"><%- icon('alertTriangle', 18) %> Foydalanuvchilar <span class="badge badge-danger">DANGER ZONE</span></div><button type="button" class="admin-refresh-btn" onclick="loadUsers()"><%- icon('refresh', 12) %></button></div>
+        <div class="admin-sec-hd">
+          <div class="admin-sec-title"><%- icon('users', 18) %> Foydalanuvchilar</div>
+          <div class="admin-sec-actions">
+            <a href="/admin/users" class="admin-link-btn">Barchasini boshqarish &rarr;</a>
+            <button type="button" class="admin-refresh-btn" onclick="loadUsers()" aria-label="Yangilash"><%- icon('refresh', 12) %></button>
+          </div>
+        </div>
+        <%
+          const dashRoleLabel = (r) => {
+            if (r === 'teacher') return "O'qituvchi";
+            if (r === 'teacher_pending') return "O'qituvchi (kutilmoqda)";
+            if (r === 'teacher_rejected') return "O'qituvchi (rad)";
+            if (!r || r === 'student') return 'Talaba';
+            return r + ' (muzlatilgan)';
+          };
+          const dashRoleCls = (r) => {
+            if (r === 'teacher') return 'role-pill--teacher';
+            if (r === 'teacher_pending') return 'role-pill--pending';
+            if (r === 'teacher_rejected') return 'role-pill--rejected';
+            if (!r || r === 'student') return 'role-pill--student';
+            return 'role-pill--frozen';
+          };
+        %>
         <div class="table-wrap dt-wrap is-reflow"><table class="dt" data-density="default"><thead><tr>
           <th scope="col">#</th>
-          <th scope="col" data-sort="name">Login</th>
-          <th scope="col" class="dt-ts" data-sort="created">Ro'yxatdan o'tgan</th>
+          <th scope="col" data-sort="name">Foydalanuvchi</th>
+          <th scope="col">Email</th>
+          <th scope="col">Rol</th>
+          <th scope="col">Status</th>
           <th scope="col" class="dt-num" data-sort="tests">Testlar</th>
-          <th scope="col" class="dt-actions">O'chirish</th>
+          <th scope="col" class="dt-ts" data-sort="created">Ro'yxatdan o'tgan</th>
+          <th scope="col" class="dt-actions">Amallar</th>
         </tr></thead><tbody id="users-tbody">
-          <% if (users.length === 0) { %><tr><td colspan="5"><div class="admin-empty">Foydalanuvchilar yo'q</div></td></tr><% } else { %>
-            <% users.forEach((u, i) => { %>                <tr class="dt-row" data-name="<%= String(u.username||'').toLowerCase() %>" data-created="<%= u.created_at || 0 %>" data-tests="<%= u.tests || 0 %>">
-                <td><%= i + 1 %></td>
-                <td class="dt-cell-main"><span class="font-bold"><%= u.username %></span></td>
-                <td class="text-muted dt-ts" style="font-size:.76rem"><%= u.created_at ? new Date(u.created_at).toLocaleString('uz-UZ') : '—' %></td>
-                <td class="dt-num"><span class="badge badge-accent"><%= u.tests %> ta test</span></td>
-                <td><button class="admin-del-btn" onclick="deleteUser('<%= u.key %>','<%= u.username.replace(/'/g, "\\'") %>')"><%- icon('trash', 12) %> O'chirish</button></td>
+          <% if (users.length === 0) { %><tr><td colspan="8"><div class="admin-empty">Foydalanuvchilar yo'q</div></td></tr><% } else { %>
+            <% users.forEach((u, i) => { %>
+              <tr class="dt-row" data-name="<%= String(u.username||'').toLowerCase() %>" data-created="<%= u.created_at || 0 %>" data-tests="<%= u.tests || 0 %>">
+                <td data-label="#"><%= i + 1 %></td>
+                <td class="dt-cell-main" data-label="Foydalanuvchi">
+                  <span class="font-bold"><%= u.username %></span>
+                  <% if (u.name && u.name !== u.username) { %><div class="text-muted" style="font-size:.72rem"><%= u.name %></div><% } %>
+                </td>
+                <td class="text-muted" data-label="Email" style="font-size:.78rem"><%= u.email || '—' %></td>
+                <td data-label="Rol"><span class="role-pill <%= dashRoleCls(u.role) %>"><%= dashRoleLabel(u.role) %></span></td>
+                <td data-label="Status">
+                  <% if (u.status === 'blocked') { %>
+                    <span class="status-pill status-pill--blocked">Bloklangan</span>
+                  <% } else { %>
+                    <span class="status-pill status-pill--active">Faol</span>
+                  <% } %>
+                </td>
+                <td class="dt-num" data-label="Testlar"><span class="badge badge-accent"><%= u.tests %> ta</span></td>
+                <td class="text-muted dt-ts" data-label="Ro'yxatdan o'tgan" style="font-size:.76rem"><%= u.created_at ? new Date(u.created_at).toLocaleString('uz-UZ') : '—' %></td>
+                <td class="dt-actions dt-cell-actions" data-label="Amallar"><button class="admin-del-btn" onclick="deleteUser('<%= u.key %>','<%= String(u.username||'').replace(/'/g, "\\'") %>')"><%- icon('trash', 12) %> O'chirish</button></td>
               </tr>
             <% }); %>
           <% } %>
@@ -77,14 +115,14 @@
 
       <!-- TAB: Mock Fans -->
       <div class="admin-tab-pane <%= activeTab === 'fans' ? 'active' : '' %>" id="pane-fans">
-        <div class="admin-sec-hd"><div class="admin-sec-title"><%- icon('book', 18) %> Namuna fanlar <span class="badge badge-success">RANDOM 25</span></div>
+        <div class="admin-sec-hd"><div class="admin-sec-title"><%- icon('book', 18) %> Namuna fanlar</div>
           <button type="button" class="admin-refresh-btn" onclick="loadFans()"><%- icon('refresh', 12) %></button>
         </div>
         <!-- Inline Excel upload for Fans -->
         <div style="background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-subtle);border-radius:14px;padding:16px;margin-bottom:14px">
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
             <input class="inp" id="fan-name" placeholder="Fan nomi (masalan: Matematika)" style="flex:1;min-width:140px;margin-bottom:0">
-            <div id="fan-drop-zone" onclick="document.getElementById('fan-excel-inp').click()" style="flex:1;min-width:140px;border:2px dashed rgba(56,189,248,.3);border-radius:10px;padding:10px;text-align:center;cursor:pointer;background:rgba(56,189,248,.04);transition:color .2s">,background-color .2s">,border-color .2s">,box-shadow .2s">,transform .2s">,opacity .2s">
+            <div id="fan-drop-zone" onclick="document.getElementById('fan-excel-inp').click()" style="flex:1;min-width:140px;border:2px dashed rgba(56,189,248,.3);border-radius:10px;padding:10px;text-align:center;cursor:pointer;background:rgba(56,189,248,.04);transition:color .2s,background-color .2s,border-color .2s,box-shadow .2s,transform .2s,opacity .2s">
               <p id="fan-excel-lbl" style="color:var(--deborah-semantic-color-text-muted);font-size:.8rem;font-weight:700"><%- icon('upload', 14) %> Excel faylni yuklang</p>
             </div>
             <button type="button" id="save-fan-btn" onclick="saveFanFromExcel()" style="background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),var(--deborah-semantic-color-action-primary-hover));border:none;border-radius:9px;padding:9px 18px;color:#fff;font-family:var(--font-body);font-size:.85rem;font-weight:700;cursor:pointer;white-space:nowrap"><%- icon('save', 14) %> Saqlash</button>
@@ -98,7 +136,7 @@
 
       <!-- TAB: PRE Tests -->
       <div class="admin-tab-pane <%= activeTab === 'pre' ? 'active' : '' %>" id="pane-pre">
-        <div class="admin-sec-hd"><div class="admin-sec-title"><%- icon('layers', 18) %> Tayyor testlar <span class="badge badge-purple">SUBTESTLAR</span></div>
+        <div class="admin-sec-hd"><div class="admin-sec-title"><%- icon('layers', 18) %> Tayyor testlar</div>
           <button type="button" class="admin-refresh-btn" onclick="loadPreGroups()"><%- icon('refresh', 12) %></button>
         </div>
         <!-- Inline Excel upload for PRE -->
@@ -123,7 +161,7 @@
 
       <!-- TAB: Results -->
       <div class="admin-tab-pane <%= activeTab === 'results' ? 'active' : '' %>" id="pane-results">
-        <div class="admin-sec-hd"><div class="admin-sec-title"><%- icon('trophy', 18) %> O'yin Natijalari <span class="badge badge-gold">SHOXSUPA</span></div><button type="button" class="admin-refresh-btn" onclick="loadResults()"><%- icon('refresh', 12) %></button></div>
+        <div class="admin-sec-hd"><div class="admin-sec-title"><%- icon('trophy', 18) %> O'yin Natijalari</div><button type="button" class="admin-refresh-btn" onclick="loadResults()"><%- icon('refresh', 12) %></button></div>
         <div id="results-wrap"><div class="admin-empty">Yuklanmoqda...</div></div>
       </div>
 
@@ -138,6 +176,7 @@
 
   <!-- Hidden file inputs for Excel import -->
   <input type="file" id="fan-reset-inp" accept=".xlsx,.xls" style="display:none">
+  <input type="hidden" id="csrf-token" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
 
   <script>
     // AUTH D-10 §13: 4 til admin copy (AUTH_COPY[lang].admin) — fallback bilan
@@ -184,7 +223,7 @@
     // ── S22 FIX (VIP tab yuklanmasligi): svgIcon 24 joyda ishlatilgan, lekin
     // HECH QAYERDA aniqlanmagan — har bir JS-render tab (VIP/fans/results...)
     // ReferenceError bilan 'Yuklab bo'lmadi'ga tushardi. esc ham xuddi shunday.
-    const __DASH_ICONS = JSON.parse('<%- JSON.stringify(Object.fromEntries(["shield","check","upload","save","layers","book","zap","gamepad","monitor","refresh","alertTriangle","x","plus"].map((n) => [n, icon(n, 13)]))).replace(/</g, "\u003c") %>');
+    const __DASH_ICONS = JSON.parse('<%- JSON.stringify(Object.fromEntries(["shield","check","upload","save","layers","book","zap","gamepad","monitor","refresh","alertTriangle","x","plus","trash"].map((n) => [n, icon(n, 13)]))).replace(/</g, "\u003c") %>');
     function svgIcon(name, size) { return __DASH_ICONS[name] || ''; }
     function esc(v) { return escHtml(v); }
 
@@ -503,13 +542,55 @@
       btn.disabled = false; btn.innerHTML = svgIcon('layers', 14) + ' Barcha subtestlarni saqlash';
     }
 
+    async function loadUsers() {
+      const tb = document.getElementById('users-tbody');
+      if (!tb) return;
+      try {
+        const res = await fetch('/admin/api/users?pageSize=100');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Yuklab bo\'lmadi');
+        const list = data.users || [];
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="8"><div class="admin-empty">Foydalanuvchilar yo\'q</div></td></tr>';
+          return;
+        }
+        const rLbl = (r) => r === 'teacher' ? "O'qituvchi" : r === 'teacher_pending' ? "O'qituvchi (kutilmoqda)" : r === 'teacher_rejected' ? "O'qituvchi (rad)" : (!r || r === 'student') ? 'Talaba' : r + ' (muzlatilgan)';
+        const rCls = (r) => r === 'teacher' ? 'role-pill--teacher' : r === 'teacher_pending' ? 'role-pill--pending' : r === 'teacher_rejected' ? 'role-pill--rejected' : (!r || r === 'student') ? 'role-pill--student' : 'role-pill--frozen';
+        tb.innerHTML = list.map((u, i) => {
+          const uname = u.username || u.key;
+          const safeAttrKey = String(u.key || '').replace(/[&<>"'\\]/g, '');
+          const safeJsName = String(uname).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const stHtml = u.status === 'blocked'
+            ? '<span class="status-pill status-pill--blocked">Bloklangan</span>'
+            : '<span class="status-pill status-pill--active">Faol</span>';
+          const dtStr = u.created_at ? new Date(u.created_at).toLocaleString('uz-UZ') : '—';
+          return '<tr class="dt-row" data-name="' + escHtml(String(uname).toLowerCase()) + '" data-created="' + (u.created_at || 0) + '" data-tests="' + (u.tests || 0) + '">' +
+            '<td data-label="#">' + (i + 1) + '</td>' +
+            '<td class="dt-cell-main" data-label="Foydalanuvchi"><span class="font-bold">' + escHtml(uname) + '</span>' +
+            (u.name && u.name !== uname ? '<div class="text-muted" style="font-size:.72rem">' + escHtml(u.name) + '</div>' : '') + '</td>' +
+            '<td class="text-muted" data-label="Email" style="font-size:.78rem">' + escHtml(u.email || '—') + '</td>' +
+            '<td data-label="Rol"><span class="role-pill ' + rCls(u.role) + '">' + escHtml(rLbl(u.role)) + '</span></td>' +
+            '<td data-label="Status">' + stHtml + '</td>' +
+            '<td class="dt-num" data-label="Testlar"><span class="badge badge-accent">' + Number(u.tests || 0) + ' ta</span></td>' +
+            '<td class="text-muted dt-ts" data-label="Ro\'yxatdan o\'tgan" style="font-size:.76rem">' + escHtml(dtStr) + '</td>' +
+            '<td class="dt-actions dt-cell-actions" data-label="Amallar"><button class="admin-del-btn" onclick="deleteUser(\'' + safeAttrKey + '\',\'' + escHtml(safeJsName) + '\')">' + (svgIcon('trash', 12) || '×') + ' O\'chirish</button></td>' +
+          '</tr>';
+        }).join('');
+      } catch (e) {
+        tb.innerHTML = '<tr><td colspan="8"><div class="admin-empty">' + escHtml(e.message) + '</div></td></tr>';
+      }
+    }
+
     async function deleteUser(key, name) {
       if (!(await showConfirm('O\'chirish', name + ' foydalanuvchisini o\'chirishni tasdiqlaysizmi?'))) return;
-      await fetch('/admin/api/users/delete', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const csrf = document.getElementById('csrf-token')?.value || '';
+      const res = await fetch('/admin/api/users/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify({ key })
       });
-      location.reload();
+      if (res.ok) loadUsers();
+      else location.reload();
     }
 
     async function loadFans() {

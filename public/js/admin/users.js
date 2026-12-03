@@ -48,15 +48,31 @@
     try { return new Date(ts).toLocaleString('uz-UZ'); } catch (_) { return '—'; }
   }
 
+  const ROLE_LABELS = {
+    student: 'Talaba',
+    teacher: "O'qituvchi",
+    teacher_pending: "O'qituvchi (kutilmoqda)",
+    teacher_rejected: "O'qituvchi (rad)",
+  };
+
+  function roleLabelText(role) {
+    return ROLE_LABELS[role] || (role ? String(role) + ' (muzlatilgan)' : 'Talaba');
+  }
+
   function roleBadge(role) {
-    const map = { student: 'accent', teacher: 'ok', proctor: 'warn', marker: 'info', board: 'info' };
-    const cls = map[role] || 'accent';
-    return '<span class="badge badge-' + cls + '">' + esc(role || 'student') + '</span>';
+    const map = {
+      student: 'role-pill--student',
+      teacher: 'role-pill--teacher',
+      teacher_pending: 'role-pill--pending',
+      teacher_rejected: 'role-pill--rejected',
+    };
+    const cls = map[role] || 'role-pill--frozen';
+    return '<span class="role-pill ' + cls + '">' + esc(roleLabelText(role)) + '</span>';
   }
 
   function statusBadge(status) {
-    if (status === 'blocked') return '<span class="badge badge-danger">' + esc(t('users.blocked', 'Bloklangan')) + '</span>';
-    return '<span class="badge badge-ok">' + esc(t('users.active', 'Active')) + '</span>';
+    if (status === 'blocked') return '<span class="status-pill status-pill--blocked">' + esc(t('users.blocked', 'Bloklangan')) + '</span>';
+    return '<span class="status-pill status-pill--active">' + esc(t('users.active', 'Faol')) + '</span>';
   }
 
   function escAttr(v) {
@@ -66,19 +82,25 @@
   function renderRows(users) {
     const tb = document.getElementById('users-tbody');
     if (!users.length) {
-      tb.innerHTML = '<tr><td colspan="7"><div class="admin-empty">' + esc(t('users.empty', 'Foydalanuvchilar topilmadi')) + '</div></td></tr>';
+      tb.innerHTML = '<tr><td colspan="8"><div class="admin-empty">' + esc(t('users.empty', 'Foydalanuvchilar topilmadi')) + '</div></td></tr>';
       return;
     }
     tb.innerHTML = users.map((u, i) => {
       const uname = u.username || u.key;
-      const roleOptions = ['student', 'teacher', 'proctor', 'marker', 'board']
-        .map((r) => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + r + '</option>')
+      const curRole = u.role || 'student';
+      const activeRoles = ['student', 'teacher'];
+      const frozenOpt = activeRoles.includes(curRole)
+        ? ''
+        : '<option value="' + escAttr(curRole) + '" selected disabled>' + esc(roleLabelText(curRole)) + '</option>';
+      const roleOptions = frozenOpt + activeRoles
+        .map((r) => '<option value="' + r + '"' + (curRole === r ? ' selected' : '') + '>' + esc(roleLabelText(r)) + '</option>')
         .join('');
       const roleLabel = esc(t('users.roleLabel', 'Rol'));
       const btnBlock = esc(t('users.btnBlock', 'Bloklash'));
       const btnUnblock = esc(t('users.btnUnblock', 'Aktivlash'));
       const btnSessions = esc(t('users.btnSessions', 'Sessiyalar'));
       const btnDelete = esc(t('users.btnDelete', "O'chirish"));
+      const testsCount = Number(u.tests || 0);
       return (
         '<tr class="dt-row">' +
         '<td data-label="#">' + ((currentPage - 1) * pageSize + i + 1) + '</td>' +
@@ -87,10 +109,11 @@
         '</td>' +
         '<td class="text-muted" data-label="Email" style="font-size:.78rem">' + esc(u.email || '—') + '</td>' +
         '<td data-label="Rol">' +
-        '<select data-role-key="' + escAttr(u.key) + '" data-prev-role="' + escAttr(u.role || 'student') + '" class="inp" aria-label="' + roleLabel + '" style="min-width:110px;padding:4px 8px;font-size:.75rem" ' +
+        '<select data-role-key="' + escAttr(u.key) + '" data-prev-role="' + escAttr(curRole) + '" class="inp" aria-label="' + roleLabel + '" style="min-width:130px;padding:4px 8px;font-size:.75rem" ' +
         'onchange="window.__adminUsers && window.__adminUsers.changeRole(this)">' + roleOptions + '</select>' +
         '</td>' +
         '<td data-label="Status">' + statusBadge(u.status) + '</td>' +
+        '<td class="dt-num" data-label="Testlar"><span class="badge badge-accent">' + testsCount + ' ta</span></td>' +
         '<td class="text-muted dt-ts" data-label="Sana" style="font-size:.76rem">' + fmtDate(u.created_at) + '</td>' +
         '<td class="dt-actions dt-cell-actions" data-label="Amallar">' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
@@ -159,10 +182,10 @@
   function optimisticStatus(key, status) {
     const row = findRow(key);
     if (!row) return;
-    const badge = row.querySelector('.badge');
+    const badge = row.querySelector('.status-pill');
     if (!badge) return;
-    badge.className = status === 'blocked' ? 'badge badge-danger' : 'badge badge-ok';
-    badge.textContent = status === 'blocked' ? t('users.blocked', 'Bloklangan') : t('users.active', 'Active');
+    badge.className = status === 'blocked' ? 'status-pill status-pill--blocked' : 'status-pill status-pill--active';
+    badge.textContent = status === 'blocked' ? t('users.blocked', 'Bloklangan') : t('users.active', 'Faol');
   }
 
   // ── Bloklash (sabab majburiy) ──

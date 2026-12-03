@@ -62,12 +62,19 @@ router.get('/dashboard', async (req, res) => {
 
     const users = usersSnap.val() || {};
     let totalTests = 0;
+    let studentsCount = 0;
+    let teachersCount = 0;
     Object.values(users).forEach(u => {
       totalTests += u.tests ? Object.keys(u.tests).length : 0;
+      const role = u.role || 'student';
+      if (role === 'teacher') teachersCount++;
+      else if (role === 'student') studentsCount++;
     });
 
     const stats = {
       usersCount: Object.keys(users).length,
+      studentsCount,
+      teachersCount,
       gamesCount: gamesSnap.exists() ? Object.keys(gamesSnap.val() || {}).length : 0,
       testsCount: totalTests,
       fansCount: fansSnap.exists() ? Object.keys(fansSnap.val() || {}).length : 0,
@@ -82,6 +89,10 @@ router.get('/dashboard', async (req, res) => {
         .map(([key, u]) => ({
           key,
           username: u.username || key,
+          name: u.name || u.username || key,
+          email: u.email || null,
+          role: u.role || 'student',
+          status: u.status || 'active',
           created_at: u.created_at || 0,
           tests: u.tests ? Object.keys(u.tests).length : 0,
           isVip: !!u.isVip,
@@ -94,6 +105,7 @@ router.get('/dashboard', async (req, res) => {
       // 12/2026: faqat faol pane'lar — VIP/governance kabi muzlatilgan tablar
       // query orqali ham ochilmaydi.
       activeTab: ['danger', 'fans', 'pre', 'results', 'stats'].includes(req.query.tab) ? req.query.tab : 'danger',
+      csrfToken: req.session?.csrfToken || '',
       // AUTH D-10 §13: 4 til admin copy (AUTH_COPY[lang].admin)
       adminCopy: await adminCopyFor(req),
     });
@@ -668,6 +680,7 @@ router.get('/api/users', async (req, res) => {
       email: u.email || null,
       role: u.role || 'student',
       status: u.status || 'active',
+      tests: u.tests ? Object.keys(u.tests).length : 0,
       created_at: u.created_at || 0,
       lastLoginAt: u.last_login || u.last_login_at || 0,
       isVip: !!u.isVip,
@@ -691,7 +704,8 @@ router.post('/api/users/role', requireAdminMfaStepUp, async (req, res) => {
     const key = String(req.body?.key || '').trim();
     const newRole = String(req.body?.role || '').trim();
     if (!key) return res.status(400).json({ error: 'key required' });
-    const allowed = ['student', 'teacher', 'proctor', 'marker', 'board'];
+    // Faqat Talaba (student) va O'qituvchi (teacher) rollari faol — qolgan rollar muzlatilgan
+    const allowed = ['student', 'teacher'];
     if (!allowed.includes(newRole)) {
       return res.status(400).json({ error: 'invalid role' });
     }

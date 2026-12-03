@@ -191,4 +191,33 @@ describe('AUTH C-08 — user management', () => {
       .send({ key: 'other', reason: 'hack' });
     expect([302, 401, 403]).toContain(attempt.status);
   });
+
+  it('muzlatilgan rollar (proctor/marker/board) → 400 invalid role', async () => {
+    const agent = supertest.agent(app);
+    const uname = `c08frz_${Date.now() % 1000000}`;
+    const key = await registerUser(agent, uname);
+
+    const admin = await adminAgent();
+    const page = await admin.get('/admin/users').set('Accept', 'text/html');
+    const csrf = csrfFrom(page.text);
+    for (const frozen of ['proctor', 'marker', 'board']) {
+      const res = await admin.post('/admin/api/users/role')
+        .set('x-csrf-token', csrf)
+        .send({ key, role: frozen });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('invalid role');
+    }
+  });
+
+  it('dashboard jadvali Talaba/O\'qituvchi rollarini va Faol statusini chiqaradi', async () => {
+    const admin = await adminAgent();
+    const dash = await admin.get('/admin/dashboard').set('Accept', 'text/html');
+    expect(dash.status).toBe(200);
+    expect(dash.text).toContain('Talaba');
+    expect(dash.text).toContain('Faol');
+    expect(dash.text).not.toContain('DANGER ZONE');
+    expect(dash.text).not.toContain('RANDOM 25');
+    expect(dash.text).not.toContain('SUBTESTLAR');
+    expect(dash.text).not.toContain('SHOXSUPA');
+  });
 });

@@ -11,7 +11,7 @@
 
 // S34.07: cache version — design asset hash bilan boshqariladi.
 // Tokens.css o'zgarganda version avtomatik yangilanadi (stale CSS/new HTML mismatch oldini oladi).
-const CACHE_VERSION = 'v2.3.3-admin-toast';  // Admin teacher tasdiqlash toast/banner kesh yangilanishi
+const CACHE_VERSION = 'v2.3.4-admin-obsidian';  // Admin teacher tasdiqlash toast/banner kesh yangilanishi
 const STATIC_CACHE  = 'deborah-static-' + CACHE_VERSION;
 const PAGE_CACHE    = 'deborah-pages-' + CACHE_VERSION;
 const FONT_CACHE    = 'deborah-fonts-' + CACHE_VERSION;
