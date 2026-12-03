@@ -94,12 +94,12 @@ afterEach(() => {
   delete process.env.ADMIN_IP_ALLOWLIST;
 });
 
-describe('adminMfaMandatory — production doim, dev/test flag', () => {
-  it('production → doim true (bypass yo\'q)', () => {
+describe('adminMfaMandatory — ixtiyoriy standart, flag bilan majburiy', () => {
+  it('production flag off → false (birinchi kirishda majburiy emas)', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.ADMIN_MFA_MANDATORY;
-    expect(adminMfaMandatory()).toBe(true);
-    expect(privilegedMfaMandatory()).toBe(true);
+    expect(adminMfaMandatory()).toBe(false);
+    expect(privilegedMfaMandatory()).toBe(false);
   });
 
   it('test/dev flag off → false (legacy compat)', () => {
@@ -107,7 +107,8 @@ describe('adminMfaMandatory — production doim, dev/test flag', () => {
     expect(adminMfaMandatory()).toBe(false);
   });
 
-  it('test/dev flag true → true', () => {
+  it('flag true (dev yoki prod) → true', () => {
+    process.env.NODE_ENV = 'production';
     process.env.ADMIN_MFA_MANDATORY = 'true';
     expect(adminMfaMandatory()).toBe(true);
     expect(privilegedMfaMandatory()).toBe(true);

@@ -27,6 +27,15 @@
     .rc-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:12px 14px;}
     .rc-row .rc-title{margin:0;}
     .rc-row-meta{margin-left:auto;font-size:.74rem;color:var(--deborah-semantic-color-text-muted);}
+    .mfa-nudge{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px;padding:14px 18px;border-radius:16px;background:var(--deborah-semantic-color-surface-raised);border:1px solid rgba(56,189,248,.35);border-left:4px solid #0284c7;}
+    .mfa-nudge__ico{width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(2,132,199,.14);color:var(--deborah-semantic-color-action-primary);}
+    .mfa-nudge__body{flex:1 1 250px;min-width:0;}
+    .mfa-nudge__tag{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--deborah-semantic-color-action-primary);color:#fff;margin-bottom:4px;}
+    .mfa-nudge__title{font-size:.94rem;font-weight:700;color:var(--deborah-semantic-color-text-primary);}
+    .mfa-nudge__sub{font-size:.8rem;color:var(--deborah-semantic-color-text-muted);margin-top:2px;line-height:1.45;}
+    .mfa-nudge__actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .mfa-nudge-cta{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:10px;background:var(--deborah-semantic-color-action-primary);color:#fff;font-size:.82rem;font-weight:700;text-decoration:none;}
+    .mfa-nudge-dismiss{appearance:none;min-height:38px;padding:0 12px;border-radius:10px;background:transparent;color:var(--deborah-semantic-color-text-muted);border:1px solid var(--deborah-semantic-color-border-default);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;}
   </style>
 </head>
 <body>
@@ -39,6 +48,34 @@
         <span class="hi-sub">Salom, <span class="hi-name"><%= username %></span></span>
       </div>
     </div>
+
+    <% if (typeof mfaActive !== 'undefined' && !mfaActive) { %>
+    <div class="mfa-nudge" id="teacher-mfa-nudge" role="region" aria-label="2FA tavsiyasi">
+      <div class="mfa-nudge__ico"><%- icon('shieldCheck', 18) %></div>
+      <div class="mfa-nudge__body">
+        <span class="mfa-nudge__tag">Tavsiya etiladi</span>
+        <div class="mfa-nudge__title">Hisobingizni 2FA bilan himoyalang</div>
+        <div class="mfa-nudge__sub">O'qituvchi hisobi va testlaringiz xavfsizligi uchun profil bo'limida ikki bosqichli tasdiqlashni yoqish kuchli tavsiya etiladi.</div>
+      </div>
+      <div class="mfa-nudge__actions">
+        <a href="/user/security-profile#mfa-card" class="mfa-nudge-cta">Profilda 2FA ni yoqish →</a>
+        <button type="button" class="mfa-nudge-dismiss" id="teacher-mfa-nudge-dismiss">Keyinroq</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var box = document.getElementById('teacher-mfa-nudge');
+        var dis = document.getElementById('teacher-mfa-nudge-dismiss');
+        var KEY = 'deborah_teacher_mfa_nudge_until';
+        if (!box) return;
+        try { if (Number(localStorage.getItem(KEY) || 0) > Date.now()) box.style.display = 'none'; } catch (_) {}
+        if (dis) dis.addEventListener('click', function () {
+          box.style.display = 'none';
+          try { localStorage.setItem(KEY, String(Date.now() + 7 * 24 * 60 * 60 * 1000)); } catch (_) {}
+        });
+      })();
+    </script>
+    <% } %>
 
     <% /* 12/2026 (user qarori): faqat KUZATUV, IMTHON va CAST BOSHQARUV.
           VIP / AI / slide / Gamma / Claude kartalari olib tashlandi —

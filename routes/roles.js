@@ -17,6 +17,7 @@ import { requireRole, ROLE_NAV, can } from '../middleware/roles.js';
 import { fb } from '../firebase/admin.js';
 import { htmlLangOf } from '../data/panel-i18n.js';
 import { USER_PAGES, pageLangResolve, PAGE_HTML_LANG } from '../data/user-pages-i18n.js';
+import { hasActiveMfa } from '../src/modules/auth/mfa-totp.js';
 
 const router = Router();
 
@@ -117,6 +118,8 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
     if (histSnap.exists()) practiceCount = Object.keys(histSnap.val() || {}).length;
   } catch (_) { /* fb yo'q — bo'sh ko'rsatamiz */ }
 
+  const mfaActive = safeKey ? await hasActiveMfa(safeKey).catch(() => false) : false;
+
   res.render('role/teacher', roleLocals(role, '/teacher', {
     title: "O'qituvchi ish maydoni",
     tab,
@@ -126,6 +129,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
     myTests,
     mySessions,
     practiceCount,
+    mfaActive,
     ...ctx,
   }));
 });

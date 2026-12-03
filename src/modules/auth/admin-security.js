@@ -36,13 +36,13 @@ export const ADMIN_MFA_STEPUP_TTL_MS =
 
 /**
  * Admin/teacher MFA mandatory flag.
- * - production → DOIM true (bypass yo'q — guide stop condition).
- * - dev/test → ADMIN_MFA_MANDATORY=true bo'lsa (feature flag; test'lar buni
- *   beforeAll/afterAll'da toggle qiladi — env import vaqtida o'qilmaydi).
- * Live process.env o'qiladi — CONFIG singleton'ga bog'liq emas.
+ * - Ixtiyoriy rejim (standart): foydalanuvchi / admin birinchi kirishda
+ *   majburiy 2FA ga yo'naltirilmaydi; profilda kuchli tavsiya bilan yoqiladi.
+ * - Majburiy rejim: ADMIN_MFA_MANDATORY=true bo'lsa yoqiladi.
+ * - Agar foydalanuvchi/admin 2FA ni ixtiyoriy yoqib qo'ysa (`status === 'active'`),
+ *   keyingi kirishlarda 2FA challenge har doim ishlaydi.
  */
 export function adminMfaMandatory() {
-  if (process.env.NODE_ENV === 'production') return true;
   const v = process.env.ADMIN_MFA_MANDATORY;
   return v === 'true' || v === '1';
 }

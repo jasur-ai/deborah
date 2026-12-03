@@ -652,6 +652,29 @@
       });
     });
   }
+  try{
+    var authSp=new URLSearchParams(window.location.search||'');
+    var qMode=authSp.get('mode');
+    var qReg=authSp.get('register');
+    var qAcc=authSp.get('account');
+    var qErr=authSp.get('error');
+    var wantReg=(qMode==='reg'||qReg==='1');
+    if(wantReg){
+      var regTabBtn=document.querySelector('.tabs button[data-tab="reg"]');
+      if(regTabBtn)regTabBtn.click();
+    }
+    if(qAcc){
+      var loginInp=document.getElementById('lEmail');
+      if(loginInp)loginInp.value=String(qAcc).slice(0,100);
+    }
+    if(qErr){
+      var doneTarget=document.getElementById(wantReg?'doneReg':'doneLogin')||document.getElementById('doneLogin');
+      if(doneTarget){
+        doneTarget.textContent=String(qErr).slice(0,200);
+        doneTarget.classList.add('show','err');
+      }
+    }
+  }catch(_e){}
 
   /* Live username check helper (fReg va fTeacherApply uchun) */
   function bindUsernameCheck(inputId,hintId){

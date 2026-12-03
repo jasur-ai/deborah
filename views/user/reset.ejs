@@ -98,7 +98,7 @@
         <% } %>
       </div>
 
-      <div class="back-link"><a href="/user/login?lang=<%= lang %>">← <%= copy.login.loginBtn %></a></div>
+      <div class="back-link"><a href="/<%= (typeof lang !== 'undefined' && lang && lang !== 'uz') ? '?lang=' + encodeURIComponent(lang) : '' %>#auth">← <%= copy.login.loginBtn %></a></div>
 
       <div class="footer-links">
         <a href="/" class="footer-link">← <%= copy.footer.home %></a>

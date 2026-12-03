@@ -54,10 +54,11 @@ router.use(studentRoutes);
 // ── Dashboard ──
 router.get('/dashboard', async (req, res) => {
   try {
-    const [usersSnap, gamesSnap, fansSnap] = await Promise.all([
+    const [usersSnap, gamesSnap, fansSnap, adminMfaActive] = await Promise.all([
       fb.get(DB_PATHS.USERS),
       fb.get(DB_PATHS.GAME_SESSIONS),
       fb.get(DB_PATHS.MOCK_FANS),
+      getMfaStatus(ADMIN_MFA_ACCOUNT).then((s) => s.status === 'active').catch(() => false),
     ]);
 
     const users = usersSnap.val() || {};
@@ -106,6 +107,7 @@ router.get('/dashboard', async (req, res) => {
       // query orqali ham ochilmaydi.
       activeTab: ['danger', 'fans', 'pre', 'results', 'stats'].includes(req.query.tab) ? req.query.tab : 'danger',
       csrfToken: req.session?.csrfToken || '',
+      adminMfaActive,
       // AUTH D-10 §13: 4 til admin copy (AUTH_COPY[lang].admin)
       adminCopy: await adminCopyFor(req),
     });
@@ -116,6 +118,7 @@ router.get('/dashboard', async (req, res) => {
       stats: { usersCount: 0, gamesCount: 0, testsCount: 0, fansCount: 0 },
       users: [], fans: [], preGroups: [], results: [],
       activeTab: 'danger',
+      adminMfaActive: true,
       error: err.message,
       adminCopy: await adminCopyFor(req),
     });

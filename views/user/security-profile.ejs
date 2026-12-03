@@ -77,6 +77,17 @@
 .pw-wrap>input{padding-right:52px !important;box-sizing:border-box;width:100%}
 .pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;font-size:1.05rem;line-height:1;color:inherit;opacity:.7;border-radius:10px}
 .pw-toggle:hover{opacity:1}
+.mfa-rec-banner{display:none;margin-bottom:14px;padding:13px 15px;border-radius:12px;background:rgba(2,132,199,.1);border:1px solid rgba(56,189,248,.35);}
+.mfa-rec-tag{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--deborah-semantic-color-action-primary);color:#fff;margin-bottom:5px;}
+.mfa-rec-title{font-size:.88rem;font-weight:800;margin-bottom:2px;}
+.mfa-rec-desc{font-size:.76rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;line-height:1.45;}
+.mfa-qr-box{width:204px;min-height:204px;border-radius:14px;background:var(--deborah-semantic-color-surface-input);border:1px solid var(--deborah-semantic-color-border-default);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;gap:8px;text-align:center;}
+.mfa-qr-img{width:186px;height:186px;border-radius:10px;background:#fff;padding:8px;display:none;}
+.mfa-qr-note{font-size:.74rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;}
+.mfa-secret-row{display:flex;gap:8px;align-items:center;margin-bottom:10px;}
+.mfa-secret-row .verify-inp{flex:1;min-width:0;}
+.mfa-copy-btn{flex-shrink:0;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);font-family:'Source Sans 3',sans-serif;font-size:.76rem;font-weight:700;cursor:pointer;}
+.mfa-copy-btn:hover{border-color:var(--deborah-semantic-color-action-primary);}
 </style>
 </head>
 <% const _PC = typeof pageCopy !== 'undefined' ? pageCopy : null;
@@ -113,14 +124,26 @@
     <div class="sec-title" style="margin-top:18px"><%- icon('shieldCheck', 16) %> <%= ms.title || 'Ikki bosqichli tekshiruv (MFA)' %></div>
     <!-- AUTH D-08 §15: data-copy — mfa-settings.js i18n (4 til) -->
     <div class="mfa-card" id="mfa-card" data-copy='<%= JSON.stringify(ms) %>' style="background:var(--deborah-semantic-color-surface-raised);border-radius:16px;padding:18px;border:1px solid var(--deborah-semantic-color-border-default);">
+      <div class="mfa-rec-banner" id="mfa-recommend">
+        <span class="mfa-rec-tag">Kuchli tavsiya etiladi</span>
+        <div class="mfa-rec-title">Hisobingizni 2FA bilan himoyalang</div>
+        <div class="mfa-rec-desc">Parol oshkor bo'lgan taqdirda ham akkauntingiz himoyada qolishi uchun Authenticator ilovasini ulash tavsiya etiladi.</div>
+      </div>
       <div id="mfa-status"><div class="loading"><span class="spinner" style="border-color:var(--deborah-semantic-color-text-muted);border-top-color:var(--deborah-semantic-color-action-primary)"></span></div></div>
       <div id="mfa-setup" style="display:none">
         <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
-          <img id="mfa-qr" alt="QR" style="width:180px;border-radius:10px;background:#fff;padding:8px;display:none">
+          <div class="mfa-qr-box" id="mfa-qr-wrap">
+            <span class="mfa-qr-note" id="mfa-qr-loading">QR kod yuklanmoqda…</span>
+            <img id="mfa-qr" class="mfa-qr-img" alt="QR kod" width="186" height="186">
+            <button type="button" class="mfa-copy-btn" id="mfa-qr-retry" style="display:none">QR ni qayta yuklash</button>
+          </div>
           <div style="flex:1;min-width:200px">
             <div style="font-size:.82rem;font-weight:700;margin-bottom:6px"><%= ms.step1 || '1. Autentifikator ilovasini skanerlang' %></div>
             <div style="font-size:.74rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;margin-bottom:10px"><%= ms.manualKey || "QR skanerlanmasa, kalitni qo'lda kiriting:" %></div>
-            <input class="verify-inp" id="mfa-secret" readonly style="width:100%;margin-bottom:10px">
+            <div class="mfa-secret-row">
+              <input class="verify-inp" id="mfa-secret" readonly aria-label="TOTP maxfiy kalit">
+              <button type="button" class="mfa-copy-btn" id="mfa-copy-secret">Nusxalash</button>
+            </div>
             <div style="font-size:.82rem;font-weight:700;margin-bottom:6px"><%= ms.step2 || '2. Ilovadagi 6 xonali kodni kiriting' %></div>
             <div class="verify-row">
               <input class="verify-inp" id="mfa-token" placeholder="000000" inputmode="numeric" maxlength="6" style="text-align:center;letter-spacing:.4em">

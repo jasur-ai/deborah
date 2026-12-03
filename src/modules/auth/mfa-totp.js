@@ -23,6 +23,7 @@
  */
 
 import crypto from 'crypto';
+import qrcode from 'qrcode';
 import { generateSecret, generate, verify } from 'otplib';
 import { fb } from '../../../firebase/admin.js';
 import { safeKey } from '../../../utils/helpers.js';
@@ -453,4 +454,28 @@ export async function executeMfaReset(userId) {
 export function isMfaStepUpFresh(session) {
   const at = session?.user?.mfaAt || 0;
   return typeof at === 'number' && at > 0 && Date.now() - at < STEP_UP_TTL_MS;
+}
+
+/**
+ * Generates a CSP-compatible QR code data URL (PNG with SVG fallback).
+ * @param {string} otpauth
+ * @returns {Promise<string|null>}
+ */
+export async function generateQrDataUrl(otpauth) {
+  if (!otpauth || typeof otpauth !== 'string') return null;
+  try {
+    return await qrcode.toDataURL(otpauth, {
+      width: 240,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+  } catch (_) {
+    try {
+      const svg = await qrcode.toString(otpauth, { type: 'svg', width: 240, margin: 2 });
+      return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+    } catch (_2) {
+      return null;
+    }
+  }
 }

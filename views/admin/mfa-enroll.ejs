@@ -10,12 +10,14 @@
     .title{font-family:'Manrope',cursive;font-size:1.35rem;margin-bottom:6px;}
     .sub{font-size:.84rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;margin-bottom:20px;}
     .qr-wrap{display:flex;justify-content:center;margin-bottom:16px;}
-    .qr-wrap img{width:200px;height:200px;border-radius:14px;background:#fff;padding:10px;border:1px solid var(--deborah-semantic-color-border-default);}
+    .qr-wrap img{width:200px;height:200px;display:block;border-radius:14px;background:#fff;padding:10px;border:1px solid var(--deborah-semantic-color-border-default);}
     .secret-box{display:flex;align-items:center;gap:8px;background:var(--deborah-semantic-color-surface-input);border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:10px 14px;margin-bottom:6px;}
     .secret-box code{flex:1;font-size:.82rem;letter-spacing:.12em;font-weight:700;color:var(--deborah-semantic-color-text-primary);word-break:break-all;}
     .copy-btn{border:none;background:transparent;color:var(--deborah-semantic-color-action-primary);cursor:pointer;font-weight:700;font-size:.75rem;padding:4px 8px;border-radius:8px;}
     .copy-btn:hover{background:rgba(37,99,235,.08);}
-    .manual-hint{font-size:.7rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;margin-bottom:18px;}
+    .manual-hint{font-size:.74rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;margin-bottom:18px;}
+    .enroll-back{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:.8rem;font-weight:700;color:var(--deborah-semantic-color-text-muted);text-decoration:none;}
+    .enroll-back:hover{color:var(--deborah-semantic-color-text-primary);}
     .code-inp{width:100%;text-align:center;font-size:1.5rem;letter-spacing:.5em;font-family:'Manrope',cursive;background:var(--deborah-semantic-color-surface-input);border:2px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:14px;color:var(--deborah-semantic-color-text-primary);outline:none;transition:border-color .3s;font-variant-numeric:tabular-nums;}
     .code-inp:focus{border-color:var(--deborah-semantic-color-action-primary);}
     .btn{width:100%;margin-top:16px;border:none;border-radius:12px;padding:14px;background:var(--deborah-semantic-color-action-primary);color:var(--deborah-semantic-color-action-on-action,#041018);font-family:'Source Sans 3',sans-serif;font-weight:700;font-size:.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .2s,box-shadow .2s,opacity .2s;}
@@ -36,16 +38,19 @@
   <link rel="stylesheet" href="/css/admin-mono.css?v=2">
 </head>
 <body>
+  <% const isVoluntary = typeof voluntary !== 'undefined' && !!voluntary; %>
   <div class="card">
-    <span class="mfa-flag">Admin 2FA — Majburiy</span>
+    <span class="mfa-flag"><%= isVoluntary ? 'Admin 2FA — Tavsiya etiladi' : 'Admin 2FA — Majburiy' %></span>
     <div class="title">Ikki bosqichli tekshiruvni sozlash</div>
-    <div class="sub">Admin hisobi uchun 2FA majburiy. Autentifikator ilovasiga quyidagi QR kodni skanerlang.</div>
+    <div class="sub"><%= isVoluntary
+      ? 'Hisobingizni kuchliroq himoyalash uchun Google Authenticator, Authy yoki 1Password ilovasida QR kodni skanerlang.'
+      : 'Admin hisobi uchun 2FA majburiy. Autentifikator ilovasiga quyidagi QR kodni skanerlang.' %></div>
 
     <div class="qr-wrap">
       <% if (typeof qr !== 'undefined' && qr) { %>
-        <img src="<%= qr %>" alt="QR kod">
+        <img src="<%= qr %>" alt="QR kod" width="200" height="200">
       <% } else { %>
-        <div class="manual-hint">QR yuklanmadi — kalitni qo\u2019lda kiriting</div>
+        <div class="manual-hint">QR kod yaratilmadi — kalitni qo'lda kiriting</div>
       <% } %>
     </div>
 
@@ -61,16 +66,20 @@
       <span id="btn-label">Tasdiqlash va davom etish</span>
     </button>
     <div class="err" id="err" role="alert"></div>
+    <% if (isVoluntary) { %>
+      <div><a href="/admin/profile?tab=mfa" class="enroll-back">← Profilga qaytish</a></div>
+    <% } %>
 
     <div class="backup" id="backup">
       <h4>Zaxira kodlari — ularni xavfsiz joyda saqlang!</h4>
       <div id="backup-codes"></div>
-      <button class="btn" id="done-btn" style="margin-top:12px">Admin panelga kirish</button>
+      <button class="btn" id="done-btn" style="margin-top:12px"><%= isVoluntary ? 'Profilga qaytish' : 'Admin panelga kirish' %></button>
     </div>
   </div>
 
   <script>
     (function () {
+      var isVoluntary = <%= isVoluntary ? 'true' : 'false' %>;
       var btn = document.getElementById('btn');
       var doneBtn = document.getElementById('done-btn');
       var tokenInp = document.getElementById('token');
@@ -93,6 +102,27 @@
       btn.addEventListener('click', submit);
       tokenInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
 
+      async function postEnable(token, retried) {
+        var res = await fetch('/api/admin/mfa/enable', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.__CSRF_TOKEN || '' },
+          body: JSON.stringify({ token: token }),
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.status === 403 && !retried) {
+          try {
+            var cr = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+            var cd = await cr.json().catch(function () { return {}; });
+            if (cd && cd.csrfToken) {
+              window.__CSRF_TOKEN = cd.csrfToken;
+              return postEnable(token, true);
+            }
+          } catch (_) {}
+        }
+        return { res: res, data: data };
+      }
+
       async function submit() {
         var token = tokenInp.value.trim();
         if (token.length !== 6) { showErr('6 xonali kod kiriting'); return; }
@@ -101,22 +131,24 @@
         btnLabel.textContent = 'Tekshirilmoqda...';
         err.classList.remove('show');
         try {
-          var res = await fetch('/api/admin/mfa/enable', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.__CSRF_TOKEN || '' },
-            body: JSON.stringify({ token: token }),
-          });
-          var data = await res.json();
+          var out = await postEnable(token, false);
+          var res = out.res;
+          var data = out.data;
           if (res.ok && data.ok) {
             if (data.backupCodes && data.backupCodes.length) {
-              var html = data.backupCodes.map(function (c) { return '<code>' + c + '</code>'; }).join('');
-              document.getElementById('backup-codes').innerHTML = html;
+              var box = document.getElementById('backup-codes');
+              box.textContent = '';
+              data.backupCodes.forEach(function (c) {
+                var codeEl = document.createElement('code');
+                codeEl.textContent = String(c);
+                box.appendChild(codeEl);
+              });
               backupEl.classList.add('show');
               btn.style.display = 'none';
               tokenInp.style.display = 'none';
               return;
             }
-            window.location.href = '/admin/dashboard';
+            window.location.href = isVoluntary ? '/admin/profile?tab=mfa' : '/admin/dashboard';
             return;
           }
           showErr(data.error === 'invalid_code' ? 'Kod noto\u2019g\u2019ri. Qayta urinib ko\u2019ring.' : 'Xatolik: ' + (data.error || 'server'));
@@ -129,7 +161,9 @@
         }
       }
 
-      doneBtn.addEventListener('click', function () { window.location.href = '/admin/dashboard'; });
+      doneBtn.addEventListener('click', function () {
+        window.location.href = isVoluntary ? '/admin/profile?tab=mfa' : '/admin/dashboard';
+      });
 
       function showErr(msg) {
         err.textContent = msg;

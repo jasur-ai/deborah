@@ -42,12 +42,6 @@ const BASE_FIXTURES = {
 // View nomi → qo'shimcha fixture (dynamic local talab qiladiganlar)
 const VIEW_FIXTURES = {
   'index.ejs': { LANDING_COPY: {}, LANDING_LANGS: ['uz'], lang: 'uz' },
-  'user/login.ejs': {
-    AUTH_LANGS: ['uz', 'uz-cyrl', 'ru', 'en'],
-    copy: { login: {}, register: {}, errors: {}, footer: {}, forgot: {} },
-    mode: 'login',
-    oidcEnabled: false,
-  },
   'user/forgot.ejs': { AUTH_LANGS: ['uz', 'uz-cyrl', 'ru', 'en'], copy: { forgot: {}, errors: {}, footer: {} } },
   'user/reset.ejs': { AUTH_LANGS: ['uz', 'uz-cyrl', 'ru', 'en'], copy: { reset: {}, login: {}, register: {}, errors: {}, footer: {} }, state: 'valid' },
   'admin/login.ejs': { error: null },

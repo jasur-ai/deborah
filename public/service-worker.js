@@ -11,7 +11,7 @@
 
 // S34.07: cache version — design asset hash bilan boshqariladi.
 // Tokens.css o'zgarganda version avtomatik yangilanadi (stale CSS/new HTML mismatch oldini oladi).
-const CACHE_VERSION = 'v2.3.6-admin-unified';  // Unified admin UI + live email/CSRF fixes
+const CACHE_VERSION = 'v2.3.8-mfa-optional-qr';  // Optional 2FA + fixed QR setup
 const STATIC_CACHE  = 'deborah-static-' + CACHE_VERSION;
 const PAGE_CACHE    = 'deborah-pages-' + CACHE_VERSION;
 const FONT_CACHE    = 'deborah-fonts-' + CACHE_VERSION;

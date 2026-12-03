@@ -1176,6 +1176,78 @@ html[data-theme="light"] .btn-success {
   border-radius: 14px !important;
 }
 
+/* ── 2FA Tavsiya banneri (Admin dashboard) ── */
+.mfa-nudge {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--obs-card);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-left: 4px solid #0284c7;
+}
+.mfa-nudge__ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(2, 132, 199, 0.16);
+  color: #38bdf8;
+}
+html[data-theme="light"] .mfa-nudge__ico {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+}
+.mfa-nudge__body { flex: 1 1 260px; min-width: 0; }
+.mfa-nudge__tag {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+.mfa-nudge__title { font-size: 0.94rem; font-weight: 700; color: var(--obs-text); }
+.mfa-nudge__sub { font-size: 0.8rem; color: var(--obs-muted); margin-top: 2px; line-height: 1.4; }
+.mfa-nudge__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mfa-nudge-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #0284c7;
+  color: #ffffff !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.mfa-nudge-cta:hover { background: #0369a1; }
+.mfa-nudge-dismiss {
+  appearance: none;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--obs-muted);
+  border: 1px solid var(--obs-border-strong);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mfa-nudge-dismiss:hover { color: var(--obs-text); background: var(--obs-nested); }
+
 @media (prefers-reduced-motion: reduce) {
   .t-toast,
   .t-mail-state--sending,

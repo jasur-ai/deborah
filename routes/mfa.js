@@ -18,7 +18,6 @@
 
 import crypto from 'crypto';
 import { Router } from 'express';
-import qrcode from 'qrcode';
 import CONFIG from '../src/config/env.js';
 import { requireAuth, requireRecentAuth } from '../middleware/auth.js';
 import { fb } from '../firebase/admin.js';
@@ -43,6 +42,7 @@ import {
   requestMfaReset,
   executeMfaReset,
   isMfaStepUpFresh,
+  generateQrDataUrl,
 } from '../src/modules/auth/mfa-totp.js';
 
 const router = Router();
@@ -239,10 +239,7 @@ router.post('/api/mfa/totp/setup', requireAuth, async (req, res) => {
       accountName: req.session.user.username || userId,
     });
     if (!result.ok) return res.status(409).json({ ok: false, error: result.error });
-    let qr = null;
-    try {
-      qr = await qrcode.toDataURL(result.otpauth, { width: 240, margin: 1 });
-    } catch (_) { /* QR muhim emas — manual key yetarli */ }
+    const qr = await generateQrDataUrl(result.otpauth);
     return res.json({ ok: true, secret: result.secret, otpauth: result.otpauth, qr });
   } catch (err) {
     console.error('MFA setup error:', err.message);
@@ -321,8 +318,8 @@ router.post('/api/mfa/reset/request', requireAuth, requireRecentAuth, async (req
 router.get('/user/mfa/setup', async (req, res) => {
   const pending = req.session?.pendingMfaSetup;
   if (!pending?.secret || !pending?.userId) {
-    if (req.session?.user) return res.redirect('/user/panel');
-    return res.redirect('/user/login');
+    if (req.session?.user) return res.redirect('/user/security-profile#mfa-card');
+    return res.redirect('/#auth');
   }
   // Role — redirect maqsadi uchun (teacher → /teacher)
   let role = 'student';
@@ -330,12 +327,15 @@ router.get('/user/mfa/setup', async (req, res) => {
     const snap = await fb.get(`users/${safeKey(pending.userId)}/role`);
     role = snap.exists() && snap.val() ? snap.val() : 'student';
   } catch (_) { /* fail-soft */ }
+  const qr = pending.qr || await generateQrDataUrl(pending.otpauth);
   res.render('user/mfa-setup', {
-    title: 'Ikki bosqichli tekshiruv — majburiy',
+    title: 'Ikki bosqichli tekshiruv (2FA)',
     secret: pending.secret,
     otpauth: pending.otpauth,
+    qr,
     role,
     error: null,
+    csrfToken: req.session?.csrfToken || '',
   });
 });
 

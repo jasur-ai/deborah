@@ -44,6 +44,33 @@
     <!-- Panel -->
     <main class="admin-panel" id="main">
       <h1 class="sr-only">Admin panel</h1>
+      <% if (typeof adminMfaActive !== 'undefined' && !adminMfaActive) { %>
+      <div class="mfa-nudge" id="adm-mfa-nudge" role="region" aria-label="2FA tavsiyasi">
+        <div class="mfa-nudge__ico"><%- icon('shieldCheck', 18) %></div>
+        <div class="mfa-nudge__body">
+          <span class="mfa-nudge__tag">Tavsiya etiladi</span>
+          <div class="mfa-nudge__title">Admin hisobi uchun 2FA ni yoqing</div>
+          <div class="mfa-nudge__sub">Parol oshkor bo'lsa ham boshqaruv paneli himoyada qolishi uchun profil bo'limida Authenticator ilovasini ulang.</div>
+        </div>
+        <div class="mfa-nudge__actions">
+          <a href="/admin/profile?tab=mfa" class="mfa-nudge-cta">Profilda yoqish →</a>
+          <button type="button" class="mfa-nudge-dismiss" id="adm-mfa-nudge-dismiss">Keyinroq</button>
+        </div>
+      </div>
+      <script>
+        (function () {
+          var box = document.getElementById('adm-mfa-nudge');
+          var dis = document.getElementById('adm-mfa-nudge-dismiss');
+          var KEY = 'deborah_adm_mfa_nudge_until';
+          if (!box) return;
+          try { if (Number(localStorage.getItem(KEY) || 0) > Date.now()) box.style.display = 'none'; } catch (_) {}
+          if (dis) dis.addEventListener('click', function () {
+            box.style.display = 'none';
+            try { localStorage.setItem(KEY, String(Date.now() + 7 * 24 * 60 * 60 * 1000)); } catch (_) {}
+          });
+        })();
+      </script>
+      <% } %>
       <!-- Stats Row — S33.07: actionable (click'da tegishli bo'lim ochiladi) -->
       <div class="admin-stats-row" id="stats-row">
         <a class="stat-card" href="/admin/users" style="text-decoration:none"><div class="stat-ico"><%- icon('users', 20) %></div><div><div class="stat-num" id="s-users"><%= stats.usersCount %></div><div class="stat-lbl"><%= (adminCopy.kpiUsers || 'Foydalanuvchilar') %></div><div class="stat-sub"><%= stats.teachersCount || 0 %> o'qituvchi · <%= stats.studentsCount || 0 %> talaba</div></div></a>

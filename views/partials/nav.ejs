@@ -27,8 +27,8 @@ const _t = (k, fb) => (_nc[k] || fb);
         <a href="/user/panel" class="nav-btn"><%- icon('grid', 14) %> <%= _navUser.username %></a>
         <a href="/user/logout" class="nav-btn"><%- icon('logOut', 14) %> <%= _t('logout', 'Chiqish') %></a>
       <% } else { %>
-        <a href="/user/login" class="nav-btn"><%- icon('user', 14) %> <%= _t('login', 'Login') %></a>
-        <a href="/user/login?register=1" class="nav-btn nav-btn--primary"><%= _t('cta', "Ro'yxatdan o'tish") %></a>
+        <a href="/#auth" class="nav-btn"><%- icon('user', 14) %> <%= _t('login', 'Login') %></a>
+        <a href="/?mode=reg#auth" class="nav-btn nav-btn--primary"><%= _t('cta', "Ro'yxatdan o'tish") %></a>
       <% } %>
     </div>
   </div>

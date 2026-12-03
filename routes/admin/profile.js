@@ -20,6 +20,7 @@ import {
   rpFromRequest,
 } from '../../src/modules/auth/webauthn.js';
 import { getMfaStatus, ADMIN_MFA_ACCOUNT_FALLBACK } from './profile-helpers.js';
+import { backupCodesRemaining } from '../../src/modules/auth/mfa-totp.js';
 import { evaluatePassword } from '../../src/modules/auth/password-policy.js';
 import { getAdminPasswordInfo, setAdminPassword, verifyAdminPassword } from '../../src/modules/auth/admin-password.js';
 import { logAuthEvent, AUDIT_ACTIONS } from '../../src/modules/auth/audit.js';
@@ -282,9 +283,22 @@ router.post('/api/admin/profile/api-keys/revoke', requireAdmin, requireRecentAdm
 router.get('/api/admin/profile/mfa', requireAdmin, async (req, res) => {
   try {
     const s = await getMfaStatus(ADMIN_MFA_ACCOUNT_FALLBACK || adminName(req));
-    return res.json({ ok: true, mfa: s, settingsUrl: '/admin/mfa' });
+    const remaining = s.status === 'active'
+      ? await backupCodesRemaining(ADMIN_MFA_ACCOUNT_FALLBACK || adminName(req)).catch(() => 0)
+      : 0;
+    return res.json({
+      ok: true,
+      mfa: { ...s, backupCodesRemaining: remaining },
+      enrollUrl: '/admin/mfa/enroll',
+      settingsUrl: '/admin/mfa/enroll',
+    });
   } catch (e) {
-    return res.json({ ok: true, mfa: { status: 'unknown' }, settingsUrl: '/admin/mfa' });
+    return res.json({
+      ok: true,
+      mfa: { status: 'unknown', backupCodesRemaining: 0 },
+      enrollUrl: '/admin/mfa/enroll',
+      settingsUrl: '/admin/mfa/enroll',
+    });
   }
 });
 

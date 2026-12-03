@@ -2,6 +2,8 @@
  * CSRF Token Freshness & Password-Change UX integration tests.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import supertest from 'supertest';
 import { createApp } from '../../server.js';
 import CONFIG from '../../src/config/env.js';
@@ -36,7 +38,7 @@ describe('CSRF freshness & password change UX', () => {
 
   it('GET /api/csrf-token returns active session token with no-store headers', async () => {
     const agent = supertest.agent(app);
-    const loginPage = await agent.get('/user/login');
+    const loginPage = await agent.get('/');
     const htmlToken = csrfFrom(loginPage.text);
     expect(htmlToken.length).toBeGreaterThan(16);
     expect(loginPage.headers['cache-control']).toContain('no-store');
@@ -48,18 +50,26 @@ describe('CSRF freshness & password change UX', () => {
     expect(res.body.csrfToken).toBe(htmlToken);
   });
 
-  it('GET /, /user/login, /admin/login include Cache-Control: no-store', async () => {
+  it('GET /, /admin/login include Cache-Control: no-store and GET /user/login redirects to /#auth', async () => {
+    expect(fs.existsSync(path.resolve(process.cwd(), 'views/user/login.ejs'))).toBe(false);
     const agent = supertest.agent(app);
-    for (const p of ['/', '/user/login', '/admin/login']) {
+    for (const p of ['/', '/admin/login']) {
       const res = await agent.get(p);
       expect(res.status).toBe(200);
       expect(res.headers['cache-control']).toContain('no-store');
     }
+    const redir = await agent.get('/user/login');
+    expect(redir.status).toBe(302);
+    expect(redir.headers.location).toBe('/#auth');
+
+    const redirReg = await agent.get('/user/login?mode=reg');
+    expect(redirReg.status).toBe(302);
+    expect(redirReg.headers.location).toBe('/?mode=reg#auth');
   });
 
   it('POST /user/login with invalid CSRF returns JSON for API/XHR and HTML for browser navigation', async () => {
     const agent = supertest.agent(app);
-    await agent.get('/user/login');
+    await agent.get('/');
 
     const jsonRes = await agent
       .post('/user/login')
@@ -83,7 +93,7 @@ describe('CSRF freshness & password change UX', () => {
   it('POST /api/password/change succeeds for teacher with 8+ char letter+digit password and returns message', async () => {
     const agent = supertest.agent(app);
     const uname = `cpux_${Date.now() % 1000000}`;
-    const regPage = await agent.get('/user/login?mode=reg');
+    const regPage = await agent.get('/');
     const regCsrf = csrfFrom(regPage.text);
 
     const regRes = await agent

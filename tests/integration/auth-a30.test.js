@@ -242,7 +242,7 @@ describe('AUTH A-30 — Admin/Teacher privilege hardening', () => {
     });
 
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/');
     const csrf = csrfFrom(page.text);
     const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: csrf, username: uname, password: 'parol-2026-x-uzun', lang: 'uz',
@@ -253,6 +253,8 @@ describe('AUTH A-30 — Admin/Teacher privilege hardening', () => {
 
     const setupPage = await agent.get('/user/mfa/setup');
     expect(setupPage.status).toBe(200);
+    expect(setupPage.text).toContain('data:image/png;base64,');
+    expect(setupPage.text).not.toContain('QR yuklanmadi');
     const setupCsrf = csrfFromMfa(setupPage.text);
     const rec = await fb.get(`mfa_totp/${userKey}`);
     expect(rec.exists()).toBe(true);

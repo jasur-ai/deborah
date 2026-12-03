@@ -50,6 +50,14 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
 
     <!-- UMUMIY -->
     <div class="pf-pane on" id="pane-general">
+      <div class="mfa-rec-box" id="admMfaRecCard" style="<%= profile.mfaEnrolled ? 'display:none' : '' %>">
+        <div>
+          <span class="mfa-rec-box__tag">Kuchli tavsiya etiladi</span>
+          <h4 class="mfa-rec-box__title">Hisob xavfsizligi: 2FA ni yoqish tavsiya etiladi</h4>
+          <p class="mfa-rec-box__desc">2FA majburiy emas, biroq parol sizib chiqsa ham boshqaruv panelini himoyalash uchun Authenticator ilovasini ulash kuchli tavsiya etiladi.</p>
+        </div>
+        <button type="button" class="btn btn-g" id="admMfaGoTab">2FA ni yoqish →</button>
+      </div>
       <div class="card">
         <h3>Hisob holati</h3>
         <div class="grid">
@@ -94,15 +102,35 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
     <!-- MFA -->
     <div class="pf-pane" id="pane-mfa">
       <div class="card">
-        <h3>MFA (2FA) kalitlar</h3>
+        <h3>MFA (2FA) — Ikki bosqichli himoya</h3>
         <div class="grid">
           <div class="item"><b>Holat</b><span id="mfaBadge2">…</span></div>
           <div class="item"><b>Yoqilgan</b><span id="mfaSince">—</span></div>
           <div class="item"><b>Oxirgi tasdiq</b><span id="mfaLast">—</span></div>
+          <div class="item"><b>Zaxira kodlar</b><span id="mfaRemaining">—</span></div>
         </div>
-        <p class="hint" style="margin-top:12px">Backup kodlar (kalitlar) TOTP sozlamalari ichida boshqariladi — har kod bir marta ishlaydi. Kodlar tugagan bo'lsa yangi ro'yxat oling.</p>
-        <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
-          <a class="btn btn-c" href="/admin/mfa" style="text-decoration:none">MFA sozlamalari →</a>
+        <div id="mfaOffPanel" style="margin-top:16px;display:none">
+          <div class="mfa-rec-box" style="margin-bottom:0">
+            <div>
+              <span class="mfa-rec-box__tag">Kuchli tavsiya etiladi</span>
+              <h4 class="mfa-rec-box__title">Authenticator ilovasini ulang</h4>
+              <p class="mfa-rec-box__desc">Google Authenticator, Authy yoki 1Password ilovasi orqali 6 xonali tasdiqlash kodini va 12 ta zaxira kodni faollashtiring.</p>
+            </div>
+            <a class="btn btn-g" href="/admin/mfa/enroll" style="text-decoration:none">QR kod orqali 2FA ni yoqish →</a>
+          </div>
+        </div>
+        <div id="mfaActivePanel" style="margin-top:14px;display:none">
+          <p class="hint">2FA faol. Har kirishda parol va 6 xonali kod (yoki Passkey) so'raladi. Zaxira kodlar tugayotgan bo'lsa yangi ro'yxat oling.</p>
+          <div class="mfa-actions-row">
+            <button type="button" class="btn btn-c" id="mfaRotateBtn">Zaxira kodlarni yangilash</button>
+            <button type="button" class="btn btn-m" id="mfaDisableBtn">2FA ni o'chirish</button>
+          </div>
+          <div id="mfaMgmtErr" class="msg err" role="alert"></div>
+          <div id="mfaCodesBox" class="mfa-codes-box" style="display:none">
+            <h4 class="mfa-codes-box__title">Yangi zaxira kodlar — ularni xavfsiz joyda saqlang (eskilari bekor qilindi)</h4>
+            <div id="mfaCodesGrid" class="mfa-codes-grid"></div>
+            <button type="button" class="btn btn-c" id="mfaCodesCopy">Hammasini nusxalash</button>
+          </div>
         </div>
       </div>
     </div>
@@ -164,14 +192,26 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
   var $ = function (id) { return document.getElementById(id); };
 
   /* ── Tabs ── */
+  function activateTab(name) {
+    var btn = document.querySelector('.pf-tab[data-pane="' + name + '"]');
+    var pane = $('pane-' + name);
+    if (!btn || !pane) return;
+    document.querySelectorAll('.pf-tab').forEach(function (x) { x.classList.remove('on'); });
+    document.querySelectorAll('.pf-pane').forEach(function (x) { x.classList.remove('on'); });
+    btn.classList.add('on');
+    pane.classList.add('on');
+  }
   document.querySelectorAll('.pf-tab').forEach(function (t) {
     t.addEventListener('click', function () {
-      document.querySelectorAll('.pf-tab').forEach(function (x) { x.classList.remove('on'); });
-      document.querySelectorAll('.pf-pane').forEach(function (x) { x.classList.remove('on'); });
-      t.classList.add('on');
-      $('pane-' + t.getAttribute('data-pane')).classList.add('on');
+      activateTab(t.getAttribute('data-pane'));
     });
   });
+  var goMfaBtn = $('admMfaGoTab');
+  if (goMfaBtn) goMfaBtn.addEventListener('click', function () { activateTab('mfa'); });
+  try {
+    var initTab = new URLSearchParams(window.location.search || '').get('tab') || (window.location.hash || '').replace('#', '');
+    if (initTab) activateTab(initTab);
+  } catch (_) {}
 
   /* ── API helper: 403 reauth_required → reauth modal → retry ── */
   var retryAfterReauth = null;
@@ -317,16 +357,92 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
     });
   })();
 
-  /* ── MFA holati ── */
-  api('GET', '/api/admin/profile/mfa', null, function (st, d) {
-    if (!d.ok) return;
-    var active = d.mfa && d.mfa.status === 'active';
-    var badge = '<span class="badge ' + (active ? 'ok' : 'warn') + '">' + (active ? 'MFA yoqilgan' : "MFA yo'q") + '</span>';
-    var b1 = $('mfaBadge'); if (b1) b1.innerHTML = badge;
-    var b2 = $('mfaBadge2'); if (b2) b2.innerHTML = badge;
-    var s1 = $('mfaSince'); if (s1) s1.textContent = fmt(d.mfa && d.mfa.enabledAt);
-    var s2 = $('mfaLast'); if (s2) s2.textContent = fmt(d.mfa && d.mfa.lastUsedAt);
-  });
+  /* ── MFA holati va boshqaruvi ── */
+  function loadMfaPanel() {
+    api('GET', '/api/admin/profile/mfa', null, function (st, d) {
+      if (!d || !d.ok) return;
+      var active = d.mfa && d.mfa.status === 'active';
+      var badge = '<span class="badge ' + (active ? 'ok' : 'warn') + '">' + (active ? '2FA yoqilgan' : "Yoqilmagan (tavsiya etiladi)") + '</span>';
+      var b1 = $('mfaBadge'); if (b1) b1.innerHTML = badge;
+      var b2 = $('mfaBadge2'); if (b2) b2.innerHTML = badge;
+      var s1 = $('mfaSince'); if (s1) s1.textContent = fmt(d.mfa && d.mfa.enabledAt);
+      var s2 = $('mfaLast'); if (s2) s2.textContent = fmt(d.mfa && d.mfa.lastUsedAt);
+      var rem = $('mfaRemaining');
+      if (rem) rem.textContent = active ? String((d.mfa && d.mfa.backupCodesRemaining) ?? 0) + ' ta qolgan' : '—';
+      var recCard = $('admMfaRecCard');
+      if (recCard) recCard.style.display = active ? 'none' : '';
+      var offP = $('mfaOffPanel');
+      var actP = $('mfaActivePanel');
+      if (offP) offP.style.display = active ? 'none' : 'block';
+      if (actP) actP.style.display = active ? 'block' : 'none';
+    });
+  }
+  loadMfaPanel();
+
+  var rotBtn = $('mfaRotateBtn');
+  var disBtn = $('mfaDisableBtn');
+  var mgmtErr = $('mfaMgmtErr');
+  var codesBox = $('mfaCodesBox');
+  var codesGrid = $('mfaCodesGrid');
+  var codesCopy = $('mfaCodesCopy');
+  var lastAdmCodes = [];
+  if ($('reauthPw')) {
+    $('reauthPw').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); $('reauthGo').click(); } });
+  }
+  if (rotBtn) {
+    rotBtn.addEventListener('click', function () {
+      if (mgmtErr) { mgmtErr.classList.remove('show'); mgmtErr.textContent = ''; }
+      rotBtn.disabled = true;
+      api('POST', '/api/admin/mfa/backup/rotate', {}, function (st, d) {
+        rotBtn.disabled = false;
+        if (handle403(st, d, function () { rotBtn.click(); })) return;
+        if (st === 200 && d && d.ok && Array.isArray(d.backupCodes)) {
+          lastAdmCodes = d.backupCodes;
+          if (codesGrid) {
+            codesGrid.textContent = '';
+            d.backupCodes.forEach(function (c) {
+              var chip = document.createElement('span');
+              chip.className = 'mfa-code-chip';
+              chip.textContent = String(c);
+              codesGrid.appendChild(chip);
+            });
+          }
+          if (codesBox) codesBox.style.display = 'block';
+          loadMfaPanel();
+          showToast('Zaxira kodlar yangilandi', 'Eski kodlar bekor qilindi — yangilarini saqlab qo\'ying.', true);
+          return;
+        }
+        if (mgmtErr) { mgmtErr.textContent = 'Xatolik: ' + ((d && d.error) || st); mgmtErr.classList.add('show'); }
+      });
+    });
+  }
+  if (codesCopy) {
+    codesCopy.addEventListener('click', function () {
+      if (!lastAdmCodes.length || !navigator.clipboard) return;
+      navigator.clipboard.writeText(lastAdmCodes.join('\n')).then(function () {
+        codesCopy.textContent = 'Nusxalandi!';
+        setTimeout(function () { codesCopy.textContent = 'Hammasini nusxalash'; }, 1500);
+      });
+    });
+  }
+  if (disBtn) {
+    disBtn.addEventListener('click', function () {
+      if (mgmtErr) { mgmtErr.classList.remove('show'); mgmtErr.textContent = ''; }
+      if (!confirm('2FA ni o\'chirish hisob xavfsizligini pasaytiradi. Davom etasizmi?')) return;
+      disBtn.disabled = true;
+      api('POST', '/api/admin/mfa/disable', {}, function (st, d) {
+        disBtn.disabled = false;
+        if (handle403(st, d, function () { disBtn.click(); })) return;
+        if (st === 200 && d && d.ok) {
+          if (codesBox) codesBox.style.display = 'none';
+          loadMfaPanel();
+          showToast('2FA o\'chirildi', 'Istalgan vaqtda profil orqali qayta yoqishingiz mumkin.', true);
+          return;
+        }
+        if (mgmtErr) { mgmtErr.textContent = 'Xatolik: ' + ((d && d.error) || st); mgmtErr.classList.add('show'); }
+      });
+    });
+  }
 
   /* ── Oxirgi amallar (umumiy tab) ── */
   fetch('/api/admin/profile/logs?format=json&limit=10', { credentials: 'same-origin' })

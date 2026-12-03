@@ -69,7 +69,7 @@
              Parolni unutdingizmi? (account prefilled, enum. rate-limit himoyalangan) -->
         <% if (typeof duplicate !== 'undefined' && duplicate) { %>
         <div class="dup-actions" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 14px" role="group" aria-label="<%= copy.errors.duplicate %>">
-          <a class="btn btn-primary" href="/user/login?lang=<%= lang %>&account=<%= encodeURIComponent(typeof prevAccount !== 'undefined' && prevAccount ? prevAccount : '') %>"><%- icon('logIn', 14) %> <%= copy.register.dupLogin %></a>
+          <a class="btn btn-primary" href="/<%= (typeof lang !== 'undefined' && lang && lang !== 'uz') ? '?lang=' + encodeURIComponent(lang) + '&' : '?' %>account=<%= encodeURIComponent(typeof prevAccount !== 'undefined' && prevAccount ? prevAccount : '') %>#auth"><%- icon('logIn', 14) %> <%= copy.register.dupLogin %></a>
           <a class="link" href="/user/forgot?lang=<%= lang %>&account=<%= encodeURIComponent(typeof prevAccount !== 'undefined' && prevAccount ? prevAccount : '') %>"><%- icon('key', 13) %> <%= copy.register.dupForgot %></a>
         </div>
         <% } %>

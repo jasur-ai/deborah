@@ -105,10 +105,10 @@ describe('adminMfaMandatory (C-07 §08)', () => {
     else process.env.ADMIN_MFA_MANDATORY = prevFlag;
   });
 
-  it('production da doim true (bypass yo q)', () => {
+  it('production da flag yo q bo lsa false (ixtiyoriy — profilda yoqiladi)', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.ADMIN_MFA_MANDATORY;
-    expect(adminMfaMandatory()).toBe(true);
+    expect(adminMfaMandatory()).toBe(false);
   });
 
   it('dev/test da flag yo q bo lsa false (legacy)', () => {
@@ -117,8 +117,8 @@ describe('adminMfaMandatory (C-07 §08)', () => {
     expect(adminMfaMandatory()).toBe(false);
   });
 
-  it('dev/test da flag=true bo lsa true', () => {
-    process.env.NODE_ENV = 'test';
+  it('production/test da flag=true bo lsa true', () => {
+    process.env.NODE_ENV = 'production';
     process.env.ADMIN_MFA_MANDATORY = 'true';
     expect(adminMfaMandatory()).toBe(true);
   });

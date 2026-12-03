@@ -75,6 +75,9 @@ import {
   getMfaStatus,
   requestMfaReset,
   executeMfaReset,
+  disableMfa,
+  rotateBackupCodes,
+  generateQrDataUrl,
 } from '../src/modules/auth/mfa-totp.js';
 // AUTH A-30: admin/teacher privilege hardening
 import {
@@ -162,6 +165,19 @@ import { parseLogin, parseRegister } from '../src/modules/auth/validation.js';
 const router = Router();
 
 // ── Auth copy/lang yordamchilari (plan_login §4.4) ──
+function buildLandingAuthUrl({ mode, error, account, lang, returnUrl } = {}) {
+  const params = new URLSearchParams();
+  if (mode === 'reg') params.set('mode', 'reg');
+  if (account) params.set('account', String(account).slice(0, 100));
+  if (error) params.set('error', String(error).slice(0, 200));
+  if (lang && lang !== 'uz') params.set('lang', lang);
+  if (typeof returnUrl === 'string' && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
+    params.set('returnUrl', returnUrl.slice(0, 200));
+  }
+  const qs = params.toString();
+  return qs ? `/?${qs}#auth` : '/#auth';
+}
+
 function renderUserLogin(res, opts) {
   const {
     mode = 'login',
@@ -175,9 +191,11 @@ function renderUserLogin(res, opts) {
     field = null,
   } = opts || {};
   // AUTH D-05: server-render 200-xato login — span outcome to'g'ri bo'lsin.
-  // (GET /user/login `error` bilan kelmaydi — faqat xato POST branch'lari.)
   if (opts && opts.error) res.locals.authOutcome = 'error';
   const l = resolveAuthLang(lang);
+  if (!res._landingJson) {
+    return res.redirect(buildLandingAuthUrl({ mode, error, account: prevUsername, lang: l }));
+  }
   res.render('user/login', {
     title: AUTH_COPY[l].meta.title,
     description: AUTH_COPY[l].meta.description,
@@ -452,7 +470,7 @@ router.post('/admin/login', redirectIfAdmin, async (req, res) => {
         try {
           const setup = await setupTotp(ADMIN_MFA_ACCOUNT, { accountName: 'Deborah Admin' });
           if (!setup.ok) return renderErr('MFA sozlash xatoligi');
-          const qr = await qrcode.toDataURL(setup.otpauth, { width: 220, margin: 1 }).catch(() => null);
+          const qr = await generateQrDataUrl(setup.otpauth);
           req.session.adminMfaEnroll = {
             secret: setup.secret,
             otpauth: setup.otpauth,
@@ -592,11 +610,12 @@ router.get('/admin/mfa/enroll', async (req, res) => {
         if (st.status === 'active') return res.redirect('/admin/profile?mfa=already');
         const setup = await setupTotp(ADMIN_MFA_ACCOUNT, { accountName: 'Deborah Admin' });
         if (!setup.ok) return res.redirect('/admin/profile?mfa=error');
-        const qr = await qrcode.toDataURL(setup.otpauth, { width: 220, margin: 1 }).catch(() => null);
+        const qr = await generateQrDataUrl(setup.otpauth);
         req.session.adminMfaEnroll = { secret: setup.secret, otpauth: setup.otpauth, qr, voluntary: true };
         return res.render('admin/mfa-enroll', {
           title: 'Admin 2FA sozlash',
           secret: setup.secret, otpauth: setup.otpauth, qr, error: null,
+          voluntary: true,
           // S30: enable POST uchun CSRF (head.ejs window.__CSRF_TOKEN)
           csrfToken: req.session?.csrfToken || (req.csrfToken ? req.csrfToken() : ''),
         });
@@ -606,12 +625,14 @@ router.get('/admin/mfa/enroll', async (req, res) => {
     }
     return res.redirect('/admin/login');
   }
+  const qr = enroll.qr || await generateQrDataUrl(enroll.otpauth);
   res.render('admin/mfa-enroll', {
     title: 'Admin 2FA sozlash',
     secret: enroll.secret,
     otpauth: enroll.otpauth,
-    qr: enroll.qr || null,
+    qr,
     error: null,
+    voluntary: !!enroll.voluntary,
     // S30: head.ejs window.__CSRF_TOKEN shu local'dan oladi (enable POST uchun)
     csrfToken: req.session?.csrfToken || (req.csrfToken ? req.csrfToken() : ''),
   });
@@ -648,6 +669,51 @@ router.post('/api/admin/mfa/enable', async (req, res) => {
     return res.json({ ok: true, backupCodes: result.backupCodes });
   } catch (err) {
     console.error('Admin MFA enable error:', err.message);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+});
+
+// ── POST /api/admin/mfa/backup/rotate — admin profilidan zaxira kodlarni yangilash ──
+router.post('/api/admin/mfa/backup/rotate', requireAdmin, requireRecentAdminAuth, async (req, res) => {
+  try {
+    const st = await getMfaStatus(ADMIN_MFA_ACCOUNT);
+    if (st.status !== 'active') {
+      return res.status(409).json({ ok: false, error: 'mfa_not_active' });
+    }
+    const result = await rotateBackupCodes(ADMIN_MFA_ACCOUNT);
+    logAuthEvent({
+      action: AUDIT_ACTIONS.MFA_BACKUP_ROTATE,
+      outcome: 'success',
+      method: 'mfa',
+      actorId: req.session?.admin?.username || CONFIG.ADMIN_USER,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    }).catch(() => {});
+    return res.json({ ok: true, backupCodes: result.backupCodes });
+  } catch (err) {
+    console.error('Admin MFA rotate error:', err.message);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+});
+
+// ── POST /api/admin/mfa/disable — admin profilidan 2FA ni o'chirish ──
+router.post('/api/admin/mfa/disable', requireAdmin, requireRecentAdminAuth, async (req, res) => {
+  try {
+    await disableMfa(ADMIN_MFA_ACCOUNT);
+    if (req.session?.admin) {
+      req.session.admin = { ...req.session.admin, mfaEnrolled: false };
+    }
+    logAuthEvent({
+      action: AUDIT_ACTIONS.MFA_DISABLE,
+      outcome: 'success',
+      method: 'mfa',
+      actorId: req.session?.admin?.username || CONFIG.ADMIN_USER,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    }).catch(() => {});
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Admin MFA disable error:', err.message);
     return res.status(500).json({ ok: false, error: 'server' });
   }
 });
@@ -1118,19 +1184,25 @@ router.post('/api/validate/email', async (req, res) => {
 
 // ── User Login Page (plan_login §4: 4 til, Google always visible) ──
 router.get('/user/login', redirectIfAuth, (req, res) => {
-  // AUTH B-09 §06: duplicate register'dan kelgan ?account= — login maydoni
-  // oldindan to'ldiriladi (username yoki email), mode=login tab faol.
+  // Standalone /user/login sahifasi o'chirilgan — barcha kirish/ro'yxat /#auth orqali ishlaydi.
   const account = typeof req.query.account === 'string'
     ? String(req.query.account).slice(0, 100)
     : null;
-  const mode = req.query.mode === 'reg' ? 'reg' : 'login';
+  const mode = (req.query.mode === 'reg' || req.query.register === '1') ? 'reg' : 'login';
   const lang = resolveAuthLang(req.query.lang || req.cookies?.lang);
   let error = null;
   if (req.query.error) {
     const key = OIDC_ERROR_MAP[req.query.error] || req.query.error;
-    error = AUTH_COPY[lang].errors[key] || null;
+    error = AUTH_COPY[lang].errors[key] || (typeof req.query.error === 'string' ? req.query.error.slice(0, 200) : null);
   }
-  renderUserLogin(res, { mode, error, lang, prevUsername: account });
+  const returnUrl = typeof req.query.returnUrl === 'string' ? req.query.returnUrl : null;
+  return res.redirect(302, buildLandingAuthUrl({
+    mode,
+    error,
+    account,
+    lang: req.query.lang ? lang : 'uz',
+    returnUrl,
+  }));
 });
 
 // ── LANDING: username real-time band/mavjudligi tekshiruvi (B-05 email-validate pattern) ──
@@ -1199,6 +1271,7 @@ router.post('/user/login',
   const mode = req.body.mode === 'reg' ? 'reg' : 'login';
   if (req.get('x-landing') === '1') {
     const form = mode === 'reg' ? 'register' : 'login';
+    res._landingJson = true;
     res.render = (view, opts = {}) => {
       const error = opts.error || null;
       res.status(error ? 401 : 200).json({
@@ -1704,10 +1777,12 @@ router.post('/user/login',
         try {
           const setup = await setupTotp(userKey, { accountName: userData.username || username });
           if (setup.ok) {
+            const qr = await generateQrDataUrl(setup.otpauth);
             req.session.pendingMfaSetup = {
               userId: userKey,
               secret: setup.secret,
               otpauth: setup.otpauth,
+              qr,
             };
             await audit({
               action: AUDIT_ACTIONS.MFA_REQUIRED,

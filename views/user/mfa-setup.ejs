@@ -42,9 +42,9 @@
 
     <div class="qr-wrap">
       <% if (typeof qr !== 'undefined' && qr) { %>
-        <img src="<%= qr %>" alt="QR kod">
+        <img src="<%= qr %>" alt="QR kod" width="200" height="200">
       <% } else { %>
-        <div class="manual-hint">QR yuklanmadi — kalitni qo\u2019lda kiriting</div>
+        <div class="manual-hint">QR kod yaratilmadi — quyidagi kalitni qo'lda kiriting</div>
       <% } %>
     </div>
 
@@ -92,6 +92,27 @@
       btn.addEventListener('click', submit);
       tokenInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
 
+      async function postConfirm(token, retried) {
+        var res = await fetch('/api/mfa/setup/confirm', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.__CSRF_TOKEN || '' },
+          body: JSON.stringify({ token: token }),
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.status === 403 && !retried) {
+          try {
+            var cr = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+            var cd = await cr.json().catch(function () { return {}; });
+            if (cd && cd.csrfToken) {
+              window.__CSRF_TOKEN = cd.csrfToken;
+              return postConfirm(token, true);
+            }
+          } catch (_) {}
+        }
+        return { res: res, data: data };
+      }
+
       async function submit() {
         var token = tokenInp.value.trim();
         if (token.length !== 6) { showErr('6 xonali kod kiriting'); return; }
@@ -100,16 +121,18 @@
         btnLabel.textContent = 'Tekshirilmoqda...';
         err.classList.remove('show');
         try {
-          var res = await fetch('/api/mfa/setup/confirm', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.__CSRF_TOKEN || '' },
-            body: JSON.stringify({ token: token }),
-          });
-          var data = await res.json();
+          var out = await postConfirm(token, false);
+          var res = out.res;
+          var data = out.data;
           if (res.ok && data.ok) {
             if (data.backupCodes && data.backupCodes.length) {
-              var html = data.backupCodes.map(function (c) { return '<code>' + c + '</code>'; }).join('');
-              document.getElementById('backup-codes').innerHTML = html;
+              var box = document.getElementById('backup-codes');
+              box.textContent = '';
+              data.backupCodes.forEach(function (c) {
+                var codeEl = document.createElement('code');
+                codeEl.textContent = String(c);
+                box.appendChild(codeEl);
+              });
               backupEl.classList.add('show');
               btn.style.display = 'none';
               tokenInp.style.display = 'none';

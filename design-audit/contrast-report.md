@@ -1,6 +1,6 @@
 # Deborah Contrast Report (S06.12)
 
-Generated: 2026-12-03T08:41:24.011Z
+Generated: 2026-12-03T09:34:38.470Z
 Pair check: 40 | PASS: 40 | FAIL: 0 (buffer 0.2–0.5 near threshold)
 
 | Theme | Pair | FG | BG | Ratio | Target | Status |

@@ -116,7 +116,15 @@
         </span></div>
         <div class="row"><span class="row-k"><%= _pt('rowCodes') %></span><span class="row-v"><%= p.mfa && p.mfa.status === 'active' ? (p.mfa.backupCodesRemaining + ' ta') : '—' %></span></div>
       </div>
+      <% if ((p.role === 'teacher' || p.role === 'admin') && !(p.mfa && p.mfa.status === 'active')) { %>
+      <div class="warn-box" style="margin-top:12px">
+        Kuchli tavsiya: hisobingizni himoyalash uchun Authenticator (2FA) ilovasini ulang. Bu majburiy emas, lekin kirish xavfsizligini bir necha barobar oshiradi.
+      </div>
+      <% } %>
       <div class="actions">
+        <% if ((p.role === 'teacher' || p.role === 'admin') && !(p.mfa && p.mfa.status === 'active')) { %>
+          <a class="btn btn-primary" href="/user/security-profile#mfa-card"><%- icon('shieldCheck', 14) %> 2FA ni hozir yoqish →</a>
+        <% } %>
         <a class="btn btn-quiet" href="/user/security-profile"><%- icon('lock', 14) %> <%= _pt('secMgrBtn') %></a>
       </div>
     </section>
