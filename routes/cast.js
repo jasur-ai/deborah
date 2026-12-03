@@ -905,6 +905,8 @@ router.get('/cast/:sessionId/projector', async (req, res) => {
       title: `Cast — ${meta.title || sessionId}`,
       boot: {
         sessionId,
+        joinCode: meta.joinCode || null,
+        joinUrl: `${req.protocol}://${req.get('host')}/play?code=${encodeURIComponent(meta.joinCode || '')}`,
         role: 'projector',
         // C4-05: UI locale config'dan
         locale: config?.localization?.locale || 'uz-Latn',

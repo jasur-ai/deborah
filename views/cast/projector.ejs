@@ -4,10 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title><%= title %></title>
+  <link rel="icon" type="image/svg+xml" href="/images/logo-icon.svg">
   <link rel="stylesheet" href="/css/cast-tokens.css">
   <link rel="stylesheet" href="/design/contexts/projector.css">
-  <link rel="stylesheet" href="/css/cast-projector.css">
   <link rel="stylesheet" href="/css/question-stage.css">
+  <link rel="stylesheet" href="/css/cast-projector.css">
   <link rel="stylesheet" href="/design/foundations/typography.css">
   <link rel="stylesheet" href="/design/foundations/layout.css">
   <link rel="stylesheet" href="/design/foundations/motion.css">
@@ -20,18 +21,23 @@
 <body class="cast-page" data-cast-theme="focus_dark" data-proj-mode="<%= boot.config.presentation?.profile || 'classroom_dark' %>">
   <div class="cast-live-region" aria-live="polite" id="status-live"></div>
 
+  <div class="proj-viewport" id="proj-viewport">
+  <div class="proj-stage" id="proj-stage">
   <div class="proj-screen" id="proj-screen">
     <!-- S30.02: QR + join code + short link — large type, back-row readable -->
     <div id="proj-lobby" class="proj-center">
       <div class="proj-code-card cast-surface">
-        <div class="proj-label" data-i18n="proj.join">SAVOLGA QO‘SHILING</div>
-        <div class="proj-qr-row">
-          <img class="proj-qr" id="proj-qr" alt="Qo‘shilish QR kodi" width="240" height="240" hidden>
+        <div class="proj-lobby-info">
+          <div class="proj-label" data-i18n="proj.join">SAVOLGA QO‘SHILING</div>
+          <div class="proj-code" id="proj-code">—</div>
+          <div class="proj-link" id="proj-link"></div>
+          <div class="proj-count" id="proj-count">0 ishtirokchi</div>
         </div>
-        <div class="proj-code" id="proj-code">—</div>
-        <div class="proj-link" id="proj-link"></div>
+        <div class="proj-qr-row">
+          <img class="proj-qr" id="proj-qr" alt="Qo‘shilish QR kodi" width="380" height="380" hidden>
+          <div class="proj-qr-caption">Telefon bilan skanerlang — faqat ism kiritasiz</div>
+        </div>
       </div>
-      <div class="proj-count" id="proj-count">0 ishtirokchi</div>
     </div>
 
     <!-- S30.03: kod minimize chip — lobby'dan keyin kichik, teacher command bilan qayta katta -->
@@ -41,7 +47,7 @@
     <div id="proj-question" class="proj-question" hidden>
       <section class="qstage" aria-label="savol">
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
-        <div class="sc-top"><span class="sc-code" id="proj-q-meta">—</span><span class="sc-live"><i></i>jonli</span><span id="proj-timer" role="timer"><span id="proj-timer-num">—</span> <span id="proj-timer-label"></span></span></div>
+        <div class="sc-top"><span class="sc-code" id="proj-q-meta">—</span><span class="sc-live"><i></i>jonli</span><span id="proj-timer" class="proj-timer" role="timer"><span class="proj-timer-ring" aria-hidden="true"></span><span class="proj-timer-num" id="proj-timer-num">—</span> <span class="proj-timer-label" id="proj-timer-label"></span></span></div>
         <div class="sc-body">
           <div class="beam" id="proj-beam" aria-hidden="true"><span class="tx">uzatilmoqda…</span><span class="ln"></span><span class="dot"></span></div>
           <h2 class="step q" id="proj-q-text">—</h2>
@@ -119,6 +125,8 @@
         <ol class="lb-list" id="proj-leaderboard-list"></ol>
       </div>
     </div>
+  </div>
+  </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

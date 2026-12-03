@@ -42,28 +42,35 @@
     </div>
 
     <!-- Join form -->
+    <% const prefillCode = String((boot && boot.code) || '').trim().toUpperCase(); %>
     <div id="part-join" class="part-center">
       <div class="part-card cast-surface">
         <div class="part-brand"><img class="part-brand-emblem" src="/images/logo-vintage.png" alt="Deborah" width="58" height="64"><h1 class="part-title" data-i18n="join.title">Cast</h1></div>
-        <div class="part-sub" id="part-session-title">—</div>
+        <div class="part-sub" id="part-session-title"><%= (boot && boot.title) || '—' %></div>
         <!-- S31.01: join progress — aniq qadam ko'rsatkichi -->
         <ol class="join-steps" id="join-steps" aria-label="Qo‘shilish qadamlari">
+          <% if (prefillCode) { %>
+          <li class="join-step" data-step="1" hidden><span class="join-step-num">1</span>Kod</li>
+          <li class="join-step is-current" data-step="2"><span class="join-step-num">1</span>Ism</li>
+          <li class="join-step" data-step="3"><span class="join-step-num">2</span>Lobbi</li>
+          <% } else { %>
           <li class="join-step is-current" data-step="1"><span class="join-step-num">1</span>Kod</li>
           <li class="join-step" data-step="2"><span class="join-step-num">2</span>Ism</li>
           <li class="join-step" data-step="3"><span class="join-step-num">3</span>Lobbi</li>
+          <% } %>
         </ol>
         <form id="join-form">
-          <label class="part-field" id="join-code-field">
+          <label class="part-field" id="join-code-field"<% if (prefillCode) { %> hidden<% } %>>
             <span data-i18n="join.kod">Join kod</span>
             <!-- S31.02: tabular monospace, unambiguous chars, mobile keyboard (inputmode) -->
-            <input class="cast-input join-code-input" id="join-code" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" inputmode="text" placeholder="ABC123" required>
+            <input class="cast-input join-code-input<%= prefillCode ? ' is-locked' : '' %>" id="join-code" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" inputmode="text" placeholder="ABC123"<% if (prefillCode) { %> value="<%= prefillCode %>" readonly<% } else { %> required<% } %>>
           </label>
           <label class="part-field">
             <span data-i18n="join.name">Ismingiz</span>
-            <input class="cast-input" id="join-name" maxlength="30" autocomplete="off" data-i18n="join.namePlaceholder" placeholder="Ism" required>
+            <input class="cast-input" id="join-name" maxlength="30" autocomplete="off" data-i18n="join.namePlaceholder" placeholder="Ism" required<% if (prefillCode) { %> autofocus<% } %>>
           </label>
           <!-- C4-02 (item 2): delivery type — remote participant o'zini belgilaydi -->
-          <label class="part-field">
+          <label class="part-field" id="join-delivery-field"<% if (prefillCode) { %> hidden<% } %>>
             <span data-i18n="join.delivery">Qayerdan qatnashasiz?</span>
             <select class="cast-input" id="join-delivery">
               <option value="in_room" data-i18n="join.delivery.inRoom">Sinfda (in-room)</option>

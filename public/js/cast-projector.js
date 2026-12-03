@@ -10,6 +10,42 @@
   const BOOT = window.__BOOT__;
   if (!BOOT || !BOOT.sessionId) return;
 
+  // ── 16:9 sahna masshtablash (har qanday ekranda 1920×1080 bir sahifaga sig'adi) ──
+  const STAGE_W = 1920;
+  const STAGE_H = 1080;
+  function updateStageScale() {
+    const stage = document.getElementById('proj-stage');
+    if (!stage) return;
+    const vw = window.innerWidth || STAGE_W;
+    const vh = window.innerHeight || STAGE_H;
+    const scale = Math.max(0.2, Math.min(vw / STAGE_W, vh / STAGE_H));
+    stage.style.setProperty('--proj-scale', scale.toFixed(5));
+  }
+
+  // Uzun savol/reveal kontenti 1920×1080 ichidan chiqib ketmasligi uchun dinamik fit
+  function fitStageContent(containerEl, cssVar, maxH, minFit) {
+    if (!containerEl || containerEl.hidden) return;
+    let fit = 1;
+    containerEl.style.setProperty(cssVar, '1');
+    // JSDOM yoki renderlanmagan muhitda clientHeight === 0 bo'ladi
+    if (!containerEl.clientHeight) return;
+    while (containerEl.scrollHeight > maxH && fit > minFit + 0.001) {
+      fit = Math.max(minFit, +(fit - 0.06).toFixed(2));
+      containerEl.style.setProperty(cssVar, String(fit));
+    }
+  }
+
+  updateStageScale();
+  window.addEventListener('resize', () => {
+    updateStageScale();
+    const qs = document.querySelector('#proj-question .qstage');
+    if (qs && !document.getElementById('proj-question')?.hidden) fitStageContent(qs, '--proj-fit', 976, 0.56);
+    const rv = document.getElementById('proj-reveal');
+    if (rv && !rv.hidden) fitStageContent(rv, '--proj-reveal-fit', 976, 0.58);
+  });
+  window.addEventListener('orientationchange', updateStageScale);
+  document.addEventListener('fullscreenchange', updateStageScale);
+
   const socket = io({ path: BOOT.socketPath || '/socket.io', withCredentials: true, transports: ['websocket', 'polling'] }); // BUG-230db143 root fix
   const $ = (id) => document.getElementById(id);
   let closesAt = null;
@@ -68,13 +104,19 @@
   }
 
   let currentJoinCode = null;
+  const JOIN_ORIGIN = (() => {
+    const u = (BOOT && BOOT.joinUrl) || '';
+    if (u) { try { return new URL(u).origin; } catch (_) {} }
+    return location.origin;
+  })();
+  const joinUrlFor = (code) => `${JOIN_ORIGIN}/play?code=${encodeURIComponent(code || '')}`;
 
   // S30.02: QR kod — server-side SVG endpoint (identity yo'q, faqat join link)
   function renderQR(code) {
     const img = $('proj-qr');
     if (!img) return;
     if (!code) { img.hidden = true; return; }
-    const url = `https://${location.host}/play?code=${code}`;
+    const url = joinUrlFor(code);
     img.onerror = () => { img.hidden = true; };
     img.src = '/cast/qr?d=' + encodeURIComponent(url);
     img.hidden = false;
@@ -94,8 +136,11 @@
     if (!code) return;
     currentJoinCode = code;
     $('proj-code').textContent = code;
-    $('proj-link').textContent = `https://${location.host}/play?code=${code}`;
+    $('proj-link').textContent = joinUrlFor(code);
     renderQR(code);
+  }
+  if (BOOT.joinCode) {
+    updateJoinCode(BOOT.joinCode);
   }
   function renderLobby(data) {
     $('proj-lobby').hidden = false;
@@ -126,7 +171,7 @@
     // Kirish dashboard'dagi .opt (aynan o'zi); to'g'ri javob — .ok
     row.className = 'opt step' + (isCorrect ? ' ok' : '');
     row.innerHTML =
-      `<span class="k" aria-hidden="true">${OPT_LETTERS[i % 6]}</span>` +
+      `<span class="k opt-letter" aria-hidden="true">${OPT_LETTERS[i % 6]}</span>` +
       `<span>${escapeHtml(o.text)}</span>` +
       `<span class="pct">${isCorrect ? '✓' : ''}</span>` +
       `<span class="track" aria-hidden="true"><i style="width:${isCorrect ? '100%' : '0%'}"></i></span>`;
@@ -164,8 +209,12 @@
     const wrap = $('proj-options');
     wrap.innerHTML = '';
     wrap.hidden = !options;
-    if (options) q.options.forEach((o, i) => { wrap.appendChild(renderOptionRow(o, i, false)); });
+    const optsList = Array.isArray(q.options) ? q.options : [];
+    wrap.dataset.optCount = String(optsList.length);
+    if (options) optsList.forEach((o, i) => { wrap.appendChild(renderOptionRow(o, i, false)); });
     playProjEntrance();
+    const qstage = document.querySelector('#proj-question .qstage');
+    if (qstage) fitStageContent(qstage, '--proj-fit', 976, 0.56);
     if (!options) {
       stopTimer();
       $('proj-timer-num').textContent = '';
@@ -256,7 +305,9 @@
     const wrap = $('proj-reveal-options');
     wrap.innerHTML = '';
     const lastQ = window.__lastQuestion;
-    (lastQ?.options || []).forEach((o, i) => {
+    const revOpts = lastQ?.options || [];
+    wrap.dataset.optCount = String(revOpts.length);
+    revOpts.forEach((o, i) => {
       const row = renderOptionRow(o, i, correct.has(o.id));
       row.classList.add('in');
       wrap.appendChild(row);
@@ -269,6 +320,7 @@
     } else {
       $('proj-explanation').hidden = true;
     }
+    fitStageContent($('proj-reveal'), '--proj-reveal-fit', 976, 0.58);
   }
 
   function escapeHtml(s) {
@@ -469,6 +521,7 @@
           note.appendChild(span);
           list.appendChild(note);
         }
+        if (!$('proj-reveal')?.hidden) fitStageContent($('proj-reveal'), '--proj-reveal-fit', 976, 0.58);
         break;
       }
       case 'cast:poeObservationStarted': {

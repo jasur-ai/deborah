@@ -249,9 +249,10 @@
     const code = $('join-code').value.trim();
     const name = $('join-name').value.trim();
     $('join-error').textContent = '';
-    // Auto-fill code from URL if empty (QR) — bo'shlik tekshiruvidan OLDIN
-    const urlCode = (new URLSearchParams(location.search).get('code') || '').trim();
+    // Auto-fill code from URL or BOOT if empty (QR) — bo'shlik tekshiruvidan OLDIN
+    const urlCode = (new URLSearchParams(location.search).get('code') || (BOOT && BOOT.code) || '').trim();
     const joinCode = code || urlCode || '';
+    if (joinCode && !name) { $('join-error').textContent = 'Ismingizni kiriting'; return; }
     if (!joinCode || !name) { $('join-error').textContent = 'Kod va ism kiritilishi shart'; return; }
 
     // Init socket lazily on first join
@@ -1587,26 +1588,37 @@
   }
 
   // ── Init ──
-  const urlCode = new URLSearchParams(location.search).get('code');
-  if (urlCode) {
-    // QR orqali kirganda: kod avtomatik to'ldiriladi va maydon butunlay
+  const prefilledCode = (new URLSearchParams(location.search).get('code') || (BOOT && BOOT.code) || '').trim().toUpperCase();
+  if (prefilledCode) {
+    // QR orqali kirganda: kod avtomatik to'ldiriladi va kod/qatnashish maydonlari
     // yashiriladi — o'yinchidan faqat ism so'raladi (kod kiritish shart emas).
     const codeInput = $('join-code');
-    codeInput.value = urlCode.trim().toUpperCase();
+    codeInput.value = prefilledCode;
     codeInput.setAttribute('readonly', 'readonly');
     // Yashirilgan `required` maydon formani bloklashi mumkin — olib tashlaymiz
     codeInput.removeAttribute('required');
     codeInput.classList.add('is-locked');
     const codeField = $('join-code-field');
     if (codeField) codeField.hidden = true;
+    const deliveryField = $('join-delivery-field');
+    if (deliveryField) deliveryField.hidden = true;
     const codeStep = document.querySelector('.join-step[data-step="1"]');
     if (codeStep) codeStep.hidden = true;
+    const step2Num = document.querySelector('.join-step[data-step="2"] .join-step-num');
+    if (step2Num) step2Num.textContent = '1';
+    const step3Num = document.querySelector('.join-step[data-step="3"] .join-step-num');
+    if (step3Num) step3Num.textContent = '2';
     setJoinStep(2, false);
     const nameInput = $('join-name');
-    if (nameInput) setTimeout(() => { try { nameInput.focus({ preventScroll: false }); } catch (_) { nameInput.focus(); } }, 350);
+    if (nameInput) setTimeout(() => { try { nameInput.focus({ preventScroll: false }); } catch (_) { nameInput.focus(); } }, 50);
   }
-  if (sessionStorage.getItem('castTicket')) {
+  const storedTicket = sessionStorage.getItem('castTicket');
+  const storedSessionId = sessionStorage.getItem('castSessionId');
+  if (storedTicket && (!BOOT.sessionId || storedSessionId === BOOT.sessionId)) {
     tryRejoin();
+  } else if (storedTicket && BOOT.sessionId && storedSessionId !== BOOT.sessionId) {
+    sessionStorage.removeItem('castTicket');
+    sessionStorage.removeItem('castSessionId');
   }
 
   // ── 09/2026 (user qarori): bir-step "Orqaga" — cast jarayonida confirm;

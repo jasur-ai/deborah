@@ -1089,51 +1089,289 @@
 .dir-ended-score{font-weight:800;font-variant-numeric:tabular-nums}
 .dir-ended-note{color:var(--cast-muted-text);font-size:.85rem;margin-bottom:16px}
 
-/* ═══ 12/2026 rev.2 (user): caster sahifasi — tabiiy uzunlik, kesilmaydi ═══
-   Sahifa o'zi vertikal scroll bo'ladi; hech bir panel viewport ichiga siqilmaydi.
-   Boshqaruv paneli pastda doimiy (fixed) turadi — o'qituvchi qo'l ostida. */
-.dir-page{display:block;height:auto;min-height:100vh;overflow:visible;padding-bottom:190px}
-.dir-page .dir-layout{
-  display:grid;width:100%;max-width:1520px;margin:0 auto;
-  padding:18px 24px 10px;gap:18px;grid-template-rows:none;align-items:start;
+/* ═══ 12/2026 rev.3 (user): 16:9 yagona sahna — scroll'siz, katta o'qilishi aniq savol ═══ */
+.dir-page {
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
 }
-.dir-page .dir-main{
-  min-height:calc(100svh - 210px);overflow:visible;padding:32px;
-  align-items:center;justify-content:center;text-align:center;
+
+.dir-page .dir-topbar {
+  flex: 0 0 auto;
 }
-.dir-page .dir-main:has(#dir-lobby:not([hidden])){min-height:0;padding:24px}
-.dir-page .dir-pane{overflow:visible}
-.dir-page .dir-q-text,.dir-page .dir-q-options,.dir-page .dir-evidence{max-width:980px}
-.dir-page .dir-rail{
-  position:fixed;left:0;right:0;bottom:0;z-index:20;
-  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;
-  gap:10px 18px;max-height:none;overflow:visible;padding:12px 24px calc(12px + env(safe-area-inset-bottom,0px));
-  background:var(--cast-surface);border-top:1px solid var(--cast-border);
-  box-shadow:0 -8px 24px rgba(0,0,0,.22);
+
+.dir-page .dir-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 1760px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'main pane'
+    'rail rail';
+  align-items: stretch;
 }
-.dir-page .dir-rail .rail-group{flex:0 1 auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
-.dir-page .dir-rail .cast-btn{min-height:44px}
-/* Rail fixed bo'lgani uchun suzuvchi tugma/chip'lar uning ustida turadi */
-.dir-page .dir-close-pill{bottom:calc(94px + env(safe-area-inset-bottom,0px))}
-.dir-page.cast-simple .dir-timer{bottom:calc(94px + env(safe-area-inset-bottom,0px))}
-.dir-page .dir-lobby{
-  width:100%;display:grid;gap:16px;
-  grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
-  grid-template-areas:'code parts' 'stats parts' 'start parts';
-  align-content:start;text-align:left;
+
+.dir-page.cast-simple .dir-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'main';
 }
-.dir-page .lobby-code-card{grid-area:code;margin-bottom:0;padding:22px 170px 22px 24px}
-.dir-page .lobby-stats{grid-area:stats;margin-bottom:0}
-.dir-page #dir-participant-list{grid-area:parts;margin:0;max-height:min(70vh,760px);overflow:auto}
-.dir-page #dir-participant-items{overflow:visible}
-.dir-page #btn-start-session{grid-area:start;width:100%}
-@media (max-width:1100px){
-  .dir-page{padding-bottom:0}
-  .dir-page .dir-layout{grid-template-columns:1fr;grid-template-areas:'main' 'pane' 'rail'}
-  .dir-page .dir-main{min-height:0;padding:20px}
-  .dir-page .dir-rail{position:static;border-top:0;border-radius:14px;box-shadow:none;justify-content:flex-start;padding:12px}
-  .dir-page .dir-close-pill{bottom:18px}
-  .dir-page.cast-simple .dir-timer{bottom:auto;top:64px}
-  .dir-page .dir-lobby{grid-template-columns:1fr;grid-template-areas:'code' 'stats' 'parts' 'start';text-align:center}
-  .dir-page .lobby-code-card{padding:20px}
+
+.dir-page .dir-main {
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.dir-page .dir-pane {
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.dir-page .dir-rail {
+  position: static;
+  grid-area: rail;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-radius: var(--cast-radius);
+  background: var(--cast-surface);
+  border: 1px solid var(--cast-border);
+  max-height: none;
+  overflow: visible;
+}
+
+.dir-page .dir-rail .rail-group {
+  flex: 0 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dir-page .dir-rail .cast-btn { min-height: 44px; }
+
+.dir-page .dir-close-pill {
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.dir-page.cast-simple .dir-timer {
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Lobby — 16:9 sahnaga sig'adigan 2-ustunli tartib */
+.dir-page .dir-lobby {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'code parts'
+    'stats parts'
+    'start parts';
+  align-content: stretch;
+  text-align: left;
+}
+
+.dir-page .lobby-code-card {
+  grid-area: code;
+  margin-bottom: 0;
+  padding: 20px 170px 20px 24px;
+}
+
+.dir-page .lobby-stats {
+  grid-area: stats;
+  margin-bottom: 0;
+}
+
+.dir-page #dir-participant-list {
+  grid-area: parts;
+  margin: 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dir-page #dir-participant-items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.dir-page #btn-start-session {
+  grid-area: start;
+  width: 100%;
+  align-self: start;
+}
+
+/* Savol sahnasi (.qstage) — katta ekranda yirik, chiroyli va o'qilishi oson */
+.dir-page #dir-question {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dir-page #dir-question .qstage {
+  width: 100%;
+  max-width: 1360px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
+}
+
+.dir-page.cast-simple #dir-question .qstage {
+  max-width: 1560px;
+}
+
+.dir-page #dir-question .qstage .sc-top {
+  padding: 14px 26px;
+  font-size: clamp(0.78rem, 1vw, 0.95rem);
+  flex: 0 0 auto;
+}
+
+.dir-page #dir-question .qstage .sc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(clamp(22px, 3vh, 42px) * var(--dir-q-fit, 1)) clamp(26px, 3vw, 48px);
+  overflow: hidden;
+}
+
+.dir-page #dir-question .qstage .q {
+  font-size: calc(clamp(1.65rem, 2.75vw, 3.05rem) * var(--dir-q-fit, 1));
+  line-height: 1.24;
+  margin: 0 0 calc(clamp(16px, 2.4vh, 30px) * var(--dir-q-fit, 1));
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+.dir-page.cast-simple #dir-question .qstage .q {
+  font-size: calc(clamp(2rem, 3.25vw, 3.65rem) * var(--dir-q-fit, 1));
+}
+
+.dir-page #dir-question .qstage .opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(clamp(12px, 1.4vw, 20px) * var(--dir-q-fit, 1));
+  margin: 0;
+}
+
+.dir-page #dir-question .qstage .opt {
+  font-size: calc(clamp(1.05rem, 1.5vw, 1.65rem) * var(--dir-q-fit, 1));
+  line-height: 1.28;
+  min-height: calc(clamp(62px, 8vh, 92px) * var(--dir-q-fit, 1));
+  padding: calc(clamp(12px, 1.5vh, 18px) * var(--dir-q-fit, 1)) clamp(16px, 1.8vw, 24px);
+  margin: 0;
+  gap: 14px;
+  border-radius: 12px;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+.dir-page.cast-simple #dir-question .qstage .opt {
+  font-size: calc(clamp(1.2rem, 1.75vw, 1.9rem) * var(--dir-q-fit, 1));
+}
+
+.dir-page #dir-question .qstage .opt .k {
+  width: calc(clamp(38px, 3vw, 50px) * var(--dir-q-fit, 1));
+  height: calc(clamp(38px, 3vw, 50px) * var(--dir-q-fit, 1));
+  font-size: calc(clamp(0.9rem, 1.15vw, 1.2rem) * var(--dir-q-fit, 1));
+  font-weight: 800;
+}
+
+.dir-page #dir-question .qstage .opt .pct {
+  font-size: calc(clamp(0.9rem, 1.1vw, 1.15rem) * var(--dir-q-fit, 1));
+  font-weight: 700;
+}
+
+.dir-page #dir-question .qstage .sc-foot {
+  padding: 12px 26px;
+  font-size: clamp(0.75rem, 0.9vw, 0.88rem);
+  flex: 0 0 auto;
+}
+
+@media (max-width: 1100px) {
+  .dir-page {
+    display: block;
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    padding-bottom: 0;
+  }
+  .dir-page .dir-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-template-areas:
+      'main'
+      'pane'
+      'rail';
+  }
+  .dir-page .dir-main,
+  .dir-page .dir-pane {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 20px;
+  }
+  .dir-page .dir-rail {
+    position: static;
+    border-radius: 14px;
+    justify-content: flex-start;
+    padding: 12px;
+  }
+  .dir-page .dir-close-pill { bottom: 18px; }
+  .dir-page.cast-simple .dir-timer { bottom: auto; top: 64px; }
+  .dir-page .dir-lobby {
+    height: auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas:
+      'code'
+      'stats'
+      'parts'
+      'start';
+    text-align: center;
+  }
+  .dir-page .lobby-code-card { padding: 20px; }
+  .dir-page #dir-participant-list { height: auto; max-height: 360px; }
+  .dir-page #dir-question { height: auto; }
+}
+
+@media (max-width: 760px) {
+  .dir-page #dir-question .qstage .opts {
+    grid-template-columns: 1fr;
+  }
 }

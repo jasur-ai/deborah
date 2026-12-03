@@ -827,6 +827,22 @@
     opts.forEach((o, ix) => setTimeout(() => o.classList.add('in'), 460 + ix * 130));
   }
 
+  function fitDirectorQuestion() {
+    const qWrap = $('dir-question');
+    const dirMain = $('dir-main');
+    const qstage = qWrap ? qWrap.querySelector('.qstage') : null;
+    if (!qstage) return;
+    qstage.style.setProperty('--dir-q-fit', '1');
+    if (!qWrap || qWrap.hidden || !dirMain || window.innerWidth <= 1100 || !dirMain.clientHeight) return;
+    const maxH = dirMain.clientHeight - 32;
+    let fit = 1;
+    while (qstage.scrollHeight > maxH && fit > 0.58) {
+      fit = Math.max(0.58, +(fit - 0.06).toFixed(2));
+      qstage.style.setProperty('--dir-q-fit', String(fit));
+    }
+  }
+  window.addEventListener('resize', fitDirectorQuestion);
+
   function renderQuestion(q) {
     window.__lastQuestion = q; // reveal/hinge questionId uchun
     window.__curQuestionId__ = q && q.id ? q.id : (q && q.questionId ? q.questionId : null);
@@ -846,6 +862,7 @@
       wrap.appendChild(row);
     });
     playDirEntrance();
+    fitDirectorQuestion();
   }
 
   function renderReveal(data) {

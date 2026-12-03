@@ -324,20 +324,20 @@
       grid.appendChild(b);
     });
 
-    // Auto-fill code from URL (BUG-051: cast kodlari ham — 6 belgi A-Z0-9)
-    const urlCode = new URLSearchParams(location.search).get('code');
-    if (urlCode && /^(\d{5}|[A-Z0-9]{6})$/i.test(urlCode)) {
-      $('code-inp').value = urlCode.toUpperCase();
-      setTimeout(() => checkCode(), 300);
-    }
     // BUG-020: cast kodi yuborilgan lekin sessiya topilmadi — jim o'yin formasi
     // o'rniga aniq xabar (avval foydalanuvchi hech narsa tushunmasdi)
     // 12/2026: server endi `castMiss` lokalini ham beradi (avval faqat URL'dan
     // o'qilardi va route qiymat uzatmagani uchun xabar ko'rinmasdi).
     const castMissFlag = <%- JSON.stringify(typeof castMiss !== 'undefined' && castMiss ? 1 : 0) %>;
     const castMiss = castMissFlag ? String(castMissFlag) : new URLSearchParams(location.search).get('castMiss');
+    const urlCode = new URLSearchParams(location.search).get('code');
     if (castMiss) {
+      if (urlCode) $('code-inp').value = urlCode.toUpperCase();
       showMsg('code-msg', 'Cast kodi topilmadi yoki sessiya hozir tayyorlanmoqda — kodni tekshirib, bir necha soniyadan keyin qayta urinib ko\'ring.');
+    } else if (urlCode && /^(\d{5}|[A-Z0-9]{6})$/i.test(urlCode)) {
+      // Auto-fill code from URL (BUG-051: cast kodlari ham — 6 belgi A-Z0-9)
+      $('code-inp').value = urlCode.toUpperCase();
+      setTimeout(() => checkCode(), 300);
     }
 
     // Set back button
@@ -373,6 +373,8 @@
         if (data.status === 'ended') { showMsg('code-msg', 'Bu o\'yin tugagan'); btn.disabled = false; btn.textContent = 'Davom etish →'; return; }
         if (data.status !== 'waiting') { showMsg('code-msg', 'O\'yin allaqachon boshlangan'); btn.disabled = false; btn.textContent = 'Davom etish →'; return; }
         code = v; hideMsg('code-msg'); goTo('s-name');
+        const ni = $('name-inp');
+        if (ni) setTimeout(() => ni.focus(), 50);
       } else {
         showMsg('code-msg', 'Bunday kod topilmadi');
       }
