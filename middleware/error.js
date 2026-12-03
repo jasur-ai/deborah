@@ -52,6 +52,33 @@ export function validateCsrf(req, res, next) {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     const token = req.body?._csrf || req.headers['x-csrf-token'];
     if (!token || token !== req.session?.csrfToken) {
+      const accept = String(req.headers.accept || '');
+      const authFormPaths = ['/admin/login', '/user/login', '/user/register', '/user/reset'];
+      if (
+        accept.includes('text/html') &&
+        !req.xhr &&
+        req.get('x-landing') !== '1' &&
+        !req.originalUrl.startsWith('/api/') &&
+        authFormPaths.includes(req.path)
+      ) {
+        const backPath = req.path;
+        return res.status(403).render('error', {
+          title: '403 — Sessiya yangilandi',
+          message: "Xavfsizlik belgisi eskirgan (CSRF). Iltimos, sahifani yangilab qayta urinib ko'ring.",
+          status: 403,
+        }, (err, html) => {
+          if (!err && html) return res.status(403).send(html);
+          return res.status(403).send(
+            '<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"><title>Sessiya yangilandi</title></head>' +
+            '<body style="font-family:sans-serif;background:#111318;color:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px">' +
+            '<div style="max-width:420px;background:#1c202a;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:24px;text-align:center">' +
+            '<h2 style="margin:0 0 10px">Sessiya yangilandi</h2>' +
+            '<p style="color:#94a3b8;font-size:14px;line-height:1.5">Xavfsizlik belgisi eskirgan. Sahifani yangilab qayta kiring.</p>' +
+            '<a href="' + backPath + '" style="display:inline-block;margin-top:12px;padding:10px 18px;background:#0284c7;color:#fff;text-decoration:none;border-radius:10px;font-weight:700">Sahifani yangilash</a>' +
+            '</div></body></html>'
+          );
+        });
+      }
       return res.status(403).json({ error: 'CSRF token validation failed' });
     }
   }

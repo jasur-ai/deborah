@@ -313,6 +313,29 @@ export async function createApp() {
     next();
   });
 
+  // CSRF / bfcache / CDN kesh muammosini oldini olish:
+  // 1) _csrf formalari bor GET sahifalar brauzer yoki SW tomonidan keshlanmasin
+  const NO_STORE_CSRF_PATHS = new Set([
+    '/', '/ru', '/en', '/uz-cyrl',
+    '/ustoz', '/ustoz-landing',
+    '/user/login', '/user/register', '/admin/login', '/user/reset',
+  ]);
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && NO_STORE_CSRF_PATHS.has(req.path)) {
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+    }
+    next();
+  });
+
+  // 2) Klient bfcache / uzoq tab / SW tiklangandan keyin yangi CSRF token olishi uchun
+  app.get('/api/csrf-token', (req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('Pragma', 'no-cache');
+    res.json({ ok: true, csrfToken: req.session.csrfToken });
+  });
+
   // AUTH D-11 §09: ?lang= → lang cookie (whitelist; noto'g'ri qiymat yozilmaydi)
   app.use((req, res, next) => {
     const q = req.query && req.query.lang;

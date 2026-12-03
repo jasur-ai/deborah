@@ -11,15 +11,14 @@
 
 // S34.07: cache version — design asset hash bilan boshqariladi.
 // Tokens.css o'zgarganda version avtomatik yangilanadi (stale CSS/new HTML mismatch oldini oladi).
-const CACHE_VERSION = 'v2.3.4-admin-obsidian';  // Admin teacher tasdiqlash toast/banner kesh yangilanishi
+const CACHE_VERSION = 'v2.3.5-csrf-pw-fix';  // CSRF HTML kesh muammosini bartaraf etish + parol UX
 const STATIC_CACHE  = 'deborah-static-' + CACHE_VERSION;
 const PAGE_CACHE    = 'deborah-pages-' + CACHE_VERSION;
 const FONT_CACHE    = 'deborah-fonts-' + CACHE_VERSION;
 const CURRENT_CACHES = [STATIC_CACHE, PAGE_CACHE, FONT_CACHE];
 
-// Assets to precache on install
+// Assets to precache on install (CSRF token saqlovchi HTML sahifalar precache qilinmaydi)
 const PRECACHE_URLS = [
-  '/',
   '/css/style.css',
   '/css/landing.css',
   '/js/main.js',
@@ -237,9 +236,33 @@ function cacheFirst(request) {
 // STRATEGY: Network-First (for page navigations)
 // ═══════════════════════════════════════════════════════════════
 
+function isNoCachePage(pathname) {
+  if (!pathname) return false;
+  if (
+    pathname === '/' ||
+    pathname === '/ru' ||
+    pathname === '/en' ||
+    pathname === '/uz-cyrl' ||
+    pathname === '/ustoz' ||
+    pathname === '/ustoz-landing'
+  ) {
+    return true;
+  }
+  return (
+    pathname.indexOf('/user/') === 0 ||
+    pathname.indexOf('/admin/') === 0 ||
+    pathname.indexOf('/api/') === 0 ||
+    pathname.indexOf('/auth/') === 0
+  );
+}
+
 function networkFirst(request) {
+  var pathname = '';
+  try {
+    pathname = new URL(request.url).pathname;
+  } catch (e) {}
   return fetch(request).then(function(response) {
-    if (response && response.ok) {
+    if (response && response.ok && !isNoCachePage(pathname)) {
       var clone = response.clone();
       caches.open(PAGE_CACHE).then(function(cache) {
         cache.put(request, clone);

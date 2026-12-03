@@ -40,9 +40,37 @@
     var el = document.querySelector('.auth-form [name="_csrf"]');
     return el ? el.value : '';
   }
+  function refreshAuthCsrf() {
+    return fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.csrfToken) {
+          window.__CSRF_TOKEN = d.csrfToken;
+          document.querySelectorAll('[name="_csrf"]').forEach(function (el) {
+            el.value = d.csrfToken;
+          });
+          return d.csrfToken;
+        }
+        return csrfToken();
+      })
+      .catch(function () { return csrfToken(); });
+  }
+  var authHiddenAt = 0;
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted) refreshAuthCsrf();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      authHiddenAt = Date.now();
+    } else if (authHiddenAt && Date.now() - authHiddenAt > 120000) {
+      authHiddenAt = 0;
+      refreshAuthCsrf();
+    }
+  });
   if (typeof window !== 'undefined' && window) {
     var DeborahAuth = window.DeborahAuth || (window.DeborahAuth = {});
     DeborahAuth.csrfToken = csrfToken;
+    DeborahAuth.refreshCsrf = refreshAuthCsrf;
   }
 
   // ── Google tugmasi — ikki marta bosish/navigatsiyani bloklash (A-04) ────

@@ -3000,7 +3000,7 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
     const snap = await fb.get(`users/${userKey}`);
     if (!snap.exists()) return res.status(404).json({ ok: false, error: 'not-found' });
     const userData = snap.val() || {};
-    if (!userData.password) return res.status(404).json({ ok: false, error: 'not-found' });
+    const hasExistingPassword = typeof userData.password === 'string' && userData.password.length > 0;
 
     // 1) Joriy parol verify — 12/2026 dan barcha rollar uchun talab qilinmaydi
     // (foydalanuvchi qarori). `currentPassword` yuborilsa ham tekshirilmaydi.
@@ -3009,6 +3009,7 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
       return res.status(400).json({ ok: false, error: 'required' });
     }
     if (!skipCurrent) {
+      if (!hasExistingPassword) return res.status(404).json({ ok: false, error: 'not-found' });
       const currentOk = await verifyPassword(currentPassword, userData.password);
       if (!currentOk) {
         audit({
@@ -3023,18 +3024,16 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
       }
     }
 
-    // 2) Reuse: yangi parol eski bilan bir xil bo'lmasin
-    if (await verifyPassword(newPassword, userData.password)) {
+    // 2) Reuse: yangi parol eski bilan bir xil bo'lmasin (faqat eski parol bor bo'lsa)
+    if (hasExistingPassword && (await verifyPassword(newPassword, userData.password))) {
       return res.status(400).json({ ok: false, error: 'passwordReuse' });
     }
 
-    // 3) NIST siyosat (dynamic min). Admin uchun kuch bahosi talab qilinmaydi —
-    // admin profilidagi parol almashtirish bilan bir xil qoida
-    // (min 8 belgi + harf + raqam), aks holda oddiy parollar 4/4 ball
-    // talabi sabab hech qachon qabul qilinmasdi.
+    // 3) NIST siyosat (min 8 belgi + harf + raqam; zxcvbn kuch talabi o'qituvchilarni
+    // kutilmaganda bloklab qo'ymasligi uchun requireStrong: false)
     const pol = evaluatePassword(newPassword, {
       mfa: !!userData.twofa_enabled,
-      requireStrong: userData.role === 'teacher',
+      requireStrong: false,
     });
     if (!pol.ok) {
       audit({
@@ -3063,9 +3062,10 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
     }
 
     // 5) Yangi hash + saqlash
+    const now = Date.now();
     const hashed = await hashPassword(newPassword);
     await fb.set(`users/${userKey}/password`, hashed);
-    await fb.set(`users/${userKey}/password_updated_at`, Date.now());
+    await fb.set(`users/${userKey}/password_updated_at`, now);
 
     // AUTH A-29 §06 + B-25: boshqa barcha sessiyalar revoke (joriydan tashqari)
     // — server-side store destroy (Redis/Memory) + local DB tracking + audit.
@@ -3108,7 +3108,11 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     }).catch(() => {});
-    return res.json({ ok: true });
+    return res.json({
+      ok: true,
+      message: "Parolingiz muvaffaqiyatli o'zgartirildi!",
+      updatedAt: now,
+    });
   } catch (err) {
     console.error('Password change error:', err.message);
     return res.status(500).json({ ok: false, error: 'server' });

@@ -16,6 +16,7 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
       <%- include('../partials/critical-mobile-css') %>
 </head>
 <body>
+  <div id="admToastStack" class="adm-toast-stack" aria-live="polite" aria-atomic="true"></div>
   <%
     const fmt = (ts) => ts ? new Date(ts).toLocaleString('uz-UZ') : '—';
   %>
@@ -71,7 +72,7 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
         </div>
         <button class="btn btn-g" id="admPwSave" type="button">Parolni saqlash</button>
         <span class="hint" id="admPwState" style="margin-left:10px"></span>
-        <div id="admPwMsg" class="msg"></div>
+        <div id="admPwMsg" class="msg" role="status" aria-live="polite"></div>
       </div>
       <div class="card">
         <h3>Oxirgi amallar (audit)</h3>
@@ -203,14 +204,55 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
         $('reauthErr').classList.add('show');
       });
   });
-  function api(method, url, body, cb) {
+  function api(method, url, body, cb, _retried) {
     fetch(url, {
       method: method, credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF },
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { cb(r.status, d); });
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (r.status === 403 && d && /csrf/i.test(String(d.error || '')) && !_retried) {
+          return fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (cr) { return cr.json(); })
+            .then(function (cd) {
+              if (cd && cd.csrfToken) CSRF = cd.csrfToken;
+              return api(method, url, body, cb, true);
+            })
+            .catch(function () { cb(r.status, d); });
+        }
+        cb(r.status, d);
+      });
     }).catch(function () { cb(0, {}); });
+  }
+  function showToast(title, body, ok) {
+    var stack = $('admToastStack');
+    if (!stack) return;
+    var el = document.createElement('div');
+    el.className = 'adm-toast ' + (ok ? 'adm-toast--ok' : 'adm-toast--err');
+    var ico = document.createElement('span');
+    ico.className = 'adm-toast-ico';
+    ico.textContent = ok ? '✓' : '!';
+    var box = document.createElement('div');
+    box.className = 'adm-toast-content';
+    var t = document.createElement('div');
+    t.className = 'adm-toast-title';
+    t.textContent = title || '';
+    var b = document.createElement('div');
+    b.className = 'adm-toast-body';
+    b.textContent = body || '';
+    box.appendChild(t);
+    if (body) box.appendChild(b);
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'adm-toast-close';
+    close.setAttribute('aria-label', 'Yopish');
+    close.textContent = '×';
+    close.addEventListener('click', function () { el.remove(); });
+    el.appendChild(ico);
+    el.appendChild(box);
+    el.appendChild(close);
+    stack.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 6000);
   }
   function handle403(status, d, retry) {
     if (status === 403 && d && d.error === 'reauth_required') { showReauth(retry); return true; }
@@ -233,18 +275,29 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
   }
   (function bindPasswordForm() {
     var save = $('admPwSave'); if (!save) return;
+    var pwNew = $('admPwNew');
+    var pwConf = $('admPwConfirm');
+    var onEnter = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); save.click(); } };
+    if (pwNew) pwNew.addEventListener('keydown', onEnter);
+    if (pwConf) pwConf.addEventListener('keydown', onEnter);
     save.addEventListener('click', function () {
-      var np = $('admPwNew').value;
-      var cp = $('admPwConfirm').value;
+      var np = pwNew ? pwNew.value : '';
+      var cp = pwConf ? pwConf.value : '';
       if (!np) return admPwNote('Yangi parolni kiriting.', false);
       if (np !== cp) return admPwNote('Parollar mos emas.', false);
       save.disabled = true;
+      save.textContent = 'Saqlanmoqda...';
       admPwNote('', true);
       api('POST', '/api/admin/profile/password', { newPassword: np, confirmPassword: cp }, function (st, d) {
         save.disabled = false;
+        save.textContent = 'Parolni saqlash';
         if (st === 200 && d && d.ok) {
-          $('admPwNew').value = ''; $('admPwConfirm').value = '';
-          admPwNote('Parol yangilandi. Keyingi kirishda yangi parol ishlatiladi.', true);
+          if (pwNew) pwNew.value = '';
+          if (pwConf) pwConf.value = '';
+          admPwNote("Parol muvaffaqiyatli o'zgartirildi! Keyingi kirishda yangi parol ishlatiladi.", true);
+          showToast("Parol o'zgartirildi", 'Keyingi kirishda yangi paroldan foydalaning.', true);
+          var msgEl = $('admPwMsg');
+          if (msgEl && msgEl.scrollIntoView) msgEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           loadPwInfo();
           return;
         }
@@ -257,7 +310,9 @@ var d=document.documentElement;d.setAttribute('data-theme',r);d.setAttribute('da
           passwordStrength: 'Parol juda oddiy — kuchliroq tanlang.',
           passwordReuse: 'Bu parol hozirgi parol bilan bir xil.'
         };
-        admPwNote(map[d && d.error] || ('Xatolik: ' + ((d && d.error) || st)), false);
+        var errText = map[d && d.error] || ('Xatolik: ' + ((d && d.error) || st));
+        admPwNote(errText, false);
+        showToast("Parol o'zgartirilmadi", errText, false);
       });
     });
   })();

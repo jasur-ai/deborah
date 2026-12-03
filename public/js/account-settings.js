@@ -18,6 +18,38 @@
       el.className = 'verdict ' + (ok ? 'ok' : 'fail');
       el.textContent = text || '';
     }
+    function showToast(title, body, ok) {
+      var stack = document.getElementById('pw-toast-stack');
+      if (!stack) return;
+      var el = document.createElement('div');
+      el.className = 'pw-toast ' + (ok ? 'pw-toast--ok' : 'pw-toast--err');
+      var ico = document.createElement('span');
+      ico.className = 'pw-toast-ico';
+      ico.textContent = ok ? '✓' : '!';
+      var box = document.createElement('div');
+      box.className = 'pw-toast-content';
+      var t = document.createElement('div');
+      t.className = 'pw-toast-title';
+      t.textContent = title || '';
+      box.appendChild(t);
+      if (body) {
+        var b = document.createElement('div');
+        b.className = 'pw-toast-body';
+        b.textContent = body;
+        box.appendChild(b);
+      }
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'pw-toast-close';
+      close.setAttribute('aria-label', 'Yopish');
+      close.textContent = '×';
+      close.addEventListener('click', function () { el.remove(); });
+      el.appendChild(ico);
+      el.appendChild(box);
+      el.appendChild(close);
+      stack.appendChild(el);
+      setTimeout(function () { if (el.parentNode) el.remove(); }, 6000);
+    }
     function fmtTime(ts) {
       if (!ts) return EMPTY;
       var d = new Date(ts);
@@ -27,32 +59,78 @@
 
     // ── Password change ──
     var pwBtn = document.getElementById('pw-change-btn');
-    if (pwBtn) {
-      pwBtn.addEventListener('click', function () {
-        var msg = document.getElementById('pw-msg');
-        var newPassword = document.getElementById('pw-new').value;
-        // 12/2026: joriy parol talab qilinmaydi — yangi parolni o'rnatish yetarli
-        if (!newPassword) {
-          showMsg(msg, false, (copy.requiredNewMsg || 'Yangi parolni kiriting'));
-          return;
+    var pwInput = document.getElementById('pw-new');
+    if (pwBtn && pwInput) {
+      pwInput.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          pwBtn.click();
         }
-        pwBtn.disabled = true;
-        fetch('/api/password/change', {
+      });
+      var defaultPwErrs = {
+        required: 'Yangi parolni kiriting',
+        passwordMin: 'Parol kamida 8 belgidan iborat bo‘lishi kerak',
+        passwordMax: 'Parol juda uzun (maksimum 128 belgi)',
+        passwordWeak: 'Parolda kamida bitta harf va bitta raqam bo‘lishi kerak',
+        passwordReuse: 'Yangi parol eski parol bilan bir xil',
+        passwordStrength: 'Parol juda oddiy — kuchliroq parol tanlang',
+        passwordBreached: "Bu parol ochiq ro'yxatlarda topilgan — boshqasini tanlang",
+        'not-found': 'Foydalanuvchi topilmadi'
+      };
+      var pwBtnHtml = pwBtn.innerHTML;
+      function sendPwChange(newPassword, retried) {
+        return fetch('/api/password/change', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
           body: JSON.stringify({ newPassword: newPassword }),
-        }).then(function (r) { return r.json(); }).then(function (j) {
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            return { status: r.status, body: j };
+          });
+        }).then(function (res) {
+          if (res.status === 403 && res.body && /csrf/i.test(String(res.body.error || '')) && !retried) {
+            return fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' })
+              .then(function (cr) { return cr.json(); })
+              .then(function (cd) {
+                if (cd && cd.csrfToken) window.__CSRF_TOKEN = cd.csrfToken;
+                return sendPwChange(newPassword, true);
+              });
+          }
+          return res;
+        });
+      }
+      pwBtn.addEventListener('click', function () {
+        var msg = document.getElementById('pw-msg');
+        var newPassword = pwInput.value;
+        // 12/2026: joriy parol talab qilinmaydi — yangi parolni o'rnatish yetarli
+        if (!newPassword) {
+          var reqText = copy.requiredNewMsg || defaultPwErrs.required;
+          showMsg(msg, false, reqText);
+          return;
+        }
+        pwBtn.disabled = true;
+        pwBtn.textContent = 'Saqlanmoqda...';
+        sendPwChange(newPassword, false).then(function (res) {
           pwBtn.disabled = false;
-          if (j.ok) {
-            showMsg(msg, true, copy.passwordChanged || 'Parol yangilandi');
-            document.getElementById('pw-new').value = '';
+          pwBtn.innerHTML = pwBtnHtml;
+          var j = res.body || {};
+          if (res.status >= 200 && res.status < 300 && j.ok) {
+            var okText = j.message || copy.passwordChanged || "Parolingiz muvaffaqiyatli o'zgartirildi!";
+            showMsg(msg, true, okText);
+            showToast("Parol o'zgartirildi", okText, true);
+            pwInput.value = '';
           } else {
-            showMsg(msg, false, (copy.passwordErrors && copy.passwordErrors[j.error]) || j.error || 'Xatolik');
+            var errText = (copy.passwordErrors && copy.passwordErrors[j.error]) || defaultPwErrs[j.error] || j.message || j.error || 'Xatolik';
+            showMsg(msg, false, errText);
+            showToast("Parol o'zgartirilmadi", errText, false);
           }
         }).catch(function () {
           pwBtn.disabled = false;
-          showMsg(msg, false, copy.networkError || 'Ulanishda muammo');
+          pwBtn.innerHTML = pwBtnHtml;
+          var netText = copy.networkError || 'Ulanishda muammo';
+          showMsg(msg, false, netText);
+          showToast("Parol o'zgartirilmadi", netText, false);
         });
       });
     }

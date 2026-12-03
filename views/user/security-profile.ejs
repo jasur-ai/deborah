@@ -40,9 +40,18 @@
     .verify-btn{border-radius:10px;border:none;padding:11px 16px;cursor:pointer;transition:color .3s ease,background-color .3s ease,border-color .3s ease,box-shadow .3s ease,transform .3s ease,opacity .3s ease;font-family:'Source Sans 3',sans-serif;font-weight:700;font-size:.8rem;background:var(--deborah-semantic-color-action-primary);color:var(--deborah-semantic-color-action-on-action,#041018);display:flex;align-items:center;gap:6px;}
     .verify-btn:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
     .verify-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
-    .verdict{margin-top:10px;border-radius:10px;padding:10px 13px;font-size:.78rem;font-weight:600;border:1px solid var(--deborah-semantic-color-border-default);}
-    .verdict.ok{color:var(--green);border-color:rgba(0,229,160,.3);background:rgba(0,229,160,.07);}
-    .verdict.fail{color:var(--deborah-semantic-color-action-primary);border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.07);}
+    .verdict{margin-top:10px;border-radius:10px;padding:12px 14px;font-size:.84rem;font-weight:700;border:1px solid var(--deborah-semantic-color-border-default);}
+    .verdict.ok{color:var(--deborah-semantic-color-status-success,#16a34a);border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12);}
+    .verdict.fail{color:var(--deborah-semantic-color-status-danger,#ef4444);border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.1);}
+    .pw-toast-stack{position:fixed;top:72px;right:18px;z-index:250;width:min(400px,calc(100vw - 32px));display:flex;flex-direction:column;gap:10px;pointer-events:none;}
+    .pw-toast{pointer-events:auto;display:flex;align-items:flex-start;gap:12px;padding:13px 15px;border-radius:12px;background:var(--deborah-semantic-color-surface-raised,#1c202a);color:var(--deborah-semantic-color-text-primary,#f1f5f9);border:1px solid var(--deborah-semantic-color-border-default);border-left:4px solid #22c55e;box-shadow:0 12px 30px rgba(0,0,0,.25);}
+    .pw-toast--err{border-left-color:#ef4444;}
+    .pw-toast-ico{flex:0 0 24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;background:#22c55e;color:#fff;}
+    .pw-toast--err .pw-toast-ico{background:#ef4444;}
+    .pw-toast-content{flex:1 1 auto;min-width:0;}
+    .pw-toast-title{font-size:.88rem;font-weight:700;line-height:1.3;}
+    .pw-toast-body{font-size:.8rem;color:var(--deborah-semantic-color-text-muted);margin-top:2px;line-height:1.4;}
+    .pw-toast-close{flex:0 0 auto;border:0;background:transparent;color:var(--deborah-semantic-color-text-muted);cursor:pointer;font-size:1.1rem;line-height:1;padding:2px 4px;}
     .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;display:inline-block;animation:spin .7s linear infinite;}
     @keyframes spin{to{transform:rotate(360deg)}}
     @keyframes slideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
@@ -75,6 +84,7 @@
    const _pt = (k) => { const _v = _PC ? _PC[k] : null; if (!_v) return ''; return (_v[_PL] !== undefined) ? _v[_PL] : (_v.uz || ''); };
    const ac = (typeof accountCopy !== 'undefined' && accountCopy && accountCopy.account) || {}; %>
 <body>
+  <div id="pw-toast-stack" class="pw-toast-stack" aria-live="polite" aria-atomic="true"></div>
   <a href="#main" class="skip-link"><%= _pt('skip') %> →</a>
   <nav class="navbar">
     <a href="/" class="nav-logo"><img src="/images/logo-vintage.png" alt="Deborah" class="logo-img" style="height:34px;width:auto"></a>
@@ -193,7 +203,7 @@
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button class="verify-btn" id="pw-change-btn" type="button"><%- icon('check', 14) %> <%= ac.changePasswordBtn || 'Parolni o\'zgartirish' %></button>
         </div>
-        <div id="pw-msg" class="verdict" style="display:none"></div>
+        <div id="pw-msg" class="verdict" role="status" aria-live="polite" style="display:none"></div>
       </div>
     </div>
 

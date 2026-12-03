@@ -680,6 +680,23 @@
   bindUsernameCheck('rUser','rUserHint');
   bindUsernameCheck('taUser','taUserHint');
 
+  function refreshLandingCsrf(){
+    return fetch('/api/csrf-token',{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d&&d.csrfToken){
+          window.__CSRF_TOKEN=d.csrfToken;
+          document.querySelectorAll('input[name="_csrf"]').forEach(function(el){el.value=d.csrfToken;});
+          return d.csrfToken;
+        }
+        return window.__CSRF_TOKEN||'';
+      })
+      .catch(function(){return window.__CSRF_TOKEN||'';});
+  }
+  window.addEventListener('pageshow',function(ev){
+    if(ev.persisted){refreshLandingCsrf();}
+  });
+
   /* ═══ REAL: fetch submit (X-Landing JSON rejimi) — xato JOYIDA, 2-panel YO'Q ═══ */
   function submitAuth(formId,msgId,preCb){
     var form=document.getElementById(formId);
@@ -692,17 +709,23 @@
       if(preCb&&preCb(d)===false){return;}
       btn.disabled=true;var old=btn.innerHTML;btn.textContent=d['err.wait']||'...';
       msg.classList.remove('show','err');
-      fetch(form.getAttribute('action'),{
-        method:'POST',
-        headers:{'content-type':'application/x-www-form-urlencoded','X-Landing':'1'},
-        body:new URLSearchParams(new FormData(form)).toString(),
-        credentials:'same-origin'
-      }).then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});})
-        .then(function(r){
-          if(r.j&&r.j.ok&&r.j.redirect){window.location.href=r.j.redirect;return;}
-          msg.textContent=(r.j&&r.j.error)||d['err.net'];
-          msg.classList.add('show','err');
-        })
+      function sendPost(retried){
+        return fetch(form.getAttribute('action'),{
+          method:'POST',
+          headers:{'content-type':'application/x-www-form-urlencoded','X-Landing':'1'},
+          body:new URLSearchParams(new FormData(form)).toString(),
+          credentials:'same-origin'
+        }).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j};});})
+          .then(function(r){
+            if(r.s===403&&r.j&&/csrf/i.test(String(r.j.error||''))&&!retried){
+              return refreshLandingCsrf().then(function(){return sendPost(true);});
+            }
+            if(r.j&&r.j.ok&&r.j.redirect){window.location.href=r.j.redirect;return;}
+            msg.textContent=(r.j&&r.j.error)||d['err.net'];
+            msg.classList.add('show','err');
+          });
+      }
+      sendPost(false)
         .catch(function(){msg.textContent=d['err.net'];msg.classList.add('show','err');})
         .then(function(){btn.disabled=false;btn.innerHTML=old;});
     });
@@ -751,32 +774,39 @@
       taSubmitBtn.disabled=true;
       taSubmitBtn.textContent=d['err.wait']||'...';
       taDone.classList.remove('show','err');
-      fetch('/api/ustoz/apply',{
-        method:'POST',
-        headers:{'content-type':'application/json','X-CSRF-Token':csrf},
-        body:JSON.stringify(payload),
-        credentials:'same-origin'
-      }).then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});})
-        .then(function(r){
-          if(r.j&&r.j.ok&&r.j.redirect){
-            taDone.textContent=r.j.message||'Muvaffaqiyatli! Yo\'naltirilmoqda...';
-            taDone.classList.remove('err');
-            taDone.classList.add('show');
-            window.location.href=r.j.redirect;
-            return;
-          }
-          if(r.j&&r.j.ok){
-            taDone.textContent=r.j.message||d['auth.applyDone'];
-            taDone.classList.remove('err');
-            taDone.classList.add('show');
-            fApplyEl.reset();
-            var uHint=document.getElementById('taUserHint');
-            if(uHint){uHint.textContent='';uHint.className='fld-hint';}
-            return;
-          }
-          taDone.textContent=(r.j&&r.j.error)||d['err.net'];
-          taDone.classList.add('show','err');
-        })
+      function sendApply(retried, tokenOverride){
+        var tok=tokenOverride||csrf;
+        return fetch('/api/ustoz/apply',{
+          method:'POST',
+          headers:{'content-type':'application/json','X-CSRF-Token':tok},
+          body:JSON.stringify(payload),
+          credentials:'same-origin'
+        }).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j};});})
+          .then(function(r){
+            if(r.s===403&&r.j&&/csrf/i.test(String(r.j.error||''))&&!retried){
+              return refreshLandingCsrf().then(function(fresh){return sendApply(true,fresh);});
+            }
+            if(r.j&&r.j.ok&&r.j.redirect){
+              taDone.textContent=r.j.message||'Muvaffaqiyatli! Yo\'naltirilmoqda...';
+              taDone.classList.remove('err');
+              taDone.classList.add('show');
+              window.location.href=r.j.redirect;
+              return;
+            }
+            if(r.j&&r.j.ok){
+              taDone.textContent=r.j.message||d['auth.applyDone'];
+              taDone.classList.remove('err');
+              taDone.classList.add('show');
+              fApplyEl.reset();
+              var uHint=document.getElementById('taUserHint');
+              if(uHint){uHint.textContent='';uHint.className='fld-hint';}
+              return;
+            }
+            taDone.textContent=(r.j&&r.j.error)||d['err.net'];
+            taDone.classList.add('show','err');
+          });
+      }
+      sendApply(false)
         .catch(function(){
           taDone.textContent=d['err.net'];
           taDone.classList.add('show','err');
