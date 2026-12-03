@@ -74,6 +74,39 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) modal.hidden = true; });
   })();
 
+  // ── Proyektor: bir martalik ticket bilan yangi oynada ochish ──
+  // 12/2026 FIX: havola `?t=` bo'lmasa server /play'ga redirect qilardi —
+  // "Proyektor" tugmasi hech qachon proyektorni ochmasdi.
+  (function wireProjectorLink() {
+    const link = document.getElementById('dir-projector-status');
+    if (!link) return;
+    const plainUrl = '/cast/' + BOOT.sessionId + '/projector';
+    link.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const win = window.open('', '_blank'); // popup bloklanmasin — click ichida ochamiz
+      const openUrl = (url) => {
+        if (win) win.location.replace(url);
+        else window.location.assign(url);
+      };
+      try {
+        const res = await fetch('/api/cast/sessions/' + encodeURIComponent(BOOT.sessionId) + '/projector-ticket', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.__CSRF_TOKEN || '' },
+          body: '{}',
+        });
+        const j = await res.json().catch(() => ({}));
+        if (res.ok && j.ok && j.url) { openUrl(j.url); return; }
+        if (win) win.close();
+        // Ticket olinmasa — staff sessiya fallback (server ruxsat beradi)
+        openUrl(plainUrl);
+      } catch (_) {
+        if (win) win.close();
+        openUrl(plainUrl);
+      }
+    });
+  })();
+
   // BUG-230db143b fix: boot kodini DOM'ga darhol yozamiz (updateControls faqat eventda yozardi)
   (function renderInitCode() {
     if (code && code !== '—') {

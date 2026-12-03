@@ -181,7 +181,7 @@ const LEADERBOARD_URL = `/api/cast/sessions/${SID}/results/leaderboard`;
         try {
           const r = await fetch(`/api/cast/sessions/${SID}/comparison`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'CSRF-Token': CSRF },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
             credentials: 'same-origin',
             body: JSON.stringify({ otherSessionId: otherId }),
           });
@@ -294,7 +294,7 @@ const LEADERBOARD_URL = `/api/cast/sessions/${SID}/results/leaderboard`;
       try {
         const r = await fetch(AI_DRAFT_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'CSRF-Token': CSRF },
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
           credentials: 'same-origin',
           body: JSON.stringify({}),
         });

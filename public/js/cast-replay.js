@@ -146,7 +146,7 @@
     try {
       const r = await fetch(REFLECT_URL, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'CSRF-Token': CSRF },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
         credentials: 'same-origin',
         body: JSON.stringify({ fields }),
       });

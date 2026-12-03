@@ -30,12 +30,10 @@
     if (pwBtn) {
       pwBtn.addEventListener('click', function () {
         var msg = document.getElementById('pw-msg');
-        var currentPassword = document.getElementById('pw-current').value;
         var newPassword = document.getElementById('pw-new').value;
-        // 12/2026 TEMP: admin uchun joriy parol talab qilinmaydi
-        var isAdminPw = pwBtn.getAttribute('data-admin') === '1';
-        if ((!currentPassword && !isAdminPw) || !newPassword) {
-          showMsg(msg, false, (copy.requiredMsg || "Ikkala maydon ham to'ldirilishi shart"));
+        // 12/2026: joriy parol talab qilinmaydi — yangi parolni o'rnatish yetarli
+        if (!newPassword) {
+          showMsg(msg, false, (copy.requiredNewMsg || 'Yangi parolni kiriting'));
           return;
         }
         pwBtn.disabled = true;
@@ -43,12 +41,11 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
-          body: JSON.stringify({ currentPassword: currentPassword, newPassword: newPassword }),
+          body: JSON.stringify({ newPassword: newPassword }),
         }).then(function (r) { return r.json(); }).then(function (j) {
           pwBtn.disabled = false;
           if (j.ok) {
             showMsg(msg, true, copy.passwordChanged || 'Parol yangilandi');
-            document.getElementById('pw-current').value = '';
             document.getElementById('pw-new').value = '';
           } else {
             showMsg(msg, false, (copy.passwordErrors && copy.passwordErrors[j.error]) || j.error || 'Xatolik');

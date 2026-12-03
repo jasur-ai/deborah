@@ -338,6 +338,12 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
     let shownPassword = null;
     let credentialsCreated = false;
     let emailSent = false;
+    // 12/2026: email natijasi oshkora qaytariladi — mock/sozlanmagan provayderda
+    // "yuborildi" deb yolg'on xabar bermaymiz (foydalanuvchi xat olmay qolardi).
+    let emailProvider = null;
+    let emailSimulated = false;
+    let emailError = null;
+    let emailTarget = null;
 
     if (hasExistingPassword) {
       // Ariza yuboruvchi o'z login va parolini tanlagan — parolga tegilmaydi
@@ -345,6 +351,7 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
       await fb.set(`users/${userId}/email_status`, 'verified').catch(() => {});
 
       if (uData.email) {
+        emailTarget = uData.email;
         try {
           const { renderTeacherApproved } = await import('../../src/modules/email/templates.js');
           const { sendEmail } = await import('../../src/modules/email/provider.js');
@@ -356,8 +363,12 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
             text: tpl.text,
             tag: 'teacher_approved',
           });
-          emailSent = !!sendRes?.ok;
+          emailProvider = sendRes?.provider || null;
+          emailSimulated = !!sendRes?.simulated;
+          emailError = sendRes?.ok ? null : (sendRes?.error || 'send-failed');
+          emailSent = !!sendRes?.ok && !emailSimulated;
         } catch (err) {
+          emailError = err?.message || 'send-failed';
           console.warn('[email:teacher_approved] send failed:', err?.message || err);
         }
       }
@@ -382,6 +393,7 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
       } catch (_) { /* credentials create fail-soft */ }
 
       if (uData.email) {
+        emailTarget = uData.email;
         try {
           const { sendEmail } = await import('../../src/modules/email/provider.js');
           const { renderTeacherApproved } = await import('../../src/modules/email/templates.js');
@@ -397,8 +409,12 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
             text: tpl.text + credText,
             tag: 'teacher_approved',
           });
-          emailSent = !!sendRes?.ok;
+          emailProvider = sendRes?.provider || null;
+          emailSimulated = !!sendRes?.simulated;
+          emailError = sendRes?.ok ? null : (sendRes?.error || 'send-failed');
+          emailSent = !!sendRes?.ok && !emailSimulated;
         } catch (err) {
+          emailError = err?.message || 'send-failed';
           console.warn('[email:teacher_approved_creds] send failed:', err?.message || err);
         }
       }
@@ -407,10 +423,72 @@ router.post('/api/teachers/:id/approve', requireRecentAdminAuth, requireAdminMfa
     // AUTH D-06 §06: teacher approval metric (Prometheus)
     try { recordMetric('auth_teacher_approval_total', 1, { type: 'counter', labels: { outcome: 'approved' } }); } catch (_) {}
 
-    res.json({ ok: true, role: 'teacher', login, ...(shownPassword ? { shownPassword } : {}), credentialsCreated, emailSent });
+    res.json({
+      ok: true,
+      role: 'teacher',
+      login,
+      ...(shownPassword ? { shownPassword } : {}),
+      credentialsCreated,
+      emailSent,
+      emailProvider,
+      emailSimulated,
+      emailError,
+      emailTarget,
+    });
   } catch (err) {
     console.error('Teacher approve error:', err);
     res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ── API: Tasdiqlash xatini qayta yuborish ──
+// 12/2026: SMTP/Postmark keyinroq sozlansa yoki birinchi urinishda email
+// yuborilmasa — admin qayta yuborishi mumkin (email_provider=mock bo'lsa
+// yana aniq "yuborilmadi" javobi qaytadi, yolg'on muvaffaqiyat yo'q).
+router.post('/api/teachers/:id/resend-approval-email', requireRecentAdminAuth, requireAdminMfaStepUp, async (req, res) => {
+  try {
+    const userId = safeKey(req.params.id);
+    if (!userId) return res.status(400).json({ ok: false, error: 'invalid_user' });
+
+    const snap = await fb.get(`users/${userId}`);
+    if (!snap.exists()) return res.status(404).json({ ok: false, error: 'not_found' });
+    const u = snap.val() || {};
+    if (u.role !== 'teacher') return res.status(409).json({ ok: false, error: 'not_teacher' });
+    if (!u.email) return res.status(400).json({ ok: false, error: 'no_email' });
+
+    const { renderTeacherApproved } = await import('../../src/modules/email/templates.js');
+    const { sendEmail } = await import('../../src/modules/email/provider.js');
+    const tpl = renderTeacherApproved({ username: u.username || userId, lang: u.lang || 'uz' });
+    const sendRes = await sendEmail({
+      to: u.email,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text,
+      tag: 'teacher_approved',
+    });
+
+    const simulated = !!sendRes?.simulated;
+    const emailSent = !!sendRes?.ok && !simulated;
+    await logAuthEvent({
+      action: AUDIT_ACTIONS.TEACHER_APPROVED,
+      outcome: emailSent ? 'success' : 'warn',
+      method: 'admin',
+      actorId: req.session?.admin?.username || 'admin',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      details: { action: 'resend_approval_email', userId, provider: sendRes?.provider || null, simulated },
+    }).catch(() => {});
+
+    return res.json({
+      ok: emailSent,
+      emailSent,
+      emailProvider: sendRes?.provider || null,
+      emailSimulated: simulated,
+      emailError: sendRes?.ok ? null : (sendRes?.error || 'send-failed'),
+      emailTarget: u.email,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
@@ -465,6 +543,9 @@ router.post('/api/teachers/:id/reject', requireRecentAdminAuth, requireAdminMfaS
     }).catch(() => {});
 
     let emailSent = false;
+    let emailProvider = null;
+    let emailSimulated = false;
+    let emailError = null;
     try {
       const userSnap = await fb.get(`users/${userId}`);
       const uData = userSnap.exists() ? (userSnap.val() || {}) : {};
@@ -483,9 +564,13 @@ router.post('/api/teachers/:id/reject', requireRecentAdminAuth, requireAdminMfaS
           text: tpl.text,
           tag: 'teacher_rejected',
         });
-        emailSent = !!sendRes?.ok;
+        emailProvider = sendRes?.provider || null;
+        emailSimulated = !!sendRes?.simulated;
+        emailError = sendRes?.ok ? null : (sendRes?.error || 'send-failed');
+        emailSent = !!sendRes?.ok && !emailSimulated;
       }
     } catch (err) {
+      emailError = err?.message || 'send-failed';
       console.warn('[email:teacher_rejected] send failed:', err?.message || err);
     }
 
@@ -497,7 +582,7 @@ router.post('/api/teachers/:id/reject', requireRecentAdminAuth, requireAdminMfaS
     // AUTH D-06 §06: teacher approval metric (Prometheus)
     try { recordMetric('auth_teacher_approval_total', 1, { type: 'counter', labels: { outcome: 'rejected' } }); } catch (_) {}
 
-    res.json({ ok: true, role: 'teacher_rejected', emailSent });
+    res.json({ ok: true, role: 'teacher_rejected', emailSent, emailProvider, emailSimulated, emailError });
   } catch (err) {
     console.error('Teacher reject error:', err);
     res.status(500).json({ ok: false, error: err.message });

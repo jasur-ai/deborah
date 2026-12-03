@@ -159,6 +159,11 @@
                   <% if (u.role === 'teacher_rejected') { %>
                     <div class="t-reason-box"><span class="t-reason">Sabab: <%= u.rejectionReason || '—' %></span></div>
                   <% } %>
+                  <% if (u.role === 'teacher') { %>
+                    <div class="t-actions" style="margin-top:6px">
+                      <button type="button" class="btn btn-sm" data-resend-email="<%= u.id %>" title="Tasdiqlash xatini qayta yuborish"><%- icon('mail', 12) %> Xatni qayta yuborish</button>
+                    </div>
+                  <% } %>
                 <% } %>
               </td>
             </tr>
@@ -194,12 +199,22 @@
     // AUTH D-10 §13: 4 til admin copy (AUTH_COPY[lang].admin) — fallback bilan
     window.__ADMIN_COPY__ = <%- JSON.stringify(adminCopy || {}) %>;
     const CSRF = <%- JSON.stringify(csrfToken || '') %>;
-    function showMsg(text, ok) {
+    // kind: true = muvaffaqiyat, false = xato, 'warn' = bajarildi, lekin email
+    // yuborilmadi (masalan EMAIL_PROVIDER=mock) — yashil "yuborildi" demaymiz.
+    function showMsg(text, kind) {
       const el = document.getElementById('t-msg');
+      const warn = kind === 'warn';
       el.textContent = text;
       el.style.display = 'block';
-      el.style.color = ok ? 'var(--green)' : 'var(--danger)';
-      setTimeout(() => { el.style.display = 'none'; }, 4000);
+      el.style.color = kind === true ? 'var(--green)' : warn ? 'var(--amber, #b45309)' : 'var(--danger)';
+      setTimeout(() => { el.style.display = 'none'; }, warn ? 12000 : 4000);
+    }
+    function emailNote(j) {
+      if (j && j.emailSent) return 'Email yuborildi' + (j.emailTarget ? ': ' + j.emailTarget : '.');
+      if (j && j.emailSimulated) return 'Email YUBORILMADI — serverda EMAIL_PROVIDER=mock. SMTP yoki Postmark sozlang.';
+      if (j && j.emailError) return 'Email yuborilmadi (' + j.emailError + ').';
+      if (j && j.emailProvider) return 'Email yuborilmadi (provayder: ' + j.emailProvider + ').';
+      return 'Email yuborilmadi.';
     }
     // AUTH A-25: re-auth (10 daqiqa TTL) — sensitive amal oldidan admin paroli
     async function ensureReauth() {
@@ -289,16 +304,16 @@
         }
         if (r.ok && j.ok) {
           if (modalAction === 'approve' && j.credentialsCreated && j.login && j.shownPassword) {
-            showMsg('Tasdiqlandi. Login: ' + j.login + ', parol: ' + j.shownPassword + (j.emailSent ? ' — emailga yuborildi.' : ' — ekranda saqlang.'), true);
+            showMsg('Tasdiqlandi. Login: ' + j.login + ', parol: ' + j.shownPassword + ' — ' + emailNote(j), j.emailSent ? true : 'warn');
             setTimeout(() => {
               document.querySelector('tr[data-id="' + modalId + '"]')?.remove();
               closeModal();
             }, 3000);
           } else {
             const note = modalAction === 'approve'
-              ? (j.emailSent ? 'Tasdiqlandi — xat foydalanuvchi emailiga yuborildi.' : 'Tasdiqlandi.')
-              : (j.emailSent ? 'Rad etildi — sababi foydalanuvchi emailiga yuborildi.' : 'Rad etildi.');
-            showMsg(note, true);
+              ? 'Tasdiqlandi. ' + emailNote(j)
+              : (j.emailSent ? 'Rad etildi — sababi foydalanuvchi emailiga yuborildi.' : 'Rad etildi. ' + emailNote(j));
+            showMsg(note, j.emailSent ? true : 'warn');
             document.querySelector('tr[data-id="' + modalId + '"]')?.remove();
             closeModal();
           }
@@ -308,6 +323,36 @@
       } catch (e) { showMsg('Tarmoq xatosi', false); }
       submitBtn.disabled = false;
     }
+    // Tasdiqlangan o'qituvchiga xatni qayta yuborish (SMTP keyin sozlangan bo'lsa)
+    async function resendEmail(btn) {
+      const id = btn.dataset.resendEmail;
+      const url = '/admin/api/teachers/' + encodeURIComponent(id) + '/resend-approval-email';
+      const call = () => fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
+        body: '{}',
+      });
+      btn.disabled = true;
+      try {
+        let r = await call();
+        let j = await r.json().catch(() => ({}));
+        if (r.status === 403 && j.error === 'reauth_required') {
+          if (!await ensureReauth()) return;
+          r = await call();
+          j = await r.json().catch(() => ({}));
+        }
+        if (j.ok && j.emailSent) showMsg(emailNote(j), true);
+        else showMsg(emailNote(j), 'warn');
+      } catch (e) {
+        showMsg('Tarmoq xatosi', false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    document.querySelectorAll('button[data-resend-email]').forEach((btn) => {
+      btn.addEventListener('click', () => resendEmail(btn));
+    });
+
     submitBtn.addEventListener('click', submitDecision);
     textEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submitDecision();

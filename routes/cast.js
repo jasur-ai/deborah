@@ -883,7 +883,10 @@ router.get('/cast/:sessionId/projector', async (req, res) => {
   try {
     const { sessionId } = req.params;
     const { t } = req.query;
-    const ok = await redeemProjectorTicket(sessionId, t);
+    let ok = await redeemProjectorTicket(sessionId, t);
+    // 12/2026: ticket bo'lmasa ham sessiya staff'i (o'qituvchi o'z brauzerida)
+    // proyektorni ocha oladi — avval bu yerda har doim /play'ga redirect bo'lardi.
+    if (!ok) ok = await isSessionStaff(req, sessionId);
     // BUG-074: bu brauzer sahifasi — xom JSON 403 o'rniga /play'ga redirect
     // (meta-missing/catch shoxlari bilan bir xil; API emas).
     if (!ok) return res.redirect('/play');
@@ -920,6 +923,30 @@ router.get('/cast/:sessionId/projector', async (req, res) => {
 
 // ── Participant boot: GET /play resolves code → participant page (handled in game.js)
 // ── Invites ──
+// ── Projector ticket: POST /api/cast/sessions/:id/projector-ticket ──
+// Bir martalik havola (2 daqiqa) — boshqa qurilmada login'siz proyektor ochish uchun.
+router.post('/api/cast/sessions/:id/projector-ticket', requireAuth, async (req, res) => {
+  try {
+    const { id: sessionId } = req.params;
+    const actorId = `user:${req.session?.user?.safeKey || req.session?.user?.username}`;
+    const role = await getRole(sessionId, actorId);
+    if (!role || !['owner', 'co_host', 'moderator'].includes(role.role)) {
+      return res.status(403).json({ ok: false, error: { code: 'NOT_AUTHORIZED', message: 'Faqat sessiya staff\'i' } });
+    }
+    const meta = await getSessionMeta(sessionId);
+    if (!meta) return res.status(404).json({ ok: false, error: { code: 'SESSION_NOT_FOUND', message: 'Sessiya topilmadi' } });
+    const ticket = crypto.randomBytes(24).toString('hex');
+    upsertProjectorTicket(sessionId, ticket);
+    return res.json({
+      ok: true,
+      url: `/cast/${sessionId}/projector?t=${ticket}`,
+      expiresInSeconds: Math.floor(PROJECTOR_TICKET_TTL_MS / 1000),
+    });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: toCastError(err) });
+  }
+});
+
 router.post('/api/cast/sessions/:id/invites', requireAuth, async (req, res) => {
   try {
     const { id: sessionId } = req.params;
@@ -1111,19 +1138,36 @@ router.get('/api/cast/sessions/:id/tombstones', requireAuth, async (req, res) =>
 });
 
 // ── Projector ticket helpers (in-memory scoped; revoked after redeem) ──
-const projectorTickets = new Map(); // sessionId -> Set<ticket>
+// 12/2026 FIX: upsert hech qayerdan chaqirilmasdi — proyektor havolasi
+// `?t=` bo'lmasa /play'ga redirect bo'lib, "Proyektor" tugmasi umuman
+// ochilmasdi. Endi ticket endpoint orqali beriladi (TTL 2 daqiqa, one-time).
+const PROJECTOR_TICKET_TTL_MS = 2 * 60 * 1000;
+const projectorTickets = new Map(); // sessionId -> Map<ticket, expiresAt>
 export function __testUpsertProjectorTicket(sessionId, ticket) { upsertProjectorTicket(sessionId, ticket); }
 function upsertProjectorTicket(sessionId, ticket) {
-  if (!projectorTickets.has(sessionId)) projectorTickets.set(sessionId, new Set());
-  projectorTickets.get(sessionId).add(ticket);
+  const now = Date.now();
+  let set = projectorTickets.get(sessionId);
+  if (!set) { set = new Map(); projectorTickets.set(sessionId, set); }
+  for (const [t, exp] of set) if (!exp || exp <= now) set.delete(t); // eski ticketlarni tozalash
+  set.set(ticket, now + PROJECTOR_TICKET_TTL_MS);
+  if (projectorTickets.size > 5000) projectorTickets.delete(projectorTickets.keys().next().value);
 }
 async function redeemProjectorTicket(sessionId, ticket) {
-  if (!ticket || !projectorTickets.has(sessionId)) return false;
   const set = projectorTickets.get(sessionId);
-  if (!set.has(ticket)) return false;
+  if (!ticket || !set) return false;
+  const expiresAt = set.get(ticket);
+  if (!expiresAt) return false;
   set.delete(ticket); // one-time
   if (set.size === 0) projectorTickets.delete(sessionId);
-  return true;
+  return expiresAt > Date.now();
+}
+/** Sessiya staff'i (owner/co-host/moderator) — proyektorni login bilan ham ochish mumkin. */
+async function isSessionStaff(req, sessionId) {
+  const u = req.session?.user;
+  if (!u) return false;
+  const actorId = `user:${u.safeKey || u.username}`;
+  const role = await getRole(sessionId, actorId).catch(() => null);
+  return !!role && ['owner', 'co_host', 'moderator'].includes(role.role);
 }
 
 // ═══════════════════════════════════════════════════════════

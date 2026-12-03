@@ -239,7 +239,9 @@ export async function sendEmail(msg, deps = {}) {
       // AUTH D-32 §08: cost tracking (fail-soft) — provider muvaffaqiyatli
       recordEmailCost({ provider, count: 1 }).catch(() => {});
       recordProviderResult(true); // failover window reset / auto-recovery
-      return { ok: true, messageId, provider, attempts: attempt };
+      // 12/2026: mock transport hech qaerga yubormaydi — chaqiruvchi "yuborildi"
+      // deb hisoblamasligi uchun ochiq bayroq qaytaramiz (admin UI haqiqatni ko'rsin).
+      return { ok: true, messageId, provider, attempts: attempt, simulated: provider === 'mock' };
     } catch (err) {
       lastErr = err;
       if (attempt < RETRY_DELAYS_MS.length) {
@@ -280,7 +282,7 @@ export async function sendEmail(msg, deps = {}) {
         }).catch(() => {});
         recordEmailCost({ provider: secondary, count: 1 }).catch(() => {});
         recordProviderResult(true); // secondary muvaffaqiyat — recovery
-        return { ok: true, messageId: sres.messageId, provider: secondary, attempts: RETRY_DELAYS_MS.length + 1, failedOver: true };
+        return { ok: true, messageId: sres.messageId, provider: secondary, attempts: RETRY_DELAYS_MS.length + 1, failedOver: true, simulated: secondary === 'mock' };
       } catch (err2) {
         lastErr = err2;
       }

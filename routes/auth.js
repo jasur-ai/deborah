@@ -2977,15 +2977,15 @@ router.post('/api/admin/reauth', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // AUTH A-22 — Parol o'zgartirish (NIST SP 800-63B + HIBP)
 // ═══════════════════════════════════════════════════════════════
-// 1) Joriy parol verify SHART (OWASP abuse case — sessiya o'g'irlansa ham
-//    parolni bilmasdan o'zgartirib bo'lmaydi).
+// 1) Joriy parol verify — 12/2026 dan talab qilinmaydi (pastdagi izoh).
 // 2) Reuse: yangi parol eski bilan bir xil bo'lmasin.
-// 3) NIST dynamic min (user.twofa_enabled → 8, aks holda 15) + max 128.
+// 3) Parol siyosati (evaluatePassword) + max 128.
 // 4) HIBP breach check (k-anonymity).
 // 5) Yangi argon2id hash + password_updated_at (eski sessiyalar bekor).
-// 12/2026 TEMP (user so'rovi): admin roli uchun parolni eski parolsiz
-// almashtirishga vaqtincha ruxsat. Qaytarish uchun `false` qilish yetarli.
-const ADMIN_PW_CHANGE_WITHOUT_CURRENT = true;
+// 12/2026 (user qarori): barcha rollar uchun parolni eski parolsiz almashtirish.
+// Himoya qatlamlari saqlanadi: sessiya + CSRF + low-risk + reuse + NIST siyosat
+// + HIBP breach check + boshqa sessiyalarni revoke qilish.
+const PW_CHANGE_WITHOUT_CURRENT = true;
 
 router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res) => {
   try {
@@ -3002,24 +3002,25 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
     const userData = snap.val() || {};
     if (!userData.password) return res.status(404).json({ ok: false, error: 'not-found' });
 
-    const isAdminRole = userData.role === 'admin' || req.session.user?.role === 'admin';
-    const skipCurrent = ADMIN_PW_CHANGE_WITHOUT_CURRENT && isAdminRole;
-    if (!currentPassword && !skipCurrent) {
+    // 1) Joriy parol verify — 12/2026 dan barcha rollar uchun talab qilinmaydi
+    // (foydalanuvchi qarori). `currentPassword` yuborilsa ham tekshirilmaydi.
+    const skipCurrent = PW_CHANGE_WITHOUT_CURRENT;
+    if (!skipCurrent && !currentPassword) {
       return res.status(400).json({ ok: false, error: 'required' });
     }
-
-    // 1) Joriy parol verify (admin uchun vaqtincha o'tkazib yuboriladi)
-    const currentOk = skipCurrent ? true : await verifyPassword(currentPassword, userData.password);
-    if (!currentOk) {
-      audit({
-        action: AUDIT_ACTIONS.PASSWORD_CHANGE,
-        outcome: 'failed',
-        resourceType: 'user',
-        details: { reason: 'current-password' },
-        ipAddress: req.ip,
-        userAgent: req.headers['user-agent'],
-      }).catch(() => {});
-      return res.status(403).json({ ok: false, error: 'current-password' });
+    if (!skipCurrent) {
+      const currentOk = await verifyPassword(currentPassword, userData.password);
+      if (!currentOk) {
+        audit({
+          action: AUDIT_ACTIONS.PASSWORD_CHANGE,
+          outcome: 'failed',
+          resourceType: 'user',
+          details: { reason: 'current-password' },
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent'],
+        }).catch(() => {});
+        return res.status(403).json({ ok: false, error: 'current-password' });
+      }
     }
 
     // 2) Reuse: yangi parol eski bilan bir xil bo'lmasin

@@ -31,7 +31,7 @@
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'CSRF-Token': CSRF,
+        'X-CSRF-Token': CSRF,
       },
       body: JSON.stringify(body || {}),
     });
@@ -193,7 +193,7 @@
   async function loadAll() {
     try {
       const res = await fetch(`/api/cast/quality/${sessionId}/findings`, {
-        headers: { 'CSRF-Token': CSRF },
+        headers: { 'X-CSRF-Token': CSRF },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.ok === false) throw new Error((data.error && data.error.message) || 'Xatolik');
