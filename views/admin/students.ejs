@@ -5,6 +5,36 @@
   <link rel="stylesheet" href="/css/admin.css?v=nv4">
   <link rel="stylesheet" href="/design/admin-command.css">
   <link rel="stylesheet" href="/css/admin-mono.css?v=2">
+  <style>
+    /* ── Guruh qo'shish (Excel / qo'lda) ───────────────────────────── */
+    .gi-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--deborah-semantic-color-border-default);border-radius:12px;padding:22px 16px;text-align:center;cursor:pointer;transition:border-color .18s,background .18s;min-height:132px;}
+    .gi-drop:hover,.gi-drop:focus-visible,.gi-drop.is-drag{border-color:var(--deborah-semantic-color-action-primary);background:rgba(37,99,235,.06);outline:none;}
+    .gi-drop-ico{color:var(--deborah-semantic-color-text-muted);line-height:0;}
+    .gi-drop.is-drag .gi-drop-ico{color:var(--deborah-semantic-color-action-primary);}
+    .gi-drop-title{font-weight:700;font-size:.86rem;}
+    .gi-drop-sub{font-size:.74rem;color:var(--deborah-semantic-color-text-muted);}
+    .gi-import{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:stretch;margin-bottom:14px;}
+    @media(max-width:760px){.gi-import{grid-template-columns:1fr;}}
+    .gi-side{display:flex;flex-direction:column;gap:8px;justify-content:center;border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:14px 16px;}
+    .gi-side p{margin:0;font-size:.76rem;line-height:1.45;color:var(--deborah-semantic-color-text-muted);}
+    .gi-side code{font-size:.73rem;background:rgba(127,127,127,.12);padding:1px 5px;border-radius:5px;}
+    .gi-rows-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:16px 0 8px;}
+    .gi-rows-title{font-weight:700;font-size:.85rem;}
+    .gi-table{width:100%;border-collapse:collapse;font-size:.8rem;}
+    .gi-table th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:var(--deborah-semantic-color-text-muted);font-weight:700;padding:6px 6px;border-bottom:1px solid var(--deborah-semantic-color-border-default);white-space:nowrap;}
+    .gi-table td{padding:5px 6px;border-bottom:1px solid var(--deborah-semantic-color-border-default);vertical-align:middle;}
+    .gi-table td.gi-num{width:28px;color:var(--deborah-semantic-color-text-muted);font-variant-numeric:tabular-nums;}
+    .gi-table td.gi-act{width:42px;text-align:right;}
+    .gi-table .inp{min-height:36px !important;padding:4px 8px !important;font-size:.8rem !important;width:100%;min-width:88px;}
+    .gi-table tr.is-invalid .inp{border-color:#dc2626;}
+    .gi-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;}
+    .gi-status{font-size:.8rem;margin-top:10px;padding:8px 12px;border-radius:9px;display:none;}
+    .gi-status.ok{display:block;background:rgba(22,163,74,.1);color:#15803d;border:1px solid rgba(22,163,74,.3);}
+    .gi-status.err{display:block;background:rgba(220,38,38,.1);color:#b91c1c;border:1px solid rgba(220,38,38,.3);}
+    .gi-status.info{display:block;background:rgba(127,127,127,.1);color:inherit;border:1px solid var(--deborah-semantic-color-border-default);}
+    html[data-theme="dark"] .gi-status.ok{color:#4ade80;}
+    html[data-theme="dark"] .gi-status.err{color:#f87171;}
+  </style>
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content →</a>
@@ -47,10 +77,88 @@
 
       <div id="admin-alert" class="msg" role="alert" aria-live="assertive" style="display:none"></div>
 
+      <!-- Guruh qo'shish: Excel import + qo'lda kiritish -->
+      <div class="admin-card" style="margin-bottom:18px">
+        <div class="admin-card-head">
+          <h2 class="admin-card-title"><%- icon('users', 16) %> Guruh qo'shish (Excel yoki qo'lda)</h2>
+        </div>
+        <div class="admin-card-body">
+          <div class="gi-import">
+            <div class="gi-drop" id="gi-drop" role="button" tabindex="0" aria-label="Excel faylni tanlash yoki shu yerga tashlash">
+              <span class="gi-drop-ico"><%- icon('upload', 22) %></span>
+              <span class="gi-drop-title">Excel faylni shu yerga tashlang</span>
+              <span class="gi-drop-sub">yoki bosib qurilmadan tanlang — .xlsx / .xls</span>
+              <input type="file" id="gi-file" accept=".xlsx,.xls" hidden>
+            </div>
+            <div class="gi-side">
+              <p><b>Ustunlar tartibi:</b> <code>Ism</code> · <code>Familiya</code> · <code>Kurs</code> · <code>Yo'nalish</code> · <code>Guruh</code></p>
+              <p>Shablonda 5 ta namuna talaba bor — ustiga yozib, qayta yuklang.</p>
+              <div>
+                <button type="button" class="btn" id="gi-template" style="min-height:40px"><%- icon('download', 14) %> Shablonni yuklab olish</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="gi-status" class="gi-status" role="status" aria-live="polite"></div>
+
+          <form id="group-form" autocomplete="off">
+            <div class="admin-grid admin-grid-3" style="gap:12px">
+              <div class="admin-fld">
+                <label class="admin-label" for="gi-title">Guruh nomi</label>
+                <input type="text" id="gi-title" name="title" class="inp" placeholder="Misol: 21-B">
+              </div>
+              <div class="admin-fld">
+                <label class="admin-label" for="gi-kurs">Kurs</label>
+                <input type="text" id="gi-kurs" name="kurs" class="inp" placeholder="Misol: 2">
+              </div>
+              <div class="admin-fld">
+                <label class="admin-label" for="gi-yonalish">Yo'nalish</label>
+                <input type="text" id="gi-yonalish" name="yonalish" class="inp" placeholder="Misol: Kompyuter muhandisligi">
+              </div>
+              <div class="admin-fld">
+                <label class="admin-label" for="gi-teacher">O'qituvchi</label>
+                <select id="gi-teacher" name="teacherId" class="inp">
+                  <option value="">Biriktirilmagan</option>
+                  <% (teachers || []).forEach((t) => { %>
+                  <option value="<%= t.id %>"><%= t.name %></option>
+                  <% }); %>
+                </select>
+              </div>
+            </div>
+
+            <div class="gi-rows-head">
+              <span class="gi-rows-title">Talabalar ro'yxati <span class="text-muted" id="gi-count"></span></span>
+              <span class="text-muted" style="font-size:.74rem">Bo'sh qatorlar saqlanmaydi</span>
+            </div>
+            <div class="table-wrap">
+              <table class="gi-table">
+                <thead><tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Ism</th>
+                  <th scope="col">Familiya</th>
+                  <th scope="col">Kurs</th>
+                  <th scope="col">Yo'nalish</th>
+                  <th scope="col">Guruh</th>
+                  <th scope="col"><span class="sr-only">O'chirish</span></th>
+                </tr></thead>
+                <tbody id="gi-rows"></tbody>
+              </table>
+            </div>
+
+            <div class="gi-actions">
+              <button type="button" class="btn" id="gi-add-row" style="min-height:42px"><%- icon('plus', 14) %> Qator qo'shish</button>
+              <button type="button" class="btn btn-quiet" id="gi-clear" style="min-height:42px"><%- icon('x', 14) %> Tozalash</button>
+              <span style="flex:1"></span>
+              <button type="submit" class="btn btn-primary" id="gi-save" style="min-height:44px"><%- icon('check', 14) %> Guruhni saqlash</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
       <!-- Yangi talaba qo'shish forma -->
       <div class="admin-card" style="margin-bottom:18px">
         <div class="admin-card-head">
-          <h2 class="admin-card-title"><%- icon('userPlus', 16) %> Yangi talaba qo'shish</h2>
+          <h2 class="admin-card-title"><%- icon('plus', 16) %> Yangi talaba qo'shish</h2>
         </div>
         <div class="admin-card-body">
           <form id="add-student-form" class="admin-grid admin-grid-3" style="gap:12px">
@@ -61,6 +169,10 @@
             <div class="admin-fld">
               <label class="admin-label" for="s-familiya">Familiya</label>
               <input type="text" id="s-familiya" name="familiya" class="inp" placeholder="Familiya" required autocomplete="family-name">
+            </div>
+            <div class="admin-fld">
+              <label class="admin-label" for="s-kurs">Kurs</label>
+              <input type="text" id="s-kurs" name="kurs" class="inp" placeholder="Misol: 2">
             </div>
             <div class="admin-fld">
               <label class="admin-label" for="s-guruh">Guruh</label>
@@ -80,7 +192,7 @@
               </select>
             </div>
             <div class="admin-fld" style="grid-column: span 3; display:flex; align-items:flex-end">
-              <button type="submit" class="btn btn-primary" id="btn-add-student" style="min-height:44px"><%- icon('userPlus', 14) %> Talaba qo'shish</button>
+              <button type="submit" class="btn btn-primary" id="btn-add-student" style="min-height:44px"><%- icon('plus', 14) %> Talaba qo'shish</button>
             </div>
           </form>
           <div id="add-student-err" class="err-text" style="display:none;margin-top:8px"></div>
@@ -91,7 +203,7 @@
       <div class="admin-card">
         <div class="admin-card-head" style="display:flex;justify-content:space-between;align-items:center">
           <h2 class="admin-card-title"><%- icon('list', 16) %> Barcha talabalar</h2>
-          <button type="button" class="btn" onclick="location.reload()" style="min-height:44px"><%- icon('refreshCw', 14) %> Yangilash</button>
+          <button type="button" class="btn" onclick="location.reload()" style="min-height:44px"><%- icon('refresh', 14) %> Yangilash</button>
         </div>
         <div class="admin-card-body">
           <% if (typeof error !== 'undefined' && error) { %>
@@ -104,6 +216,7 @@
               <th scope="col">#</th>
               <th scope="col">Ism</th>
               <th scope="col">Familiya</th>
+              <th scope="col">Kurs</th>
               <th scope="col">Guruh</th>
               <th scope="col">Yonalish</th>
               <th scope="col">Guruh ID</th>
@@ -115,12 +228,13 @@
                 <td><%= idx++ %></td>
                 <td><%= s.ism || '-' %></td>
                 <td><%= s.familiya || '-' %></td>
+                <td><%= s.kurs || '-' %></td>
                 <td><%= s.guruh || '-' %></td>
                 <td><%= s.yonalish || '-' %></td>
                 <td><span class="badge badge-secondary"><%= s.group_id || '-' %></span></td>
                 <td class="dt-actions">
-                  <button type="button" class="btn btn-sm" onclick="moveStudent('<%= s.id %>')" title="Guruhga biriktirish"><%- icon('shuffle', 12) %> Biriktirish</button>
-                  <button type="button" class="btn btn-sm btn-danger" onclick="deleteStudent('<%= s.id %>', '<%= s.ism %> <%= s.familiya %>')" title="O'chirish"><%- icon('trash2', 12) %></button>
+                  <button type="button" class="btn btn-sm" onclick="moveStudent('<%= s.id %>')" title="Guruhga biriktirish"><%- icon('arrowRight', 12) %> Biriktirish</button>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="deleteStudent('<%= s.id %>', '<%= s.ism %> <%= s.familiya %>')" title="O'chirish"><%- icon('trash', 12) %></button>
                 </td>
               </tr>
               <% }); %>
@@ -158,7 +272,313 @@
   </div>
 
   <input type="hidden" id="csrf-token" value="<%= csrfToken %>">
+  <script src="/js/vendor/xlsx.full.min.js" defer></script>
   <script>
+    /* ── Guruh qo'shish: Excel import + qo'lda qatorlar ─────────────── */
+    (function () {
+      const COLS = ['ism', 'familiya', 'kurs', 'yonalish', 'guruh'];
+      const TEMPLATE_HEADERS = ['Ism', 'Familiya', 'Kurs', "Yo'nalish", 'Guruh'];
+      const TEMPLATE_ROWS = [
+        ['Ali', 'Valiyev', '1', 'Kompyuter muhandisligi', '21-B'],
+        ['Malika', 'Karimova', '1', 'Kompyuter muhandisligi', '21-B'],
+        ['Jasur', 'Toshmatov', '1', 'Kompyuter muhandisligi', '21-B'],
+        ['Nilufar', 'Rahimova', '1', 'Kompyuter muhandisligi', '21-B'],
+        ['Sardor', 'Yusupov', '1', 'Kompyuter muhandisligi', '21-B'],
+      ];
+      const MIN_ROWS = 5;
+
+      const rowsBody = document.getElementById('gi-rows');
+      const statusEl = document.getElementById('gi-status');
+      const countEl = document.getElementById('gi-count');
+      const dropEl = document.getElementById('gi-drop');
+      const fileEl = document.getElementById('gi-file');
+      const titleEl = document.getElementById('gi-title');
+      const kursEl = document.getElementById('gi-kurs');
+      const yonalishEl = document.getElementById('gi-yonalish');
+      const saveBtn = document.getElementById('gi-save');
+      const formEl = document.getElementById('group-form');
+      if (!rowsBody || !dropEl) return;
+
+      function csrf() {
+        const el = document.getElementById('csrf-token');
+        return el ? el.value : '';
+      }
+
+      function showStatus(kind, text) {
+        statusEl.className = 'gi-status ' + kind;
+        statusEl.textContent = text;
+      }
+
+      function clearStatus() {
+        statusEl.className = 'gi-status';
+        statusEl.textContent = '';
+      }
+
+      function addRow(data) {
+        const tr = document.createElement('tr');
+        const num = document.createElement('td');
+        num.className = 'gi-num';
+        tr.appendChild(num);
+
+        COLS.forEach((col) => {
+          const td = document.createElement('td');
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'inp';
+          input.dataset.col = col;
+          input.value = (data && data[col]) || '';
+          input.setAttribute('aria-label', TEMPLATE_HEADERS[COLS.indexOf(col)] + ' qatori ' + (rowsBody.children.length + 1));
+          input.addEventListener('input', () => tr.classList.remove('is-invalid'));
+          td.appendChild(input);
+          tr.appendChild(td);
+        });
+
+        const act = document.createElement('td');
+        act.className = 'gi-act';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-sm btn-danger';
+        del.title = "Qatorni o'chirish";
+        del.setAttribute('aria-label', "Qatorni o'chirish");
+        del.textContent = '\u00d7';
+        del.addEventListener('click', () => {
+          tr.remove();
+          if (!rowsBody.children.length) addRow();
+          refresh();
+        });
+        act.appendChild(del);
+        tr.appendChild(act);
+
+        rowsBody.appendChild(tr);
+        refresh();
+        return tr;
+      }
+
+      function refresh() {
+        Array.from(rowsBody.children).forEach((tr, i) => {
+          tr.firstChild.textContent = String(i + 1);
+        });
+        countEl.textContent = `(${rowsBody.children.length} qator)`;
+      }
+
+      function ensureMinRows() {
+        while (rowsBody.children.length < MIN_ROWS) addRow();
+        refresh();
+      }
+
+      function readRows() {
+        return Array.from(rowsBody.children).map((tr) => {
+          const row = {};
+          COLS.forEach((col) => {
+            const input = tr.querySelector(`input[data-col="${col}"]`);
+            row[col] = input ? input.value.trim() : '';
+          });
+          return row;
+        });
+      }
+
+      function setRows(list) {
+        rowsBody.innerHTML = '';
+        list.forEach((row) => addRow(row));
+        ensureMinRows();
+      }
+
+      /* ── Shablon ── */
+      document.getElementById('gi-template').addEventListener('click', () => {
+        if (!window.XLSX) {
+          showStatus('err', 'XLSX kutubxonasi yuklanmadi. Sahifani yangilab qayta urinib ko\'ring.');
+          return;
+        }
+        const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, ...TEMPLATE_ROWS]);
+        ws['!cols'] = [{ wch: 16 }, { wch: 18 }, { wch: 8 }, { wch: 30 }, { wch: 14 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Talabalar');
+        XLSX.writeFile(wb, 'deborah-guruh-shabloni.xlsx');
+        showStatus('info', 'Shablon yuklab olindi. Ustunlarni to\'ldirib, faylni shu yerga tashlang.');
+      });
+
+      /* ── Excel import ── */
+      const HEADER_KEYS = ['ism', 'ismi', 'name', 'familiya', 'familiyasi', 'fam', 'surname', 'lastname', 'kurs', 'course', 'yonalish', "yo'nalish", 'direction', 'guruh', 'group'];
+
+      function isHeaderRow(row) {
+        const cells = (row || []).slice(0, 5).map((v) => String(v == null ? '' : v).trim().toLowerCase());
+        const hits = cells.filter((v) => HEADER_KEYS.includes(v)).length;
+        return hits >= 2;
+      }
+
+      function parseWorkbook(buffer) {
+        const wb = XLSX.read(buffer, { type: 'array', cellFormula: false, cellHTML: false, cellNF: false });
+        const sheetName = wb.SheetNames && wb.SheetNames[0];
+        if (!sheetName) throw new Error('Faylda varaq topilmadi');
+        let rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '', blankrows: false, raw: false });
+        if (rows.length && isHeaderRow(rows[0])) rows = rows.slice(1);
+        return rows
+          .map((r) => ({
+            ism: String(r[0] == null ? '' : r[0]).trim(),
+            familiya: String(r[1] == null ? '' : r[1]).trim(),
+            kurs: String(r[2] == null ? '' : r[2]).trim(),
+            yonalish: String(r[3] == null ? '' : r[3]).trim(),
+            guruh: String(r[4] == null ? '' : r[4]).trim(),
+          }))
+          .filter((r) => r.ism || r.familiya || r.kurs || r.yonalish || r.guruh);
+      }
+
+      function handleFile(file) {
+        if (!file) return;
+        if (!/\.(xlsx|xls)$/i.test(file.name || '')) {
+          showStatus('err', 'Faqat .xlsx yoki .xls fayl qabul qilinadi.');
+          return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          showStatus('err', 'Fayl hajmi 10 MB dan oshmasin.');
+          return;
+        }
+        if (!window.XLSX) {
+          showStatus('err', 'XLSX kutubxonasi yuklanmadi. Sahifani yangilab qayta urinib ko\'ring.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => showStatus('err', 'Faylni o\'qishda xatolik yuz berdi.');
+        reader.onload = (ev) => {
+          try {
+            const parsed = parseWorkbook(ev.target.result);
+            if (!parsed.length) {
+              showStatus('err', 'Faylda talaba qatorlari topilmadi. Shablon ustunlarini tekshiring.');
+              return;
+            }
+            const incomplete = parsed.filter((r) => !r.ism || !r.familiya).length;
+            setRows(parsed);
+            const first = parsed[0];
+            if (!titleEl.value.trim() && first.guruh) titleEl.value = first.guruh;
+            if (!kursEl.value.trim() && first.kurs) kursEl.value = first.kurs;
+            if (!yonalishEl.value.trim() && first.yonalish) yonalishEl.value = first.yonalish;
+            showStatus(
+              'ok',
+              `${parsed.length} ta qator o'qildi` +
+                (incomplete ? ` — ${incomplete} qatorda ism yoki familiya yo'q, ular saqlanmaydi.` : '. Tekshirib, «Guruhni saqlash» ni bosing.')
+            );
+          } catch (err) {
+            showStatus('err', 'Faylni o\'qib bo\'lmadi: ' + err.message);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      dropEl.addEventListener('click', () => fileEl.click());
+      dropEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileEl.click();
+        }
+      });
+      fileEl.addEventListener('change', () => {
+        handleFile(fileEl.files && fileEl.files[0]);
+        fileEl.value = '';
+      });
+      ['dragenter', 'dragover'].forEach((evt) =>
+        dropEl.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropEl.classList.add('is-drag');
+        })
+      );
+      ['dragleave', 'dragend'].forEach((evt) =>
+        dropEl.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropEl.classList.remove('is-drag');
+        })
+      );
+      dropEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropEl.classList.remove('is-drag');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        handleFile(file);
+      });
+
+      document.getElementById('gi-add-row').addEventListener('click', () => addRow());
+      document.getElementById('gi-clear').addEventListener('click', () => {
+        rowsBody.innerHTML = '';
+        ensureMinRows();
+        clearStatus();
+      });
+
+      /* ── Saqlash ── */
+      formEl.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const rows = readRows().filter((r) => r.ism || r.familiya || r.kurs || r.yonalish || r.guruh);
+        const invalid = [];
+        Array.from(rowsBody.children).forEach((tr, i) => {
+          const ism = tr.querySelector('input[data-col="ism"]').value.trim();
+          const familiya = tr.querySelector('input[data-col="familiya"]').value.trim();
+          const empty = !ism && !familiya && !tr.querySelector('input[data-col="kurs"]').value.trim();
+          if (!empty && (!ism || !familiya)) {
+            invalid.push(i + 1);
+            tr.classList.add('is-invalid');
+          }
+        });
+        if (invalid.length) {
+          showStatus('err', `Qator(lar)da ism yoki familiya yetishmayapti: ${invalid.join(', ')}.`);
+          return;
+        }
+        if (!rows.length) {
+          showStatus('err', 'Kamida bitta talaba qatorini to\'ldiring.');
+          return;
+        }
+        if (!titleEl.value.trim() && !rows[0].guruh) {
+          showStatus('err', 'Guruh nomini kiriting.');
+          titleEl.focus();
+          return;
+        }
+        saveBtn.disabled = true;
+        const oldLabel = saveBtn.innerHTML;
+        saveBtn.textContent = 'Saqlanmoqda…';
+        clearStatus();
+        try {
+          const res = await fetch('/admin/api/groups/bulk', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+            body: JSON.stringify({
+              title: titleEl.value.trim(),
+              kurs: kursEl.value.trim(),
+              yonalish: yonalishEl.value.trim(),
+              teacherId: document.getElementById('gi-teacher').value,
+              students: rows.map((r) => ({
+                ism: r.ism,
+                familiya: r.familiya,
+                kurs: r.kurs || kursEl.value.trim(),
+                yonalish: r.yonalish || yonalishEl.value.trim(),
+                guruh: r.guruh || titleEl.value.trim(),
+              })),
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) {
+            showStatus(
+              'ok',
+              `Guruh yaratildi: ${titleEl.value.trim() || json.groupId} — ${json.created} ta talaba qo'shildi.` +
+                (json.skipped && json.skipped.length ? ` (${json.skipped.length} qator o'tkazib yuborildi)` : '')
+            );
+            setTimeout(() => location.reload(), 900);
+            return;
+          }
+          if (json.error === 'mfa_stepup_required') {
+            showStatus('err', json.message || 'Xavfsizlik tasdig\'i kerak.');
+          } else {
+            showStatus('err', json.error || 'Saqlashda xatolik yuz berdi.');
+          }
+        } catch (err) {
+          showStatus('err', 'Tarmoq xatosi: ' + err.message);
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = oldLabel;
+        }
+      });
+
+      ensureMinRows();
+    })();
+
     // Global student id for move modal
     let __moveStudentId = null;
 

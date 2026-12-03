@@ -55,13 +55,14 @@ router.get('/students', async (req, res) => {
 // ── POST /admin/api/students — Yangi talaba qo'shish ──
 router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
   try {
-    const { ism, familiya, guruh, yonalish, group_id } = req.body;
+    const { ism, familiya, guruh, yonalish, kurs, group_id } = req.body;
     if (!ism || !familiya) return res.status(400).json({ error: 'Ism va familiya majburiy' });
 
     const studentKey = safeKey(`${ism}_${familiya}_${Date.now()}`);
     await fb.set(`students/${studentKey}`, {
       ism,
       familiya,
+      kurs: kurs || '',
       guruh: guruh || '',
       yonalish: yonalish || '',
       group_id: group_id || '',
@@ -73,7 +74,7 @@ router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
       action: AUDIT_ACTIONS.STUDENT_ADDED,
       outcome: 'success',
       actorId: req.session.admin?.username || 'admin',
-      details: { studentId: studentKey, ism, familiya, guruh, yonalish, group_id },
+      details: { studentId: studentKey, ism, familiya, kurs, guruh, yonalish, group_id },
     });
 
     res.json({ success: true, studentId: studentKey });
@@ -137,6 +138,100 @@ router.post('/api/groups', requireAdminMfaStepUp, async (req, res) => {
       details: { action: 'group:create', groupId: groupKey, title, teacherId },
     });
     res.json({ success: true, groupId: groupKey });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /admin/api/groups/bulk — Guruh + talabalarni birga yaratish (Excel/qo'lda) ──
+const BULK_MAX_STUDENTS = 500;
+const BULK_FIELD_LIMITS = { ism: 80, familiya: 80, kurs: 30, yonalish: 160, guruh: 80 };
+
+function cleanField(value, max) {
+  return String(value == null ? '' : value).trim().replace(/\s+/g, ' ').slice(0, max);
+}
+
+router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const rawStudents = Array.isArray(body.students) ? body.students : null;
+    if (!rawStudents) return res.status(400).json({ error: "Talabalar ro'yxati yuborilmadi" });
+    if (rawStudents.length > BULK_MAX_STUDENTS) {
+      return res.status(400).json({ error: `Bir guruhga ${BULK_MAX_STUDENTS} tadan ortiq talaba qo'shib bo'lmaydi` });
+    }
+
+    const fallbackKurs = cleanField(body.kurs, BULK_FIELD_LIMITS.kurs);
+    const fallbackYonalish = cleanField(body.yonalish, BULK_FIELD_LIMITS.yonalish);
+    const fallbackGuruh = cleanField(body.guruh, BULK_FIELD_LIMITS.guruh) || cleanField(body.title, BULK_FIELD_LIMITS.guruh);
+
+    const students = [];
+    const skipped = [];
+    rawStudents.forEach((row, index) => {
+      const ism = cleanField(row?.ism, BULK_FIELD_LIMITS.ism);
+      const familiya = cleanField(row?.familiya, BULK_FIELD_LIMITS.familiya);
+      if (!ism && !familiya) return; // bo'sh qator — e'tiborsiz
+      if (!ism || !familiya) {
+        skipped.push({ row: index + 1, reason: 'ism_va_familiya_majburiy' });
+        return;
+      }
+      students.push({
+        ism,
+        familiya,
+        kurs: cleanField(row?.kurs, BULK_FIELD_LIMITS.kurs) || fallbackKurs,
+        yonalish: cleanField(row?.yonalish, BULK_FIELD_LIMITS.yonalish) || fallbackYonalish,
+        guruh: cleanField(row?.guruh, BULK_FIELD_LIMITS.guruh) || fallbackGuruh || cleanField(body.title, BULK_FIELD_LIMITS.guruh),
+      });
+    });
+
+    if (!students.length) {
+      return res.status(400).json({ error: "Kamida bitta to'liq talaba qatori kerak (ism va familiya)", skipped });
+    }
+
+    const title = cleanField(body.title, BULK_FIELD_LIMITS.guruh) || students[0].guruh;
+    if (!title) return res.status(400).json({ error: 'Guruh nomi majburiy' });
+
+    const actor = req.session.admin?.username || 'admin';
+    const groupKey = safeKey(`group_${title}_${Date.now()}`);
+    await fb.set(`groups/${groupKey}`, {
+      title,
+      kurs: fallbackKurs || students[0].kurs || '',
+      yonalish: fallbackYonalish || students[0].yonalish || '',
+      teacherId: body.teacherId || '',
+      description: cleanField(body.description, 500),
+      studentCount: students.length,
+      created_at: Date.now(),
+      created_by: actor,
+    });
+
+    const stamp = Date.now();
+    // Kichik partiyalarda yozamiz — 500 talabada ham ulanishni bo'g'maymiz
+    for (let start = 0; start < students.length; start += 25) {
+      const chunk = students.slice(start, start + 25);
+      await Promise.all(
+        chunk.map((s, offset) => {
+          const studentKey = safeKey(`${s.ism}_${s.familiya}_${stamp}_${start + offset}`);
+          return fb.set(`students/${studentKey}`, {
+            ism: s.ism,
+            familiya: s.familiya,
+            kurs: s.kurs,
+            guruh: s.guruh || title,
+            yonalish: s.yonalish,
+            group_id: groupKey,
+            created_at: stamp,
+            created_by: actor,
+          });
+        }),
+      );
+    }
+
+    await logAuthEvent({
+      action: AUDIT_ACTIONS.STUDENT_ADDED,
+      outcome: 'success',
+      actorId: actor,
+      details: { action: 'group:bulk_create', groupId: groupKey, title, count: students.length, skipped: skipped.length },
+    });
+
+    res.json({ success: true, groupId: groupKey, created: students.length, skipped });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
