@@ -32,7 +32,9 @@
         var msg = document.getElementById('pw-msg');
         var currentPassword = document.getElementById('pw-current').value;
         var newPassword = document.getElementById('pw-new').value;
-        if (!currentPassword || !newPassword) {
+        // 12/2026 TEMP: admin uchun joriy parol talab qilinmaydi
+        var isAdminPw = pwBtn.getAttribute('data-admin') === '1';
+        if ((!currentPassword && !isAdminPw) || !newPassword) {
           showMsg(msg, false, (copy.requiredMsg || "Ikkala maydon ham to'ldirilishi shart"));
           return;
         }

@@ -334,6 +334,9 @@
         // 12/2026: topN endi podiumShow payload'ida ham keladi (katta ekranda
         // shohsupa har doim to'liq bo'lsin); eski oqim uchun fallback saqlanadi.
         const entries = (data.topN && data.topN.entries) || (podiumTopN && podiumTopN.entries) || [];
+        // 12/2026: yakuniy natijalar sarlavhasi
+        const kick = $('proj-podium-kicker');
+        if (kick) kick.textContent = data.final ? 'Yakuniy natijalar' : t('podium.title');
         rows.textContent = '';
         if (!entries.length) {
           const li = document.createElement('li');
@@ -595,7 +598,7 @@
         $('proj-question').hidden = true;
         $('proj-reveal').hidden = true;
         $('proj-lobby').hidden = false;
-        $('proj-count').textContent = t('session.ended') !== 'session.ended' ? t('session.ended') : 'Sessiya tugadi';
+        $('proj-count').textContent = 'O‘yin tugadi';
         // STYLE S32.09: session complete — max 1 expressive celebration (reduced-motion skip)
         if (window.CastLeaderboard && $('proj-leaderboard')) {
           $('proj-leaderboard').hidden = false;

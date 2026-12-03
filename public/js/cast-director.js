@@ -741,8 +741,15 @@
         announce('Sessiya tugadi', true);
         $('dir-q-meta').textContent = 'Sessiya tugatildi';
         $('dir-q-text').textContent = 'Barcha ishtirokchilarga yakun yuborildi.';
+        showEndedOverlay(null);
         updateControls();
         break;
+      // 12/2026: yakuniy shohsupa — caster ekranida ham natijalar ko'rinadi
+      case 'cast:podiumShow': {
+        if (!data || !data.final) break;
+        showEndedOverlay(data.topN);
+        break;
+      }
       // C5-11 AI Co-host shadow (recommendation card)
       case 'cast:shadowSuggestion': {
         renderShadowSuggestion(data);
@@ -1629,6 +1636,10 @@
     try { await send('cast:lockLobby', { locked: true }); announce('Lobbi qulflandi'); } catch (e) { showCmdError(e); }
   });
 
+  // 12/2026: yakuniy natijalar oynasini yopish
+  const endedCloseBtn = $('dir-ended-close');
+  if (endedCloseBtn) endedCloseBtn.addEventListener('click', () => { $('dir-ended').hidden = true; });
+
   // End session — two-step confirmation
   $('btn-end-session').addEventListener('click', () => { $('end-modal').hidden = false; });
   $('btn-end-cancel').addEventListener('click', () => { $('end-modal').hidden = true; });
@@ -2232,6 +2243,27 @@
       box.appendChild(row);
     });
   }
+  // 12/2026: yakuniy natijalar oynasi (caster) — Top-N yoki faqat "tugadi"
+  function showEndedOverlay(topN) {
+    const ov = $('dir-ended');
+    if (!ov) return;
+    const rows = $('dir-ended-rows');
+    if (rows) {
+      rows.textContent = '';
+      const entries = (topN && Array.isArray(topN.entries)) ? topN.entries : [];
+      rows.hidden = entries.length === 0;
+      entries.forEach((e) => {
+        const li = document.createElement('li');
+        li.className = 'dir-ended-row';
+        li.innerHTML = '<span class="dir-ended-rank">' + escapeHtml(String(e.rank)) + '</span>' +
+          '<span class="dir-ended-name">' + escapeHtml(String(e.displayAlias || '—').slice(0, 28)) + '</span>' +
+          '<span class="dir-ended-score">' + escapeHtml(String(e.scoreDisplay || '')) + '</span>';
+        rows.appendChild(li);
+      });
+    }
+    ov.hidden = false;
+  }
+
   function renderTeamLeaderboard(data) {
     const box = $('#team-lb');
     if (!box) return;

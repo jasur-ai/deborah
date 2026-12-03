@@ -2982,13 +2982,17 @@ router.post('/api/admin/reauth', (req, res) => {
 // 3) NIST dynamic min (user.twofa_enabled → 8, aks holda 15) + max 128.
 // 4) HIBP breach check (k-anonymity).
 // 5) Yangi argon2id hash + password_updated_at (eski sessiyalar bekor).
+// 12/2026 TEMP (user so'rovi): admin roli uchun parolni eski parolsiz
+// almashtirishga vaqtincha ruxsat. Qaytarish uchun `false` qilish yetarli.
+const ADMIN_PW_CHANGE_WITHOUT_CURRENT = true;
+
 router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body || {};
     const userKey = req.session.user?.safeKey;
 
     if (!userKey) return res.status(401).json({ ok: false, error: 'unauthorized' });
-    if (!currentPassword || !newPassword) {
+    if (!newPassword) {
       return res.status(400).json({ ok: false, error: 'required' });
     }
 
@@ -2997,8 +3001,14 @@ router.post('/api/password/change', requireAuth, requireLowRisk, async (req, res
     const userData = snap.val() || {};
     if (!userData.password) return res.status(404).json({ ok: false, error: 'not-found' });
 
-    // 1) Joriy parol verify
-    const currentOk = await verifyPassword(currentPassword, userData.password);
+    const isAdminRole = userData.role === 'admin' || req.session.user?.role === 'admin';
+    const skipCurrent = ADMIN_PW_CHANGE_WITHOUT_CURRENT && isAdminRole;
+    if (!currentPassword && !skipCurrent) {
+      return res.status(400).json({ ok: false, error: 'required' });
+    }
+
+    // 1) Joriy parol verify (admin uchun vaqtincha o'tkazib yuboriladi)
+    const currentOk = skipCurrent ? true : await verifyPassword(currentPassword, userData.password);
     if (!currentOk) {
       audit({
         action: AUDIT_ACTIONS.PASSWORD_CHANGE,

@@ -189,12 +189,15 @@
           <input class="verify-inp" id="pw-current" type="password" placeholder="<%= ac.currentPassword || 'Joriy parol' %>" autocomplete="current-password">
           <button type="button" class="pw-toggle" data-pw-toggle="pw-current" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button>
         </div>
+        <% if (user && user.role === 'admin') { %>
+        <div class="hint" style="font-size:.78rem;color:var(--deborah-semantic-color-text-muted)">Vaqtinchalik: admin uchun joriy parolni kiritish shart emas.</div>
+        <% } %>
         <div class="pw-wrap">
           <input class="verify-inp" id="pw-new" type="password" placeholder="<%= ac.newPassword || 'Yangi parol' %>" autocomplete="new-password">
           <button type="button" class="pw-toggle" data-pw-toggle="pw-new" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="verify-btn" id="pw-change-btn" type="button"><%- icon('check', 14) %> <%= ac.changePasswordBtn || 'Parolni o\'zgartirish' %></button>
+          <button class="verify-btn" id="pw-change-btn" type="button" data-admin="<%= user && user.role === 'admin' ? '1' : '0' %>"><%- icon('check', 14) %> <%= ac.changePasswordBtn || 'Parolni o\'zgartirish' %></button>
         </div>
         <div id="pw-msg" class="verdict" style="display:none"></div>
       </div>

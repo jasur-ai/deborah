@@ -38,6 +38,7 @@ import {
   setLobbyLock,
   resolveSessionByCode,
   listAnswersForQuestion,
+  endSession,
 } from '../services/cast/session-store.js';
 import { submitAnswer, getMyAnswerStatus } from '../services/cast/answer-service.js';
 // C3-16 Self-Paced Race
@@ -4358,6 +4359,9 @@ export function setupCastHandlers(io, socket) {
     const event = { type: 'cast:sessionEnded', payload: { endedAt: Date.now() }, serverAt: Date.now() };
     const next = applyEvent(state, event);
     const res = await commitEvent({ sessionId: cmd.sessionId, expectedRevision: cmd.expectedRevision, event, state: next });
+    // 12/2026: natijalar saqlanishi uchun meta'ga ended_at/status yoziladi
+    // (retention va natijalar ro'yxati shu maydonga tayanadi).
+    await endSession(cmd.sessionId, res.event.serverAt).catch(() => {});
 
     // C5-05 (item 10/11): oxirgi answer count'ni yuborib, coalescer'ni tozalaymiz
     const ac = answerCountCoalescers.get(cmd.sessionId);
@@ -4434,6 +4438,44 @@ export function setupCastHandlers(io, socket) {
     } catch (_) { /* non-critical */ }
 
     io.to(rooms(cmd.sessionId)).emit(CAST_EVENTS.SESSION_ENDED, { revision: res.revision, serverAt: res.event.serverAt });
+
+    // 12/2026 (user so'rovi): yakuniy shohsupa — o'yinchilar, katta ekran va
+    // caster ekrani bir xil natijani ko'radi. Har bir ishtirokchiga shaxsiy
+    // o'rin/ball, xonaga umumiy Top-N yuboriladi.
+    try {
+      const finalCfg = (await getConfig(cmd.sessionId).catch(() => null)) || {};
+      const finalLb = finalCfg.leaderboard || {};
+      const finalFreq = finalLb.frequency || CAST_LB_FREQUENCY.END_ONLY;
+      if (finalFreq !== CAST_LB_FREQUENCY.NEVER) {
+        const rankedFinal = buildLeaderboardFromStore(participants, scores);
+        const finalTopN = publicTopN(rankedFinal, {
+          topN: Math.max(1, Math.min(finalLb.topN || 5, 5)),
+          showExactScore: !!finalLb.showExactScore,
+        });
+        const finalAt = Date.now();
+        for (const entry of rankedFinal) {
+          const personal = personalProjection(rankedFinal, entry.participantId, 1);
+          if (!personal) continue;
+          io.to(trackedSocketsFor(entry.participantId)).emit('cast:podiumShow', {
+            questionId: state.questionId,
+            personal,
+            totalParticipants: rankedFinal.length,
+            final: true,
+            autoHoldMs: 0,
+            serverAt: finalAt,
+          });
+        }
+        io.to(rooms(cmd.sessionId)).emit('cast:podiumShow', {
+          questionId: state.questionId,
+          topN: finalTopN,
+          final: true,
+          autoHoldMs: 0,
+          serverAt: finalAt,
+        });
+      }
+    } catch (err) {
+      console.error('[Cast] final podium error:', err.message);
+    }
     ackSend({ ok: true, commandId: cmd.commandId, newRevision: res.revision });
   }
 

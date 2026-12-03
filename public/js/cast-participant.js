@@ -979,6 +979,16 @@
         const ov = $('part-podium');
         if (!ov) break;
         const pers = data.personal || podiumPersonal;
+        // 12/2026: yakuniy shohsupa — "O‘yin tugadi" sarlavhasi bilan qoladi
+        const kickerEl = $('part-podium-kicker');
+        const noteEl = $('part-podium-note');
+        if (data.final) {
+          if (kickerEl) kickerEl.textContent = 'O‘yin tugadi';
+          if (noteEl) noteEl.textContent = 'Natijalar saqlandi';
+        } else {
+          if (kickerEl) kickerEl.textContent = t('podium.title');
+          if (noteEl) noteEl.textContent = t('podium.note');
+        }
         $('part-podium-num').textContent = pers && typeof pers.rank === 'number' ? String(pers.rank) : '—';
         const word = $('part-podium-word');
         if (word) word.textContent = t('podium.place');
@@ -1252,8 +1262,8 @@
         if (spSyncInterval) { clearInterval(spSyncInterval); spSyncInterval = null; }
         show('part-reveal');
         $('part-reveal-emoji').textContent = '🏁';
-        $('part-reveal-title').textContent = 'Sessiya tugadi';
-        $('part-reveal-explanation').textContent = 'Rahmat!';
+        $('part-reveal-title').textContent = 'O‘yin tugadi';
+        $('part-reveal-explanation').textContent = 'Rahmat! Natijalar saqlandi.';
         $('part-continue').hidden = true;
         setState(STATE.ENDED);
         break;
