@@ -11,7 +11,7 @@
 
 // S34.07: cache version — design asset hash bilan boshqariladi.
 // Tokens.css o'zgarganda version avtomatik yangilanadi (stale CSS/new HTML mismatch oldini oladi).
-const CACHE_VERSION = 'v2.3.5-csrf-pw-fix';  // CSRF HTML kesh muammosini bartaraf etish + parol UX
+const CACHE_VERSION = 'v2.3.6-admin-unified';  // Unified admin UI + live email/CSRF fixes
 const STATIC_CACHE  = 'deborah-static-' + CACHE_VERSION;
 const PAGE_CACHE    = 'deborah-pages-' + CACHE_VERSION;
 const FONT_CACHE    = 'deborah-fonts-' + CACHE_VERSION;

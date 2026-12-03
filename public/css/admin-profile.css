@@ -4,45 +4,51 @@
  * Uslub: neytral fonlar, 1px chegara, soya/gradient/neon yo'q.
  */
 
-:root {
-  --ad-bg: #f5f6f7;
-  --ad-surface: #ffffff;
-  --ad-surface-2: #f3f4f6;
-  --ad-text: #14181f;
-  --ad-muted: #5b6472;
-  --ad-border: #e4e7eb;
-  --ad-border-strong: #cfd5dd;
-  --ad-accent: #111827;
+/* ═══════════════════════════════════════════════════════════════════════
+   Deborah — Admin Profile (Obsidian & Sky-Cyan, unified with Admin Panel)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root,
+[data-theme="dark"] {
+  --ad-bg: #111318;
+  --ad-surface: #1c202a;
+  --ad-surface-2: #151820;
+  --ad-text: #f1f5f9;
+  --ad-muted: #94a3b8;
+  --ad-border: rgba(255, 255, 255, .08);
+  --ad-border-strong: rgba(255, 255, 255, .16);
+  --ad-accent: #0284c7;
   --ad-accent-text: #ffffff;
-  --ad-accent-soft: #eceef1;
-  --ad-ok: #067647;
-  --ad-ok-soft: #ecfdf3;
-  --ad-warn: #b54708;
-  --ad-warn-soft: #fffaeb;
-  --ad-err: #b42318;
-  --ad-err-soft: #fef3f2;
-  --ad-radius: 10px;
-  color-scheme: light;
+  --ad-accent-soft: rgba(56, 189, 248, .16);
+  --ad-ok: #86efac;
+  --ad-ok-soft: rgba(34, 197, 94, .14);
+  --ad-warn: #fcd34d;
+  --ad-warn-soft: rgba(245, 158, 11, .14);
+  --ad-err: #fca5a5;
+  --ad-err-soft: rgba(239, 68, 68, .15);
+  --ad-radius: 16px;
+  color-scheme: dark;
 }
 
-[data-theme="dark"] {
-  --ad-bg: #0f1115;
-  --ad-surface: #161a20;
-  --ad-surface-2: #1c2129;
-  --ad-text: #e7eaf0;
-  --ad-muted: #98a2b3;
-  --ad-border: #262c36;
-  --ad-border-strong: #39414d;
-  --ad-accent: #e7eaf0;
-  --ad-accent-text: #11151a;
-  --ad-accent-soft: #232a34;
-  --ad-ok: #75e0a7;
-  --ad-ok-soft: #0f2a1d;
-  --ad-warn: #fdb022;
-  --ad-warn-soft: #2a1f0a;
-  --ad-err: #fda29b;
-  --ad-err-soft: #2a1210;
-  color-scheme: dark;
+[data-theme="light"] {
+  --ad-bg: #f1f5f9;
+  --ad-surface: #ffffff;
+  --ad-surface-2: #f8fafc;
+  --ad-text: #0f172a;
+  --ad-muted: #475569;
+  --ad-border: #e2e8f0;
+  --ad-border-strong: #cbd5e1;
+  --ad-accent: #0284c7;
+  --ad-accent-text: #ffffff;
+  --ad-accent-soft: rgba(2, 132, 199, .12);
+  --ad-ok: #166534;
+  --ad-ok-soft: #dcfce7;
+  --ad-warn: #92400e;
+  --ad-warn-soft: #fef3c7;
+  --ad-err: #991b1b;
+  --ad-err-soft: #fee2e2;
+  --ad-radius: 16px;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }

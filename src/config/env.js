@@ -184,12 +184,16 @@ const baseSchema = z.object({
     .transform((v) => v === 'true' || v === '1' || (v === undefined && process.env.NODE_ENV === 'production')),
   COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('lax'),
 
-  // ── Email (D-01: provider schema — mock|smtp|postmark) ──
-  EMAIL_PROVIDER: z.enum(['mock', 'smtp', 'postmark']).default('mock'),
+  // ── Email (D-01: provider schema — mock|smtp|postmark|brevo|resend|webhook) ──
+  EMAIL_PROVIDER: z.enum(['mock', 'smtp', 'postmark', 'brevo', 'resend', 'webhook']).default('mock'),
   EMAIL_FROM: z.string().default('Deborah <no-reply@deborah.uz>'),
   EMAIL_SENDING_DOMAIN: z.string().optional(),
-  EMAIL_API_KEY: z.string().optional(), // postmark server token (D-01 alias)
+  EMAIL_API_KEY: z.string().optional(), // postmark / brevo / resend API kaliti
   POSTMARK_SERVER_TOKEN: z.string().optional(),
+  BREVO_API_KEY: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_WEBHOOK_URL: z.string().url().optional(),
+  EMAIL_WEBHOOK_SECRET: z.string().optional(),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_SECURE: z
@@ -324,6 +328,30 @@ const productionSchema = baseSchema.superRefine((data, ctx) => {
         path: ['EMAIL_PROVIDER'],
       });
     }
+    if (data.EMAIL_PROVIDER === 'brevo' && !data.BREVO_API_KEY && !data.EMAIL_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'BREVO_API_KEY (yoki EMAIL_API_KEY) is required when EMAIL_PROVIDER=brevo.',
+        path: ['EMAIL_PROVIDER'],
+      });
+    }
+    if (data.EMAIL_PROVIDER === 'resend' && !data.RESEND_API_KEY && !data.EMAIL_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'RESEND_API_KEY (yoki EMAIL_API_KEY) is required when EMAIL_PROVIDER=resend.',
+        path: ['EMAIL_PROVIDER'],
+      });
+    }
+    if (data.EMAIL_PROVIDER === 'webhook' && !data.EMAIL_WEBHOOK_URL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'EMAIL_WEBHOOK_URL is required when EMAIL_PROVIDER=webhook.',
+        path: ['EMAIL_PROVIDER'],
+      });
+    }
 
     // D-01: SESSION_SECRET — production'da 32+ bayt (D-01 §06: 32B+)
     if (data.SESSION_SECRET.length < 32) {
@@ -394,6 +422,10 @@ function buildConfig() {
     EMAIL_SENDING_DOMAIN: env('EMAIL_SENDING_DOMAIN'),
     EMAIL_API_KEY: env('EMAIL_API_KEY'),
     POSTMARK_SERVER_TOKEN: env('POSTMARK_SERVER_TOKEN'),
+    BREVO_API_KEY: env('BREVO_API_KEY'),
+    RESEND_API_KEY: env('RESEND_API_KEY'),
+    EMAIL_WEBHOOK_URL: env('EMAIL_WEBHOOK_URL'),
+    EMAIL_WEBHOOK_SECRET: env('EMAIL_WEBHOOK_SECRET'),
     SMTP_HOST: env('SMTP_HOST'),
     SMTP_PORT: env('SMTP_PORT'),
     SMTP_SECURE: env('SMTP_SECURE'),

@@ -48,6 +48,8 @@ let failover = {
   cooldownUntil: 0,
 };
 
+const SUPPORTED_PROVIDERS = ['mock', 'smtp', 'postmark', 'brevo', 'resend', 'webhook', 'ses'];
+
 /** Provider tartibi: EMAIL_PROVIDER_PRIMARY → EMAIL_PROVIDER_SECONDARY (§07). */
 export function getProviderOrder(env = process.env) {
   const pick = (v) => (String(v || '').toLowerCase());
@@ -55,7 +57,7 @@ export function getProviderOrder(env = process.env) {
   const secondary = pick(env.EMAIL_PROVIDER_SECONDARY || (primary === 'mock' ? 'smtp' : 'mock'));
   const order = [];
   for (const p of [primary, secondary]) {
-    if (['mock', 'smtp', 'postmark', 'ses'].includes(p) && !order.includes(p)) order.push(p);
+    if (SUPPORTED_PROVIDERS.includes(p) && !order.includes(p)) order.push(p);
   }
   return order.length ? order : ['mock'];
 }
@@ -195,7 +197,7 @@ export async function isEmailSuppressed(email) {
 export function resolveProvider(env = process.env) {
   if (env.NODE_ENV === 'test') return 'mock';
   const p = (env.EMAIL_PROVIDER || 'mock').toLowerCase();
-  return ['mock', 'smtp', 'postmark'].includes(p) ? p : 'mock';
+  return ['mock', 'smtp', 'postmark', 'brevo', 'resend', 'webhook'].includes(p) ? p : 'mock';
 }
 
 /**
@@ -313,6 +315,9 @@ async function sendOnce(msg, { provider, sendImpl }) {
     return { messageId: out?.messageId || `mock-${Date.now()}-${Math.random().toString(16).slice(2, 8)}` };
   }
   if (provider === 'postmark') return sendViaPostmark(msg);
+  if (provider === 'brevo') return sendViaBrevo(msg);
+  if (provider === 'resend') return sendViaResend(msg);
+  if (provider === 'webhook') return sendViaWebhook(msg);
   if (provider === 'smtp') return sendViaSmtp(msg);
   return sendViaMock(msg);
 }
@@ -361,11 +366,105 @@ async function sendViaPostmark(msg) {
   return { messageId: data.MessageID };
 }
 
+function parseFromAddress(fromStr) {
+  const s = String(fromStr || '').trim();
+  const m = s.match(/^([^<]+)<([^>]+)>$/);
+  if (m) return { name: m[1].trim(), email: m[2].trim() };
+  return { email: s };
+}
+
+/** Brevo Transactional Email HTTP API (HTTPS 443). */
+async function sendViaBrevo(msg) {
+  const apiKey = process.env.BREVO_API_KEY || process.env.EMAIL_API_KEY;
+  if (!apiKey) throw new Error('BREVO_API_KEY not set');
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'api-key': apiKey,
+    },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      sender: parseFromAddress(msg.from),
+      to: [{ email: msg.to }],
+      subject: msg.subject,
+      htmlContent: msg.html,
+      textContent: msg.text,
+      tags: msg.tag ? [msg.tag] : undefined,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`brevo http-${res.status} ${body.slice(0, 200)}`);
+  }
+  const data = await res.json().catch(() => ({}));
+  return { messageId: data.messageId || `brevo-${Date.now()}` };
+}
+
+/** Resend HTTP API (HTTPS 443). */
+async function sendViaResend(msg) {
+  const apiKey = process.env.RESEND_API_KEY || process.env.EMAIL_API_KEY;
+  if (!apiKey) throw new Error('RESEND_API_KEY not set');
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': `Bearer ${apiKey}`,
+    },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      from: msg.from,
+      to: [msg.to],
+      subject: msg.subject,
+      html: msg.html,
+      text: msg.text,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`resend http-${res.status} ${body.slice(0, 200)}`);
+  }
+  const data = await res.json().catch(() => ({}));
+  return { messageId: data.id || `resend-${Date.now()}` };
+}
+
+/** Custom HTTPS webhook bridge (masalan, Google Apps Script / Cloudflare Worker / relay, HTTPS 443). */
+async function sendViaWebhook(msg) {
+  const url = process.env.EMAIL_WEBHOOK_URL;
+  if (!url) throw new Error('EMAIL_WEBHOOK_URL not set');
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (process.env.EMAIL_WEBHOOK_SECRET) {
+    headers['X-Webhook-Secret'] = process.env.EMAIL_WEBHOOK_SECRET;
+  }
+  const res = await fetch(url, {
+    method: 'POST',
+    headers,
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      from: msg.from,
+      to: msg.to,
+      subject: msg.subject,
+      html: msg.html,
+      text: msg.text,
+      tag: msg.tag || '',
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`webhook http-${res.status} ${body.slice(0, 200)}`);
+  }
+  const data = await res.json().catch(() => ({}));
+  return { messageId: data.messageId || data.id || `webhook-${Date.now()}` };
+}
+
 /** SMTP (nodemailer) — generic provider uchun. */
 async function sendViaSmtp(msg) {
   const nodemailer = (await import('nodemailer')).default;
   const host = process.env.SMTP_HOST;
   if (!host) throw new Error('SMTP_HOST not set');
+  const port = Number(process.env.SMTP_PORT || 587);
   let connectHost = host;
   try {
     const resolved = await dns.promises.lookup(host, { family: 4 });
@@ -376,7 +475,7 @@ async function sendViaSmtp(msg) {
   const transport = nodemailer.createTransport({
     host: connectHost,
     family: 4,
-    port: Number(process.env.SMTP_PORT || 587),
+    port,
     secure: process.env.SMTP_SECURE === 'true',
     tls: { servername: host },
     // BUG-039: timeout'siz transport sekin SMTP'da so'rovni minutlar bloklar
@@ -388,15 +487,24 @@ async function sendViaSmtp(msg) {
       ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
       : undefined,
   });
-  const info = await transport.sendMail({
-    from: msg.from,
-    to: msg.to,
-    subject: msg.subject,
-    html: msg.html,
-    text: msg.text,
-    headers: { 'X-Tag': msg.tag || '' },
-  });
-  return { messageId: info.messageId };
+  try {
+    const info = await transport.sendMail({
+      from: msg.from,
+      to: msg.to,
+      subject: msg.subject,
+      html: msg.html,
+      text: msg.text,
+      headers: { 'X-Tag': msg.tag || '' },
+    });
+    return { messageId: info.messageId };
+  } catch (err) {
+    if (/timeout|ETIMEDOUT|ENETUNREACH/i.test(String(err?.message || ''))) {
+      throw new Error(
+        `SMTP port ${port} blocked/timeout (Render Free blocks SMTP 25/465/587 — use EMAIL_PROVIDER=brevo|resend|webhook over HTTPS 443)`
+      );
+    }
+    throw err;
+  }
 }
 
 /** HTML'dan oddiy matn (text berilmaganda). */

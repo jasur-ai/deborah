@@ -51,7 +51,7 @@
     .t-exp{max-width:130px}
   </style>
   <link rel="stylesheet" href="/design/admin-command.css">
-  <link rel="stylesheet" href="/css/admin-mono.css?v=2">
+  <link rel="stylesheet" href="/css/admin-mono.css?v=4">
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content →</a>
@@ -65,6 +65,8 @@
     </div>
     <div class="flex items-center gap-8">
       <a href="/admin/dashboard" class="admin-nav-btn"><%- icon('arrowLeft', 14) %> Dashboard</a>
+      <%- include('../partials/theme-control') %>
+      <a href="/admin/profile" class="admin-nav-btn"><%- icon('user', 14) %> Profilim</a>
       <a href="/admin/logout" class="admin-nav-btn"><%- icon('logOut', 14) %> Chiqish</a>
     </div>
   </nav>
@@ -127,7 +129,7 @@
       <form class="t-search" method="GET" action="/admin/teachers" role="search">
         <input type="hidden" name="filter" value="<%= filter %>">
         <label class="sr-only" for="t-q">Qidiruv</label>
-        <input id="t-q" type="search" name="q" value="<%= q %>" placeholder="Ism, email, universitet yoki fan bo'yicha qidirish…" autocomplete="off">
+        <input id="t-q" type="search" name="q" value="<%= q %>" placeholder="Ism, login yoki email bo'yicha qidirish…" autocomplete="off">
         <button type="submit" class="btn btn-secondary"><%- icon('search', 14) %> Qidirish</button>
       </form>
 
@@ -135,21 +137,18 @@
         <div class="t-empty">Natija topilmadi.</div>
       <% } else { %>
         <div class="table-wrap dt-wrap is-reflow"><table class="dt" data-density="default"><thead><tr>
-          <th scope="col">#</th><th scope="col">Ism</th><th scope="col">Email</th><th scope="col">Universitet</th><th scope="col">Fan</th><th scope="col">Tajriba</th><th scope="col" class="dt-ts">Sana</th><th scope="col">Status</th><th scope="col" class="dt-actions">Amallar</th>
+          <th scope="col">#</th><th scope="col">Foydalanuvchi</th><th scope="col">Email</th><th scope="col" class="dt-ts">Sana</th><th scope="col">Status</th><th scope="col" class="dt-actions">Amallar</th>
         </tr></thead><tbody>
           <% rows.forEach((u, i) => { %>
             <tr data-id="<%= u.id %>">
-              <td><%= (page - 1) * 20 + i + 1 %></td>
-              <td><strong><%= u.fullName %></strong><br><span class="t-muted">@<%= u.username %></span></td>
-              <td><%= u.email || '—' %></td>
-              <td><%= u.university || '—' %></td>
-              <td><%= u.subject || '—' %></td>
-              <td><span class="t-reason t-exp"><%= u.experience || '—' %></span></td>
-              <td class="dt-ts"><%= new Date(u.appliedAt).toLocaleDateString('uz-UZ', { day: '2-digit', month: 'short', year: 'numeric' }) %>
+              <td data-label="#"><%= (page - 1) * 20 + i + 1 %></td>
+              <td class="dt-cell-main" data-label="Foydalanuvchi"><strong><%= u.fullName %></strong><br><span class="t-muted">@<%= u.username %></span></td>
+              <td data-label="Email"><%= u.email || '—' %></td>
+              <td class="dt-ts" data-label="Sana"><%= new Date(u.appliedAt).toLocaleDateString('uz-UZ', { day: '2-digit', month: 'short', year: 'numeric' }) %>
                 <% if (u.approval?.level === 'window-exceeded') { %><br><span class="badge t-badge-amber">Eslatma 72s</span><% } %>
                 <% if (u.approval?.level === 'escalated') { %><br><span class="badge t-badge-danger">Eskalatsiya 7k</span><% } %>
               </td>
-              <td>
+              <td class="t-status-cell" data-label="Status">
                 <% if (u.role === 'teacher_pending') { %><span class="badge t-badge-amber">Kutilmoqda</span><% } %>
                 <% if (u.role === 'teacher') { %><span class="badge t-badge-green">Tasdiqlangan</span><% } %>
                 <% if (u.role === 'teacher_rejected') { %><span class="badge t-badge-danger">Rad etilgan</span><% } %>
@@ -212,8 +211,18 @@
     // AUTH D-10 §13: 4 til admin copy (AUTH_COPY[lang].admin) — fallback bilan
     window.__ADMIN_COPY__ = <%- JSON.stringify(adminCopy || {}) %>;
     const CSRF = <%- JSON.stringify(csrfToken || '') %>;
+    let liveCsrf = CSRF;
     const CURRENT_FILTER = <%- JSON.stringify(filter || 'pending') %>;
     let msgHideTimer = null;
+
+    async function refreshCsrfToken() {
+      try {
+        const r = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+        const d = await r.json();
+        if (d && d.csrfToken) liveCsrf = d.csrfToken;
+      } catch (_) {}
+      return liveCsrf;
+    }
 
     function pushToast({ title, detail = '', kind = true }) {
       const stack = document.getElementById('t-toast-stack');
@@ -301,7 +310,7 @@
       if (targetStat) targetStat.textContent = String((parseInt(targetStat.textContent || '0', 10) || 0) + 1);
     }
 
-    function setRowMailState(tr, sent) {
+    function setRowMailState(tr, state, detail) {
       if (!tr) return;
       const cell = tr.querySelector('.dt-actions');
       if (!cell) return;
@@ -310,8 +319,15 @@
         st = document.createElement('div');
         cell.appendChild(st);
       }
-      st.className = 't-mail-state ' + (sent ? 't-mail-state--ok' : 't-mail-state--warn');
-      st.textContent = sent ? '✓ Email yuborildi' : '⚠ Email yuborilmadi';
+      if (state === 'sending') {
+        st.className = 't-mail-state t-mail-state--sending';
+        st.textContent = '⏳ Xat yuborilmoqda...';
+        st.removeAttribute('title');
+        return;
+      }
+      st.className = 't-mail-state ' + (state ? 't-mail-state--ok' : 't-mail-state--warn');
+      st.textContent = state ? '✓ Email yuborildi' : '⚠ Email yuborilmadi';
+      if (detail) st.title = String(detail);
     }
 
     function updateRowAfterDecision(tr, action, j, teacherName) {
@@ -322,7 +338,7 @@
         if (tbody && tbody.children.length === 0) {
           const emptyRow = document.createElement('tr');
           const td = document.createElement('td');
-          td.colSpan = 9;
+          td.colSpan = 6;
           td.className = 't-empty';
           td.textContent = 'Barcha arizalar ko\'rib chiqildi.';
           emptyRow.appendChild(td);
@@ -330,7 +346,7 @@
         }
         return;
       }
-      const badgeCell = tr.children[7];
+      const badgeCell = tr.querySelector('.t-status-cell');
       if (badgeCell) {
         badgeCell.innerHTML = action === 'approve'
           ? '<span class="badge t-badge-green">Tasdiqlangan</span>'
@@ -343,7 +359,7 @@
         who.className = 't-muted';
         who.textContent = 'admin';
         actCell.appendChild(who);
-        setRowMailState(tr, !!(j && j.emailSent));
+        setRowMailState(tr, !!(j && j.emailSent), j && j.emailError);
         if (action === 'approve') {
           const wrap = document.createElement('div');
           wrap.className = 't-actions';
@@ -370,7 +386,7 @@
       try {
         const r = await fetch('/api/admin/reauth', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
+          headers: { 'content-type': 'application/json', 'X-CSRF-Token': liveCsrf },
           body: JSON.stringify({ password: password.trim() }),
         });
         const j = await r.json();
@@ -434,28 +450,39 @@
       const value = textEl.value.trim();
       if (value.length < 10) { alert('Asoslanish kamida 10 belgi bo\'lishi shart'); textEl.focus(); return; }
       const defaultLabel = modalAction === 'approve' ? 'Tasdiqlash' : 'Rad etish';
+      const tr = document.querySelector('tr[data-id="' + modalId + '"]');
+      const statusCell = tr ? tr.querySelector('.t-status-cell') : null;
+      const origStatusHtml = statusCell ? statusCell.innerHTML : '';
+      if (statusCell) {
+        statusCell.innerHTML = '<span class="badge t-badge-sending">⏳ Yangilanmoqda...</span>';
+      }
       submitBtn.disabled = true;
       submitBtn.textContent = modalAction === 'approve' ? 'Tasdiqlanmoqda…' : 'Rad etilmoqda…';
       try {
         const url = '/admin/api/teachers/' + encodeURIComponent(modalId) + '/' + (modalAction === 'approve' ? 'approve' : 'reject');
-        let r = await fetch(url, {
+        const sendReq = () => fetch(url, {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
+          headers: { 'content-type': 'application/json', 'X-CSRF-Token': liveCsrf },
           body: JSON.stringify({ justification: value.slice(0, 500) }),
         });
-        let j = await r.json();
+        let r = await sendReq();
+        let j = await r.json().catch(() => ({}));
+        if (r.status === 403 && /csrf/i.test(String(j.error || ''))) {
+          await refreshCsrfToken();
+          r = await sendReq();
+          j = await r.json().catch(() => ({}));
+        }
         // AUTH A-25 §09: re-auth talab — parol so'rab qayta urinamiz
         if (r.status === 403 && j.error === 'reauth_required') {
-          if (!await ensureReauth()) { submitBtn.disabled = false; submitBtn.textContent = defaultLabel; return; }
-          r = await fetch(url, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
-            body: JSON.stringify({ justification: value.slice(0, 500) }),
-          });
-          j = await r.json();
+          if (!await ensureReauth()) {
+            if (statusCell) statusCell.innerHTML = origStatusHtml;
+            submitBtn.disabled = false; submitBtn.textContent = defaultLabel;
+            return;
+          }
+          r = await sendReq();
+          j = await r.json().catch(() => ({}));
         }
         if (r.ok && j.ok) {
-          const tr = document.querySelector('tr[data-id="' + modalId + '"]');
           const teacherLabel = modalName || modalId;
           updateCounters(modalAction);
           updateRowAfterDecision(tr, modalAction, j, teacherLabel);
@@ -485,9 +512,11 @@
             });
           }
         } else {
+          if (statusCell) statusCell.innerHTML = origStatusHtml;
           showAdminNotice({ title: 'Qaror saqlanmadi', detail: String(j.message || j.error || r.status), kind: false });
         }
       } catch (e) {
+        if (statusCell) statusCell.innerHTML = origStatusHtml;
         showAdminNotice({ title: 'Tarmoq xatosi', detail: 'Server bilan ulanishda xatolik yuz berdi.', kind: false });
       }
       submitBtn.disabled = false;
@@ -499,24 +528,40 @@
       const id = btn.dataset.resendEmail;
       const teacherLabel = btn.dataset.teacherName || id;
       const origHtml = btn.innerHTML;
+      const tr = btn.closest('tr');
+      const mailEl = tr ? tr.querySelector('.t-mail-state') : null;
+      const prevMailText = mailEl ? mailEl.textContent : '';
+      const prevMailClass = mailEl ? mailEl.className : '';
       const url = '/admin/api/teachers/' + encodeURIComponent(id) + '/resend-approval-email';
       const call = () => fetch(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'X-CSRF-Token': CSRF },
+        headers: { 'content-type': 'application/json', 'X-CSRF-Token': liveCsrf },
         body: '{}',
       });
       btn.disabled = true;
       btn.textContent = 'Yuborilmoqda…';
+      setRowMailState(tr, 'sending');
       try {
         let r = await call();
         let j = await r.json().catch(() => ({}));
-        if (r.status === 403 && j.error === 'reauth_required') {
-          if (!await ensureReauth()) { btn.disabled = false; btn.innerHTML = origHtml; return; }
+        if (r.status === 403 && /csrf/i.test(String(j.error || ''))) {
+          await refreshCsrfToken();
           r = await call();
           j = await r.json().catch(() => ({}));
         }
-        const tr = btn.closest('tr');
-        setRowMailState(tr, !!(j.ok && j.emailSent));
+        if (r.status === 403 && j.error === 'reauth_required') {
+          if (!await ensureReauth()) {
+            const cur = tr ? tr.querySelector('.t-mail-state') : null;
+            if (cur) {
+              if (prevMailText) { cur.textContent = prevMailText; cur.className = prevMailClass; }
+              else cur.remove();
+            }
+            btn.disabled = false; btn.innerHTML = origHtml; return;
+          }
+          r = await call();
+          j = await r.json().catch(() => ({}));
+        }
+        setRowMailState(tr, !!(j.ok && j.emailSent), j.emailError);
         if (j.ok && j.emailSent) {
           showAdminNotice({
             title: 'Tasdiqlash xati yuborildi ✓',
@@ -533,6 +578,7 @@
           kind: 'warn',
         });
       } catch (e) {
+        setRowMailState(tr, false, 'Tarmoq xatosi');
         showAdminNotice({ title: 'Tarmoq xatosi', detail: 'Email qayta yuborilmadi.', kind: false });
       }
       btn.innerHTML = origHtml;

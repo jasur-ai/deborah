@@ -115,6 +115,68 @@ describe('CSRF freshness & password change UX', () => {
     expect(chRes.body.message).toContain("o'zgartirildi");
   });
 
+  it('admin views share unified obsidian shell + teachers removes Universitet/Fan/Tajriba & shows live sending state', async () => {
+    const admin = supertest.agent(app);
+    const lp = await admin.get('/admin/login');
+    const loginCsrf = csrfFrom(lp.text);
+    const loginRes = await admin
+      .post('/admin/login')
+      .type('form')
+      .send({ username: CONFIG.ADMIN_USER, password: CONFIG.ADMIN_PASS, _csrf: loginCsrf });
+    expect(loginRes.status).toBeLessThan(400);
+
+    for (const p of ['/admin/dashboard', '/admin/observability', '/admin/audit', '/admin/teachers', '/admin/teacher-invites', '/admin/users', '/admin/students']) {
+      const r = await admin.get(p);
+      expect(r.status, p).toBe(200);
+      expect(r.text, `${p} missing admin-mono.css?v=4`).toContain('/css/admin-mono.css?v=4');
+      expect(r.text, `${p} missing admin-navbar`).toContain('class="admin-navbar"');
+      expect(r.text, `${p} missing admin-sidebar`).toContain('id="admin-sidebar"');
+    }
+
+    const teachers = await admin.get('/admin/teachers?filter=all');
+    expect(teachers.status).toBe(200);
+    expect(teachers.text).toContain('Teacher arizalari');
+    expect(teachers.text).toContain('id="t-pending-badge"');
+    expect(teachers.text).toContain('t-mail-state--sending');
+    expect(teachers.text).not.toContain('<th>Universitet</th>');
+    expect(teachers.text).not.toContain('<th>Fan</th>');
+    expect(teachers.text).not.toContain('<th>Tajriba</th>');
+  });
+
+  it('email provider supports HTTPS port-443 drivers (brevo, resend, webhook)', async () => {
+    const { resolveProvider, getProviderOrder, sendEmail } = await import('../../src/modules/email/provider.js');
+    expect(resolveProvider({ NODE_ENV: 'production', EMAIL_PROVIDER: 'brevo' })).toBe('brevo');
+    expect(resolveProvider({ NODE_ENV: 'production', EMAIL_PROVIDER: 'resend' })).toBe('resend');
+    expect(resolveProvider({ NODE_ENV: 'production', EMAIL_PROVIDER: 'webhook' })).toBe('webhook');
+    expect(getProviderOrder({ EMAIL_PROVIDER: 'brevo' })[0]).toBe('brevo');
+
+    const origFetch = globalThis.fetch;
+    const origKey = process.env.BREVO_API_KEY;
+    const calls = [];
+    process.env.BREVO_API_KEY = 'test-brevo-key';
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, method: init?.method });
+      return new Response(JSON.stringify({ messageId: 'brevo-test-123' }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    try {
+      const out = await sendEmail(
+        { to: 'teacher@example.uz', subject: 'Test', html: '<p>Ok</p>', tag: 'test_brevo' },
+        { provider: 'brevo', checkSuppressed: async () => false }
+      );
+      expect(out.ok).toBe(true);
+      expect(out.provider).toBe('brevo');
+      expect(out.messageId).toBe('brevo-test-123');
+      expect(calls.some((c) => c.url === 'https://api.brevo.com/v3/smtp/email')).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origKey === undefined) delete process.env.BREVO_API_KEY;
+      else process.env.BREVO_API_KEY = origKey;
+    }
+  });
+
   it('POST /api/admin/profile/password returns { ok: true, updatedAt }', async () => {
     const admin = supertest.agent(app);
     const lp = await admin.get('/admin/login');

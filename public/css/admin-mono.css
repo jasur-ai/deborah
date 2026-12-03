@@ -957,13 +957,227 @@ html[data-theme="light"] .t-banner-close { color: #334155 !important; }
 .t-mail-state { margin-top: 4px; font-size: 0.75rem; font-weight: 600; color: #94a3b8 !important; }
 .t-mail-state--ok { color: #86efac !important; }
 .t-mail-state--warn { color: #fcd34d !important; }
+.t-mail-state--sending { color: #38bdf8 !important; animation: tPulse 1.1s ease-in-out infinite; }
 html[data-theme="light"] .t-mail-state--ok { color: #166534 !important; }
 html[data-theme="light"] .t-mail-state--warn { color: #92400e !important; }
+html[data-theme="light"] .t-mail-state--sending { color: #0369a1 !important; }
 
 @keyframes tToastIn {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes tPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ── 11. Yagona Sub-sahifa Komponentlari (Teachers, Invites, Observability, Students) ── */
+.t-stats,
+.ti-stats {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 14px !important;
+  background: var(--obs-card) !important;
+  border: 1px solid var(--obs-border) !important;
+  border-radius: 16px !important;
+  padding: 16px 18px !important;
+  margin: 14px 0 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16) !important;
+}
+
+.t-stat,
+.ti-stat {
+  min-width: 112px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--obs-nested);
+  border: 1px solid var(--obs-border);
+}
+
+.t-stat-n,
+.ti-stat-n {
+  color: var(--obs-text) !important;
+  font-weight: 800 !important;
+}
+.t-stat-pend,
+.ti-stat-off { color: #fcd34d !important; }
+.t-stat-ok,
+.ti-stat-ok { color: #6ee7b7 !important; }
+.t-stat-no { color: #fca5a5 !important; }
+.ti-stat-used { color: var(--obs-accent) !important; }
+
+html[data-theme="light"] .t-stat-pend,
+html[data-theme="light"] .ti-stat-off { color: #b45309 !important; }
+html[data-theme="light"] .t-stat-ok,
+html[data-theme="light"] .ti-stat-ok { color: #15803d !important; }
+html[data-theme="light"] .t-stat-no { color: #b91c1c !important; }
+
+.t-stat-l,
+.ti-stat-l { color: var(--obs-muted) !important; }
+
+.t-filter a,
+.ti-filter button {
+  background: var(--obs-card) !important;
+  border: 1px solid var(--obs-border) !important;
+  color: var(--obs-text-2) !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease !important;
+}
+
+.t-filter a:hover,
+.ti-filter button:hover {
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  background: var(--obs-card-hover) !important;
+  color: var(--obs-text) !important;
+}
+
+.t-filter a.on,
+.ti-filter button.on {
+  background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22) !important;
+}
+
+.ti-gen {
+  background: var(--obs-card) !important;
+  border: 1px solid var(--obs-border) !important;
+  border-radius: 14px !important;
+}
+
+.ti-created {
+  background: rgba(34, 197, 94, 0.1) !important;
+  border: 1px solid rgba(34, 197, 94, 0.32) !important;
+  border-radius: 14px !important;
+}
+
+.t-pager a,
+.t-pager span {
+  background: var(--obs-card) !important;
+  border: 1px solid var(--obs-border) !important;
+  color: var(--obs-text-2) !important;
+  border-radius: 10px !important;
+}
+
+.t-badge-amber,
+.ti-badge-off {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border: 1px solid rgba(245, 158, 11, 0.32) !important;
+  color: #fcd34d !important;
+}
+.t-badge-green,
+.ti-badge-ok {
+  background: rgba(34, 197, 94, 0.14) !important;
+  border: 1px solid rgba(34, 197, 94, 0.32) !important;
+  color: #86efac !important;
+}
+.t-badge-danger {
+  background: rgba(239, 68, 68, 0.15) !important;
+  border: 1px solid rgba(239, 68, 68, 0.32) !important;
+  color: #fca5a5 !important;
+}
+.t-badge-primary,
+.t-badge-blue {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(56, 189, 248, 0.32) !important;
+  color: #7dd3fc !important;
+}
+.t-badge-sending {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border: 1px solid rgba(56, 189, 248, 0.38) !important;
+  color: #7dd3fc !important;
+  animation: tPulse 1.1s ease-in-out infinite;
+}
+.ti-badge-used {
+  background: rgba(148, 163, 184, 0.14) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .t-badge-amber,
+html[data-theme="light"] .ti-badge-off { background: #fef3c7 !important; color: #92400e !important; border-color: #fde68a !important; }
+html[data-theme="light"] .t-badge-green,
+html[data-theme="light"] .ti-badge-ok { background: #dcfce7 !important; color: #166534 !important; border-color: #bbf7d0 !important; }
+html[data-theme="light"] .t-badge-danger { background: #fee2e2 !important; color: #991b1b !important; border-color: #fecaca !important; }
+html[data-theme="light"] .t-badge-primary,
+html[data-theme="light"] .t-badge-blue,
+html[data-theme="light"] .t-badge-sending { background: #e0f2fe !important; color: #0369a1 !important; border-color: #bae6fd !important; }
+html[data-theme="light"] .ti-badge-used { background: #f1f5f9 !important; color: #334155 !important; border-color: #cbd5e1 !important; }
+
+.btn-success {
+  background: rgba(34, 197, 94, 0.16) !important;
+  border: 1px solid rgba(34, 197, 94, 0.38) !important;
+  color: #86efac !important;
+  border-radius: 10px !important;
+}
+.btn-success:hover {
+  background: rgba(34, 197, 94, 0.26) !important;
+  border-color: rgba(34, 197, 94, 0.55) !important;
+}
+html[data-theme="light"] .btn-success {
+  background: #16a34a !important;
+  border-color: #15803d !important;
+  color: #ffffff !important;
+}
+
+.btn-secondary {
+  background: var(--obs-card-hover) !important;
+  border: 1px solid var(--obs-border-strong) !important;
+  color: var(--obs-text) !important;
+  border-radius: 10px !important;
+}
+
+.admin-modal-overlay {
+  background: rgba(8, 10, 15, 0.74) !important;
+}
+.admin-modal-card {
+  background: var(--obs-card) !important;
+  border: 1px solid var(--obs-border-strong) !important;
+  border-radius: 16px !important;
+  color: var(--obs-text) !important;
+}
+
+/* Observability + Students subpage cohesion */
+.obs-section-h h2 { color: var(--obs-text) !important; }
+.obs-tag {
+  background: var(--obs-accent-soft) !important;
+  color: var(--obs-accent) !important;
+  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  border-radius: 999px !important;
+}
+.obs-empty {
+  background: var(--obs-nested) !important;
+  border: 1px dashed var(--obs-border-strong) !important;
+  color: var(--obs-muted) !important;
+  border-radius: 12px !important;
+}
+.obs-alert {
+  background: var(--obs-card) !important;
+  border-color: var(--obs-border) !important;
+}
+.obs-metric-row { border-color: var(--obs-border) !important; color: var(--obs-muted) !important; }
+.obs-metric-row b { color: var(--obs-text) !important; }
+
+.gi-drop {
+  background: var(--obs-nested) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  border-radius: 14px !important;
+}
+.gi-drop:hover,
+.gi-drop.is-drag {
+  border-color: var(--obs-accent) !important;
+  background: rgba(56, 189, 248, 0.08) !important;
+}
+.gi-side {
+  background: var(--obs-nested) !important;
+  border-color: var(--obs-border) !important;
+  border-radius: 14px !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .t-toast { animation: none; }
+  .t-toast,
+  .t-mail-state--sending,
+  .t-badge-sending { animation: none; }
 }

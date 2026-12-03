@@ -33,18 +33,45 @@
     .obs-bar{width:70%;}
   </style>
   <link rel="stylesheet" href="/design/admin-command.css">
-  <link rel="stylesheet" href="/css/admin-mono.css?v=2">
+  <link rel="stylesheet" href="/css/admin-mono.css?v=4">
 </head>
 <body>
-  <div class="adm-shell">
-    <%- include('../partials/sidebar', { active: '/admin/observability', role: 'admin', user }) %>
-    <main class="main" id="main-content" tabindex="-1">
-      <%- include('../partials/breadcrumb') %>
-      <div class="topbar">
-        <h1><%- icon('activity', 18) %> Observability — SLO & Alerts</h1>
-        <div class="topbar-right">
-          <button type="button" class="admin-nav-btn" onclick="location.reload()"><%- icon('refresh', 14) %> Yangilash</button>
-          <button type="button" class="admin-nav-btn" data-theme-toggle title="Toggle theme"><%- icon('moon', 16) %></button>
+  <a href="#main" class="skip-link">Asosiy kontentga o'tish</a>
+  <nav class="admin-navbar">
+    <div class="admin-nav-left">
+      <button type="button" class="admin-nav-hamburger" aria-label="Menyu" aria-expanded="false" aria-controls="admin-sidebar" onclick="toggleAdminDrawer()"><span></span><span></span><span></span></button>
+      <a href="/" class="admin-nav-brand">
+        <span class="admin-nav-logo"><img src="/images/logo-vintage.png" alt="Deborah" class="logo-img" style="height:34px;width:auto"></span>
+        <span class="admin-nav-badge">ADMIN</span>
+      </a>
+    </div>
+    <div class="flex items-center gap-8">
+      <button type="button" class="admin-nav-btn" onclick="location.reload()"><%- icon('refresh', 14) %> Yangilash</button>
+      <%- include('../partials/theme-control') %>
+      <a href="/admin/profile" class="admin-nav-btn"><%- icon('user', 14) %> Profilim</a>
+      <a href="/admin/logout" class="admin-nav-btn"><%- icon('logOut', 14) %> Chiqish</a>
+    </div>
+  </nav>
+
+  <div class="admin-layout">
+    <div class="admin-drawer-overlay" id="admin-drawer-overlay" onclick="toggleAdminDrawer()"></div>
+    <div class="admin-sidebar" id="admin-sidebar">
+      <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Umumiy ko'rinish</a>
+      <a href="/admin/observability" class="admin-side-btn active"><span class="admin-side-ico"><%- icon('activity', 16) %></span>Monitoring</a>
+      <a href="/admin/audit" class="admin-side-btn"><span class="admin-side-ico"><%- icon('fileText', 16) %></span>Loglar / Audit</a>
+      <div class="admin-side-label">Arizalar</div>
+      <a href="/admin/teachers" class="admin-side-btn"><span class="admin-side-ico"><%- icon('bookOpen', 16) %></span>O'qituvchi arizalari</a>
+      <a href="/admin/teacher-invites" class="admin-side-btn"><span class="admin-side-ico"><%- icon('key', 16) %></span>Taklif kodlari</a>
+      <div class="admin-side-label">Userlar</div>
+      <a href="/admin/users" class="admin-side-btn"><span class="admin-side-ico"><%- icon('users', 16) %></span>Foydalanuvchilar</a>
+      <a href="/admin/students" class="admin-side-btn"><span class="admin-side-ico"><%- icon('user', 16) %></span>Talabalar</a>
+    </div>
+
+    <main class="admin-main" id="main" tabindex="-1">
+      <div class="admin-page-head">
+        <div>
+          <h1 class="admin-page-title"><%- icon('activity', 20) %> Monitoring — SLO & Alertlar</h1>
+          <p class="admin-page-sub">Tizim barqarorligi, kechikish ko'rsatkichlari va faol ogohlantirishlar</p>
         </div>
       </div>
 
@@ -128,5 +155,6 @@
       </div>
     </main>
   </div>
+  <script src="/js/admin/common.js"></script>
 </body>
 </html>

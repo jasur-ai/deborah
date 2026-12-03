@@ -68,7 +68,7 @@ afterAll(async () => {
 });
 
 describe('AUTH B-15 — admin teacher paneli', () => {
-  it('filter=all: pending+approved+rejected + subject/experience ko\'rinadi', async () => {
+  it('filter=all: pending+approved+rejected + tozalangan ustunlar ko\'rinadi', async () => {
     await mkTeacher('b15all_p', { role: 'teacher_pending' });
     await mkTeacher('b15all_a', { role: 'teacher', subject: 'Fizika' });
     await mkTeacher('b15all_r', { role: 'teacher_rejected' });
@@ -79,10 +79,15 @@ describe('AUTH B-15 — admin teacher paneli', () => {
     expect(res.text).toContain('b15all_p');
     expect(res.text).toContain('b15all_a');
     expect(res.text).toContain('b15all_r');
-    // B-14 canonical field'lar UI'da (subject/experience/full_name)
-    expect(res.text).toContain('Matematika');
-    expect(res.text).toContain('Fizika');
-    expect(res.text).toContain('5 yil');
+    expect(res.text).toContain('b15all_p@test.uz');
+    expect(res.text).toContain('b15all_a@test.uz');
+    expect(res.text).toContain('Kutilmoqda');
+    expect(res.text).toContain('Tasdiqlangan');
+    expect(res.text).toContain('Rad etilgan');
+    expect(res.text).toContain('t-mail-state--sending');
+    expect(res.text).not.toContain('<th>Universitet</th>');
+    expect(res.text).not.toContain('<th>Fan</th>');
+    expect(res.text).not.toContain('<th>Tajriba</th>');
     // Filter tablar + qidiruv maydoni + modal
     expect(res.text).toContain('filter=approved');
     expect(res.text).toContain('id="t-q"');
