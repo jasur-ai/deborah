@@ -134,51 +134,64 @@ router.get('/host', requireAuth, async (req, res) => {
 
 // ── Enter Game Page ──
 router.get('/play', async (req, res) => {
-  const code = req.query.code || '';
+  const code = String(req.query.code || '').trim();
+  const isCastCode = /^[A-Z0-9]{6}$/i.test(code);
 
   // ── Cast participant boot: join code → session ID resolve ──
   if (code) {
+    let sessionId = null;
     try {
-      const { resolveSessionByCode } = await import('../services/cast/session-store.js');
-      const sessionId = await resolveSessionByCode(code);
-      if (!sessionId && /^[A-Z0-9]{6}$/i.test(String(code))) {
-        // BUG-020: cast-format kodi (6 belgi A-Z0-9) topilmadi — jim fallback
-        // o'rniga enter sahifasi castMiss=1 bilan (aniq xabar ko'rsatiladi)
-        return res.render('game/enter', {
-          title: 'Deborah — O\'yinga Kirish',
-          characters: CARTOON_CHARS,
-          initialCode: code,
-          // 12/2026: view `?castMiss=1` ni ham, shu lokalni ham o'qiydi —
-          // avval xabar hech qachon ko'rinmasdi (route qiymatni uzatmasdi).
-          castMiss: 1,
-        });
-      }
+      const store = await import('../services/cast/session-store.js');
+      sessionId = await store.resolveSessionByCode(code);
       if (sessionId) {
-        const meta = await (await import('../services/cast/session-store.js')).getSessionMeta(sessionId);
-        if (meta) {
-          const fullConfig = await (await import('../services/cast/session-store.js')).getConfig(sessionId);
-          return res.render('cast/participant', {
-            title: 'Cast — Ishtirokchi',
-            boot: {
-              sessionId,
-              role: 'participant',
-              // C4-05: UI locale config'dan
-              locale: fullConfig?.localization?.locale || 'uz-Latn',
-              socketPath: '/socket.io',
-              initialRevision: 1,
-              title: meta.title || 'Cast',
-              code,
-              // C4-03: paper-card mode'ni client bilishi (card field ko'rsatish)
-              config: {
-                participation: fullConfig?.participation || {},
-              },
+        // meta/config ixtiyoriy boot ma'lumotlari — o'qishdagi xato o'yinchini
+        // boshqa (legacy) sahifaga tashlab yubormasligi kerak.
+        const [meta, fullConfig] = await Promise.all([
+          store.getSessionMeta(sessionId).catch(() => null),
+          store.getConfig(sessionId).catch(() => null),
+        ]);
+        return res.render('cast/participant', {
+          title: 'Cast — Ishtirokchi',
+          boot: {
+            sessionId,
+            role: 'participant',
+            // C4-05: UI locale config'dan
+            locale: (fullConfig && fullConfig.localization && fullConfig.localization.locale) || 'uz-Latn',
+            socketPath: '/socket.io',
+            initialRevision: 1,
+            title: (meta && meta.title) || 'Cast',
+            code,
+            // C4-03: paper-card mode'ni client bilishi (card field ko'rsatish)
+            config: {
+              participation: (fullConfig && fullConfig.participation) || {},
             },
-            characters: [],
-          });
-        }
+          },
+          characters: [],
+        });
       }
     } catch (err) {
       console.error('Cast play resolve error:', err.message);
+    }
+
+    // Cast formatidagi kod HAR DOIM Cast dizaynida ochiladi (QR bilan kirish).
+    // Sessiya hali topilmasa ham eski o'yin sahifasiga tushmaydi: ism kiritilganda
+    // xato shu sahifaning o'zida ko'rsatiladi. Login/registratsiya shart emas.
+    if (isCastCode) {
+      return res.render('cast/participant', {
+        title: 'Cast — Ishtirokchi',
+        boot: {
+          sessionId: sessionId || null,
+          role: 'participant',
+          locale: 'uz-Latn',
+          socketPath: '/socket.io',
+          initialRevision: 1,
+          title: 'Cast',
+          code,
+          castMiss: sessionId ? 0 : 1,
+          config: { participation: {} },
+        },
+        characters: [],
+      });
     }
   }
 

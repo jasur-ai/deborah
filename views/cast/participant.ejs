@@ -83,7 +83,7 @@
             <input class="cast-input" id="join-card" maxlength="9" autocomplete="off" placeholder="CARD-001">
           </label>
           <button class="cast-btn cast-btn-primary part-submit" type="submit" id="join-btn" data-i18n="join.btn">Qo‘shilish</button>
-          <div class="part-err" id="join-error" role="alert"></div>
+          <div class="part-err" id="join-error" role="alert"><% if (boot && boot.castMiss) { %>Bu kod bilan sessiya topilmadi yoki hali tayyorlanmoqda. Kodni tekshirib, qayta urinib ko‘ring.<% } %></div>
         </form>
       </div>
     </div>
