@@ -79,12 +79,6 @@
       const btnUnblock = esc(t('users.btnUnblock', 'Aktivlash'));
       const btnSessions = esc(t('users.btnSessions', 'Sessiyalar'));
       const btnDelete = esc(t('users.btnDelete', "O'chirish"));
-      const isStaff = u.role === 'teacher' || u.role === 'proctor' || u.role === 'marker' || u.role === 'board';
-      const vipCell = isStaff
-        ? '<span class="badge badge-info" title="Xodimlar VIP bo\u2018la olmaydi">—</span>'
-        : (u.isVip
-          ? '<button type="button" class="admin-edit-btn" onclick="window.__adminUsers.vipRevoke(\'' + escAttr(uname) + '\')" style="min-height:44px" title="VIP ni olib tashlash">VIP ✕</button>'
-          : '<button type="button" class="admin-edit-btn" onclick="window.__adminUsers.vipGrant(\'' + escAttr(uname) + '\')" style="min-height:44px" title="VIP berish">+ VIP</button>');
       return (
         '<tr class="dt-row">' +
         '<td data-label="#">' + ((currentPage - 1) * pageSize + i + 1) + '</td>' +
@@ -97,7 +91,6 @@
         'onchange="window.__adminUsers && window.__adminUsers.changeRole(this)">' + roleOptions + '</select>' +
         '</td>' +
         '<td data-label="Status">' + statusBadge(u.status) + '</td>' +
-        '<td data-label="VIP">' + vipCell + '</td>' +
         '<td class="text-muted dt-ts" data-label="Sana" style="font-size:.76rem">' + fmtDate(u.created_at) + '</td>' +
         '<td class="dt-actions dt-cell-actions" data-label="Amallar">' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
@@ -132,8 +125,6 @@
     if (q) params.set('q', q);
     if (role) params.set('role', role);
     if (status) params.set('status', status);
-    const vip = document.getElementById('users-vip')?.value || ''; // S22
-    if (vip) params.set('vip', vip);
     try {
       const r = await fetch('/admin/api/users?' + params.toString());
       const data = await r.json();

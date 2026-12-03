@@ -4,7 +4,7 @@
  * Qamrov:
  *  - Register: zaif parol (min 15) rad; faqat harfli uzun parol QABUL (complexity yo'q);
  *    Unicode (emoji) qabul.
- *  - Teacher register: zxcvbn score < 4 → passwordWeak.
+ *  - Teacher register: zxcvbn score < 4 → passwordStrength.
  *  - Parol o'zgartirish (POST /api/password/change): auth shart, joriy parol verify,
  *    reuse rad, zaif rad, muvaffaqiyat → eski parol ishlamaydi.
  */
@@ -117,7 +117,7 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
     expect(snap.exists()).toBe(true);
   });
 
-  it('teacher register zaif-lekin-uzun parol → passwordWeak (zxcvbn score < 4)', async () => {
+  it('teacher register zaif-lekin-uzun parol → passwordStrength (zxcvbn score < 4)', async () => {
     const agent = supertest.agent(app);
     const uname = `a22t_${Date.now() % 1000000}`;
     const res = await registerUser(agent, {
@@ -129,7 +129,9 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
       subject: 'Matematika',
     });
     const html = res.text;
-    expect(html).toContain('bitta harf va bitta raqam');
+    // Harf+raqam joyida — xabar endi "juda oddiy" (kuch) haqida, "harf va raqam" emas.
+    expect(html).toContain('Parol juda oddiy');
+    expect(html).not.toContain('bitta harf va bitta raqam');
     const snap = await fb.get(`users/${uname}`);
     expect(snap.exists()).toBe(false);
   });

@@ -51,89 +51,6 @@ router.use(adminIndexRoutes); // GET /admin/index — BUG-029
 router.use(signupReviewRoutes);
 router.use(studentRoutes);
 
-// ── 12/2026 (user qarori): admin soddalashtirildi ──
-// Faqat KUZATUV/LOGLAR, ARIZALAR va USERLAR qoldi. Qolgan modullar
-// (premium/VIP, slide, AI, imtihon jarayoni, sifat, integratsiya) muzlatilgan
-// — bu sahifa faqat katalog: har bir havola 410 "muzlatilgan" qaytaradi.
-const FROZEN_MODULE_GROUPS = [
-  { name: 'Premium', items: [{ label: 'VIP boshqaruvi', href: '/admin/vip' }] },
-  {
-    name: 'Slide va taqdimot',
-    items: [
-      { label: 'Presentations', href: '/admin/presentations' },
-      { label: 'Google Slides', href: '/admin/google-slides' },
-      { label: 'Canva', href: '/admin/canva' },
-      { label: 'Deck Export', href: '/admin/deck-export' },
-      { label: 'Quiz Deck', href: '/admin/quiz-deck' },
-    ],
-  },
-  {
-    name: 'AI',
-    items: [
-      { label: 'AI Question Gen', href: '/admin/ai-question-gen' },
-      { label: 'AI Grading', href: '/admin/ai-grading' },
-      { label: 'AI MLOps', href: '/admin/ai-mlops' },
-      { label: 'AI Checkpoint', href: '/admin/ai-checkpoint' },
-      { label: 'Claude', href: '/admin/claude' },
-      { label: 'AI Provider', href: '/admin/provider' },
-      { label: 'Resource Reco', href: '/admin/resource-reco' },
-    ],
-  },
-  {
-    name: "Imtihon jarayoni",
-    items: [
-      { label: 'Scheduler', href: '/admin/scheduler' },
-      { label: 'Seating', href: '/admin/seating' },
-      { label: 'Scan & Answer Key', href: '/admin/scan' },
-      { label: 'Paper Packets', href: '/admin/paper' },
-      { label: 'Safe Submit', href: '/admin/safe-submit' },
-      { label: 'Source Pack', href: '/admin/sources' },
-      { label: 'Roster', href: '/admin/roster' },
-    ],
-  },
-  {
-    name: 'Baholash va sifat',
-    items: [
-      { label: 'Grading', href: '/admin/grading' },
-      { label: 'Marking', href: '/admin/marking' },
-      { label: 'Board Ratification', href: '/admin/board' },
-      { label: 'Consideration', href: '/admin/consideration' },
-      { label: 'Acceptance', href: '/admin/acceptance' },
-      { label: 'Institutional', href: '/admin/institutional' },
-      { label: 'Program Quality', href: '/admin/program-quality' },
-      { label: 'Credentials', href: '/admin/credentials' },
-    ],
-  },
-  {
-    name: 'Boshqaruv va integratsiya',
-    items: [
-      { label: 'Multilingual', href: '/admin/multilingual' },
-      { label: 'Accessibility', href: '/admin/accessibility' },
-      { label: 'Data Governance', href: '/admin/data-governance' },
-      { label: 'External Integration', href: '/admin/external-integration' },
-      { label: 'Intervention', href: '/admin/interventions' },
-      { label: 'Camera Review', href: '/admin/camera-review' },
-      { label: 'Command Center', href: '/admin/command-center' },
-      { label: 'API Contracts', href: '/admin/api-contracts' },
-      { label: 'Reliability', href: '/admin/reliability' },
-      { label: 'Security Guard', href: '/admin/security-guard' },
-      { label: 'Email Cost', href: '/admin/email-cost' },
-      { label: 'Modullar katalogi', href: '/admin/index' },
-    ],
-  },
-];
-
-router.get('/frozen', async (req, res) => {
-  res.render('admin/frozen', {
-    title: 'Muzlatilgan modullar — Deborah',
-    active: '/admin/frozen',
-    role: 'admin',
-    user: req.session?.user || null,
-    csrfToken: req.session?.csrfToken || '',
-    groups: FROZEN_MODULE_GROUPS,
-  });
-});
-
 // ── Dashboard ──
 router.get('/dashboard', async (req, res) => {
   try {
@@ -174,7 +91,9 @@ router.get('/dashboard', async (req, res) => {
       fans: [],
       preGroups: [],
       results: [],
-      activeTab: req.query.tab || 'danger',
+      // 12/2026: faqat faol pane'lar — VIP/governance kabi muzlatilgan tablar
+      // query orqali ham ochilmaydi.
+      activeTab: ['danger', 'fans', 'pre', 'results', 'stats'].includes(req.query.tab) ? req.query.tab : 'danger',
       // AUTH D-10 §13: 4 til admin copy (AUTH_COPY[lang].admin)
       adminCopy: await adminCopyFor(req),
     });

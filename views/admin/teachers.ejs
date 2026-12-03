@@ -72,10 +72,15 @@
   <div class="admin-layout">
     <div class="admin-drawer-overlay" id="admin-drawer-overlay" onclick="toggleAdminDrawer()"></div>
     <div class="admin-sidebar" id="admin-sidebar">
-      <div class="admin-side-label">Bo'limlar</div>
-      <a href="/admin/teachers" class="admin-side-btn" style="--c:var(--accent-glow);--cbg:rgba(100,116,139,.14)"><span class="admin-side-ico"><%- icon('bookOpen', 16) %></span>Teacher arizalari</a>
+      <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Umumiy ko'rinish</a>
+      <a href="/admin/observability" class="admin-side-btn"><span class="admin-side-ico"><%- icon('activity', 16) %></span>Monitoring</a>
+      <a href="/admin/audit" class="admin-side-btn"><span class="admin-side-ico"><%- icon('fileText', 16) %></span>Loglar / Audit</a>
+      <div class="admin-side-label">Arizalar</div>
+      <a href="/admin/teachers" class="admin-side-btn active"><span class="admin-side-ico"><%- icon('bookOpen', 16) %></span>O'qituvchi arizalari</a>
       <a href="/admin/teacher-invites" class="admin-side-btn"><span class="admin-side-ico"><%- icon('key', 16) %></span>Taklif kodlari</a>
-      <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Dashboard</a>
+      <div class="admin-side-label">Userlar</div>
+      <a href="/admin/users" class="admin-side-btn"><span class="admin-side-ico"><%- icon('users', 16) %></span>Foydalanuvchilar</a>
+      <a href="/admin/students" class="admin-side-btn"><span class="admin-side-ico"><%- icon('user', 16) %></span>Talabalar</a>
     </div>
 
     <div class="admin-panel" id="main">

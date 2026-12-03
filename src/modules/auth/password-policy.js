@@ -71,8 +71,12 @@ export function evaluatePassword(password, opts = {}) {
   }
   const score = passwordStrength(password);
   // NIST: complexity talabi yo'q — faqat uzunlik + (majburiy bo'lsa) kuch.
+  // Alohida sabab kodi: 'passwordWeak' faqat harf/raqam yetishmaganda qaytadi;
+  // bu yerda parol tarkibi to'g'ri, lekin zxcvbn bahosi past (juda oddiy).
+  // Aks holda foydalanuvchi "harf va raqam kiriting" degan noto'g'ri xabarni
+  // ko'rardi (harf va raqam bor bo'lsa ham).
   if (requireStrong && score < 4) {
-    return { ok: false, reason: 'passwordWeak', score, min };
+    return { ok: false, reason: 'passwordStrength', score, min };
   }
   return { ok: true, reason: null, score, min };
 }

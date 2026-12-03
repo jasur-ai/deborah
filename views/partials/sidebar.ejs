@@ -81,8 +81,6 @@ const _nT = (k, fb) => {
       <div class="shell-nav-sec">Userlar</div>
       <a href="/admin/users" class="shell-nav-link<%= _isActive('/admin/users') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('users', 16) %></span><span>Foydalanuvchilar</span></a>
       <a href="/admin/students" class="shell-nav-link<%= _isActive('/admin/students') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('user', 16) %></span><span>Talabalar</span></a>
-      <div class="shell-nav-sec">Muzlatilgan</div>
-      <a href="/admin/frozen" class="shell-nav-link<%= _isActive('/admin/frozen') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('lock', 16) %></span><span>Muzlatilgan modullar</span></a>
     <% } else if (_role === 'teacher') { %>
       <% /* 12/2026 (user qarori): faqat Kuzatuv, Imtihon, Cast boshqaruv */ %>
       <div class="shell-nav-sec">O'qituvchi</div>
@@ -112,15 +110,7 @@ const _nT = (k, fb) => {
       <a href="/admin/board" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('shield', 16) %></span><span>Board</span></a>
       <a href="/admin/grading" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('trendUp', 16) %></span><span>Grading</span></a>
     <% } %>
-    <% /* 12/2026 (user qarori): ilg'or modullar alohida "Muzlatilgan" bo'limida.
-           Hozir faqat savollar (testlar) + Cast asosiy oqimda qoladi. */ %>
-    <% /* 12/2026: muzlatilgan modullar frontend'da UMUMAN ko'rsatilmaydi.
-           Faqat FEATURE_SIMPLE_MODE=false bo'lganda qaytadi. */ %>
-    <% if ((_role === 'student' || _role === 'teacher') && !_simpleMode) { %>
-      <div class="shell-nav-sec"><%= _st('secTools', 'Asboblar') %></div>
-      <a href="/user/presentations" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('presentations', 'Taqdimotlar') %></span></a>
-      <a href="/user/ai-studio" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('sparkles', 16) %></span><span><%= _st('aiStudio', 'AI Studiya') %></span></a>
-    <% } %>
+    <% /* 12/2026 (user qarori): ilg'or modullar (taqdimotlar, AI studiya) frontend'da umuman ko'rsatilmaydi. */ %>
     <div class="shell-nav-sec"><%= _st('secAccount', 'Akkaunt') %></div>
     <a href="/user/profile" class="shell-nav-link<%= _isActive('/user/profile') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('user', 16) %></span><span><%= _st('myProfile', 'Profilim') %></span></a>
     <% if (_role === 'student') { %><a href="/user/security-profile" class="shell-nav-link<%= _isActive('/user/security-profile') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('shieldCheck', 16) %></span><span><%= _st('security', 'Xavfsizlik') %></span></a><% } %>

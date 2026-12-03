@@ -2295,7 +2295,8 @@ router.post('/user/login',
         }).catch(() => {});
         return renderUserRegister(res, {
           lang,
-          error: copy.errors.passwordWeak,
+          // HIBP: parol sizib chiqqan ro'yxatlarda — harf/raqam xabari emas, aniq sabab.
+          error: copy.errors.passwordBreached || copy.errors.passwordWeak,
           prevUsername: username,
           prevEmail: email,
           prevName: req.body.name,

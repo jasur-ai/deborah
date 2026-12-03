@@ -47,22 +47,20 @@ export const ROLE_LIST = Object.keys(ROLES);
 // ── Per-role sidebar navigation (shell items) ──
 // Har item: { href, icon, label, section? } — section berilsa bo'lim sarlavhasi.
 export const ROLE_NAV = {
+  // 12/2026 (user qarori): admin panelda faqat KUZATUV, ARIZALAR va USERLAR.
+  // VIP/AI/slayd/Claude/API Contracts va boshqa ilg'or modullar frontend'da
+  // umuman ko'rsatilmaydi (marshrutlar 410 qaytaradi).
   admin: [
-    { section: "Boshqaruv" },
-    { href: '/admin/dashboard', icon: 'grid', label: 'Dashboard' },
-    { href: '/admin/vip', icon: 'shield', label: 'VIP' },
-    { href: '/admin/contracts', icon: 'file', label: 'API Contracts' },
-    { href: '/admin/observability', icon: 'activity', label: 'Observability' },
-    { href: '/admin/command-center', icon: 'zap', label: 'Boshqaruv markazi' },
-    { href: '/admin/institutional', icon: 'briefcase', label: 'Institutional Handoff' },
-    { href: '/admin/acceptance', icon: 'checkCircle', label: 'Release Acceptance' },
-    { href: '/admin/reliability', icon: 'shieldCheck', label: 'Reliability' },
-    { href: '/admin/security-guard', icon: 'shield', label: 'Security Guard' },
-    { section: "Rol workspace'lar" },
-    { href: '/teacher', icon: 'bookOpen', label: "O'qituvchi" },
-    { href: '/proctor', icon: 'monitor', label: 'Proktor' },
-    // 12/2026: /marker va /board muzlatilgan — frontend havolalari olib tashlandi
-    { href: '/student', icon: 'user', label: 'Talaba' },
+    { section: 'Kuzatuv' },
+    { href: '/admin/dashboard', icon: 'grid', label: "Umumiy ko'rinish" },
+    { href: '/admin/observability', icon: 'activity', label: 'Monitoring (SLO)' },
+    { href: '/admin/audit', icon: 'fileText', label: 'Loglar / Audit' },
+    { section: 'Arizalar' },
+    { href: '/admin/teachers', icon: 'bookOpen', label: "O'qituvchi arizalari" },
+    { href: '/admin/teacher-invites', icon: 'key', label: 'Taklif kodlari' },
+    { section: 'Userlar' },
+    { href: '/admin/users', icon: 'users', label: 'Foydalanuvchilar' },
+    { href: '/admin/students', icon: 'user', label: 'Talabalar' },
   ],
   // 12/2026 (user qarori): o'qituvchi bo'limi soddalashtirildi — faqat
   // KUZATUV, IMTHON va CAST BOSHQARUV. VIP/AI/slayd/Gamma/Claude olib

@@ -1057,8 +1057,7 @@ body.theme-light:has(.admin-panel) {
    Faqat oq fon, qora matn, neytral chegaralar.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* Takroriy eski yon menyu (shell sidebar allaqachon bor) */
-.admin-sidebar { display: none !important; }
+/* Yon menyu: faqat 3 bo'lim (kuzatuv / arizalar / userlar) — admin-mono.css'da oq-qora */
 
 /* Neon fon va to'r qatlamlari */
 body:has(.admin-navbar)::before,

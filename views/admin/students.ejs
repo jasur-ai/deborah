@@ -26,14 +26,15 @@
   <div class="admin-layout">
     <div class="admin-drawer-overlay" id="admin-drawer-overlay" onclick="toggleAdminDrawer()"></div>
     <div class="admin-sidebar" id="admin-sidebar">
-      <div class="admin-side-label">Bo'limlar</div>
-      <a href="/admin/students" class="admin-side-btn active" style="--c:var(--deborah-semantic-color-action-primary);--cbg:rgba(37,99,235,.14)"><span class="admin-side-ico"><%- icon('users', 16) %></span>Talabalar</a>
+      <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Umumiy ko'rinish</a>
+      <a href="/admin/observability" class="admin-side-btn"><span class="admin-side-ico"><%- icon('activity', 16) %></span>Monitoring</a>
+      <a href="/admin/audit" class="admin-side-btn"><span class="admin-side-ico"><%- icon('fileText', 16) %></span>Loglar / Audit</a>
+      <div class="admin-side-label">Arizalar</div>
+      <a href="/admin/teachers" class="admin-side-btn"><span class="admin-side-ico"><%- icon('bookOpen', 16) %></span>O'qituvchi arizalari</a>
+      <a href="/admin/teacher-invites" class="admin-side-btn"><span class="admin-side-ico"><%- icon('key', 16) %></span>Taklif kodlari</a>
+      <div class="admin-side-label">Userlar</div>
       <a href="/admin/users" class="admin-side-btn"><span class="admin-side-ico"><%- icon('users', 16) %></span>Foydalanuvchilar</a>
-      <a href="/admin/dashboard#pane-pre" class="admin-side-btn" style="--c:var(--accent-glow);--cbg:rgba(100,116,139,.14)"><span class="admin-side-ico"><%- icon('layers', 16) %></span>PRE Testlar</a>
-      <a href="/admin/dashboard#pane-results" class="admin-side-btn"><span class="admin-side-ico"><%- icon('trophy', 16) %></span>Natijalar</a>
-      <a href="/admin/vip" class="admin-side-btn" style="--c:#f59e0b;--cbg:rgba(245,158,11,.14)"><span class="admin-side-ico"><%- icon('shield', 16) %></span>VIP</a>
-      <div class="admin-side-label" style="margin-top:8px">Asboblar</div>
-      <a href="/arena" target="_blank" class="admin-side-btn" style="--c:var(--green);--cbg:rgba(0,229,160,.1)"><span class="admin-side-ico"><%- icon('monitor', 16) %></span>Test Arena</a>
+      <a href="/admin/students" class="admin-side-btn active"><span class="admin-side-ico"><%- icon('user', 16) %></span>Talabalar</a>
     </div>
 
     <main class="admin-main" id="main">

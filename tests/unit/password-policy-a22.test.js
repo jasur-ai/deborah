@@ -63,7 +63,9 @@ describe('AUTH A-22 — NIST parol siyosati (unit)', () => {
     // Uzun bo'lsa ham kuchsiz (ketma-ket, harf+raqam) → teacher uchun rad
     const weak = evaluatePassword('aaaaaaaaaaaaaaaa1', { requireStrong: true });
     expect(weak.ok).toBe(false);
-    expect(weak.reason).toBe('passwordWeak');
+    // Harf+raqam joyida, lekin zxcvbn bahosi past — alohida sabab kodi
+    // (foydalanuvchiga "harf va raqam kiriting" deb noto'g'ri xabar chiqmasin).
+    expect(weak.reason).toBe('passwordStrength');
     // Student uchun (requireStrong yo'q) — uzun harf+raqam qabul
     expect(evaluatePassword('aaaaaaaaaaaaaaaa1').ok).toBe(true);
     // Haqiqatan kuchli parol → teacher uchun ham qabul
