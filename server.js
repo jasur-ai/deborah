@@ -80,6 +80,7 @@ import telegramAuthRoutes from './routes/telegram-auth.js';
 import telegramBotRoutes from './routes/telegram-bot.js';
 import { createRedisService } from './src/modules/auth/redis-service.js';
 import { prometheusText } from './src/telemetry/metrics.js';
+import { mergeDuplicateGroups } from './src/modules/groups/dedupe.js';
 import { createAuthRateLimiter } from './middleware/rate-limit.js';
 import { setRedisService } from './src/modules/auth/session-manager.js';
 import opendataRoutes from './routes/opendata.js';
@@ -719,5 +720,13 @@ if (isMainModule) {
 ║   Socket:   Socket.io 4.x                ║
 ╚═══════════════════════════════════════════╝
   `);
+
+    // Legacy ma'lumot tuzatish: "II-82" / "II82" / "82II" kabi takror
+    // guruhlar bir marta avtomatik birlashtiriladi (idempotent).
+    mergeDuplicateGroups('system')
+      .then((r) => {
+        if (r.removed) log.info({ event: 'groups:dedupe', ...r }, 'Takror guruhlar birlashtirildi');
+      })
+      .catch(() => { /* fail-soft — server ishga tushishiga xalal bermaydi */ });
   });
 }

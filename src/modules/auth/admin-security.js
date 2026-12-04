@@ -27,6 +27,13 @@ import { cityFromIp } from './geo-lite.js';
 import { computeRiskScore, riskAction, travelFeasible } from './risk.js';
 
 // ── Constants ──
+/**
+ * 12/2026 (user qarori): admin ikki bosqichli tekshiruvi MUZLATILDI (freeze).
+ * Login'da QR/enroll/challenge ham, sensitive amallarda step-up ham talab
+ * qilinmaydi. Mavjud MFA sozlamalari o'chirilmaydi — faqat majburiylik
+ * to'xtatiladi. Qayta yoqish: ADMIN_MFA_FROZEN = false.
+ */
+export const ADMIN_MFA_FROZEN = true;
 export const ADMIN_MFA_ACCOUNT = 'admin'; // mfa_totp/admin — mfa-totp moduli userId
 const ADMIN_SECURITY_PATH = 'settings/admin_security';
 export const ADMIN_MFA_STEPUP_TTL_MS =
@@ -43,6 +50,7 @@ export const ADMIN_MFA_STEPUP_TTL_MS =
  *   keyingi kirishlarda 2FA challenge har doim ishlaydi.
  */
 export function adminMfaMandatory() {
+  if (ADMIN_MFA_FROZEN) return false;
   const v = process.env.ADMIN_MFA_MANDATORY;
   return v === 'true' || v === '1';
 }

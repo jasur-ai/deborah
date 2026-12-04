@@ -9,6 +9,7 @@ import { requireAdmin, requireAdminMfaStepUp } from '../../middleware/auth.js';
 import { safeKey } from '../../utils/helpers.js';
 import { DB_PATHS } from '../../utils/constants.js';
 import { AUDIT_ACTIONS, logAuthEvent } from '../../src/modules/auth/audit.js';
+import { normalizeGroupKey, mergeDuplicateGroups } from '../../src/modules/groups/dedupe.js';
 
 const router = Router();
 router.use(requireAdmin);
@@ -328,17 +329,6 @@ router.get('/api/groups', async (req, res) => {
   }
 });
 
-// ── Guruh nomini normallashtirish ──
-// "II-82", "II82", "82II" → bir xil kalit ("82|ii"); "21-A" va "21-B" →
-// har xil. Guruhning o'zi va harflari tartibi muhim emas, ajratuvchilar ham.
-function normalizeGroupKey(name) {
-  const raw = cleanField(name, BULK_FIELD_LIMITS.guruh).toLowerCase();
-  if (!raw) return '';
-  const tokens = raw.match(/[0-9]+|[a-z\u0430-\u044f\u0451]+/g) || [];
-  if (!tokens.length) return '';
-  return [...new Set(tokens)].sort().join('|');
-}
-
 /**
  * Guruhni normallashtirilgan nom bo'yicha topadi; topilmasa yaratadi.
  * Bo'sh maydonlarni (kurs/yo'nalish/o'qituvchi) to'ldiradi, mavjudini buzmaydi.
@@ -382,63 +372,6 @@ async function findOrCreateGroup({ title, kurs = '', yonalish = '', teacherId = 
     created_by: actor,
   });
   return { id: groupKey, title: name, kurs, yonalish, created: true };
-}
-
-/**
- * Bir xil normallashtirilgan nomli guruhlarni birlashtiradi.
- * Kanonik guruh — eng ko'p talabali, teng bo'lsa eng eski. Talabalar
- * kanonikka ko'chiriladi, bo'sh maydonlar to'ldiriladi, ortiqchasi o'chadi.
- * Idempotent: takroriy chaqiruv hech narsani o'zgartirmaydi.
- */
-async function mergeDuplicateGroups(actor = 'admin') {
-  const [groupsSnap, studentsSnap] = await Promise.all([fb.get('groups'), fb.get('students')]);
-  if (!groupsSnap.exists()) return { merged: 0, removed: 0 };
-  const groups = groupsSnap.val() || {};
-  const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};
-
-  const buckets = new Map();
-  Object.entries(groups).forEach(([id, g]) => {
-    const key = normalizeGroupKey(g?.title || id);
-    if (!key) return;
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push([id, g || {}]);
-  });
-
-  let merged = 0;
-  let removed = 0;
-  for (const list of buckets.values()) {
-    if (list.length < 2) continue;
-    const countOf = (id) => Object.values(students).filter((s) => s && s.group_id === id).length;
-    list.sort((a, b) => countOf(b[0]) - countOf(a[0]) || (Number(a[1].created_at) || 0) - (Number(b[1].created_at) || 0));
-    const [canonId, canon] = list[0];
-    const patch = {};
-    for (const [dupId, dup] of list.slice(1)) {
-      if (!canon.teacherId && dup.teacherId) { canon.teacherId = dup.teacherId; patch.teacherId = dup.teacherId; }
-      if (!canon.kurs && dup.kurs) { canon.kurs = dup.kurs; patch.kurs = dup.kurs; }
-      if (!canon.yonalish && dup.yonalish) { canon.yonalish = dup.yonalish; patch.yonalish = dup.yonalish; }
-      for (const [sid, s] of Object.entries(students)) {
-        if (s && s.group_id === dupId) {
-          await fb.update(`students/${sid}`, { group_id: canonId, guruh: canon.title || canonId });
-          s.group_id = canonId;
-          s.guruh = canon.title || canonId;
-        }
-      }
-      await fb.remove(`groups/${dupId}`);
-      removed += 1;
-    }
-    if (Object.keys(patch).length) await fb.update(`groups/${canonId}`, patch);
-    await syncGroupCount(canonId);
-    merged += 1;
-  }
-  if (removed) {
-    await logAuthEvent({
-      action: AUDIT_ACTIONS.STUDENT_ADDED,
-      outcome: 'success',
-      actorId: actor,
-      details: { action: 'groups:merge_duplicates', groupsMerged: merged, removed },
-    }).catch(() => {});
-  }
-  return { merged, removed };
 }
 
 // ── POST /admin/api/groups — Yangi guruh yaratish (o'qituvchi biriktirish bilan) ──

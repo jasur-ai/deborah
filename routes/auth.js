@@ -82,6 +82,7 @@ import {
 // AUTH A-30: admin/teacher privilege hardening
 import {
   adminMfaMandatory,
+  ADMIN_MFA_FROZEN,
   privilegedMfaMandatory,
   adminIpAllowed,
   adminIpAllowlist,
@@ -463,7 +464,8 @@ router.post('/admin/login', redirectIfAdmin, async (req, res) => {
     // ── 6) MFA (A-30 §06 + S30: ixtiyoriy enroll'dan keyin ham) ──
     // Admin MFA ACTIVE bo'lsa — mandatory flag'dan qat'i nazar challenge
     // (aks holda ixtiyoriy yoqilgan MFA login'da bypass qilinardi).
-    if (adminMfaMandatory() || (await getMfaStatus(ADMIN_MFA_ACCOUNT)).status === 'active') {
+    // Admin MFA muzlatilgan: enroll qilingan bo'lsa ham challenge yo'q.
+    if (!ADMIN_MFA_FROZEN && (adminMfaMandatory() || (await getMfaStatus(ADMIN_MFA_ACCOUNT)).status === 'active')) {
       const status = await getMfaStatus(ADMIN_MFA_ACCOUNT);
       if (status.status !== 'active') {
         // Enroll yo'q → forced enrollment (QR + secret, bir marta ko'rsatiladi)

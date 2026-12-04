@@ -32,6 +32,7 @@ import { isMfaStepUpFresh } from '../src/modules/auth/mfa-totp.js';
 // AUTH A-30: admin/teacher privilege hardening
 import {
   adminMfaMandatory,
+  ADMIN_MFA_FROZEN,
   ADMIN_MFA_STEPUP_TTL_MS,
 } from '../src/modules/auth/admin-security.js';
 import {
@@ -513,6 +514,8 @@ export function requireAdmin(req, res, next) {
  */
 export function requireAdminMfaStepUp(req, res, next) {
   if (!req.session?.admin) return requireAdmin(req, res, next);
+  // Admin MFA muzlatilgan — step-up talab qilinmaydi.
+  if (ADMIN_MFA_FROZEN) return next();
   // Mandatory bo'lmasa — step-up talab qilinmaydi (dev/test compat)
   if (!adminMfaMandatory()) return next();
   if (isAdminMfaStepUpFresh(req.session)) return next();
