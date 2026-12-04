@@ -64,13 +64,12 @@ export const ROLE_NAV = {
     { section: 'Testlar' },
     { href: '/admin/feedback', icon: 'clipboard', label: 'Fikr-mulohazalar' },
   ],
-  // 12/2026 (user qarori): o'qituvchi bo'limi soddalashtirildi — faqat
-  // KUZATUV, IMTHON va CAST BOSHQARUV. VIP/AI/slayd/Gamma/Claude olib
-  // tashlandi (muzlatilgan modullar bo'limida, o'chirilgan).
+  // 12/2026 (user qarori): Kuzatuv va Imtihon MUZLATILDI (delete emas) —
+  // sidebar'da ko'rsatilmaydi. O'rnida Talabalar, Testlarim, Cast, Oraliq nazorat.
   teacher: [
     { section: "O'qituvchi" },
-    { href: '/teacher?tab=monitor', icon: 'monitor', label: 'Kuzatuv' },
-    { href: '/teacher?tab=exams', icon: 'target', label: 'Imtihon' },
+    { href: '/teacher?tab=students', icon: 'users', label: 'Talabalar' },
+    { href: '/teacher?tab=tests', icon: 'fileText', label: 'Testlarim' },
     { href: '/teacher?tab=cast', icon: 'play', label: 'Cast boshqaruv' },
     { href: '/user/midterm', icon: 'target', label: 'Oraliq nazorat' },
   ],

@@ -99,7 +99,7 @@
               <label class="mtq-lbl" for="mtq-test">Test</label>
               <select class="mtq-inp" id="mtq-test">
                 <% tests.forEach(function (t) { %>
-                <option value="<%= t.key %>"><%= t.name %> (<%= t.count %> savol)</option>
+                <option value="<%= t.key %>"<%= preselectTest === t.key ? ' selected' : '' %>><%= t.name %> (<%= t.count %> savol)</option>
                 <% }); %>
               </select>
             </div>
@@ -169,11 +169,11 @@
                 <span class="mtq-badge"><%= m.code %></span>
               </div>
               <div class="mtq-row-meta">
-                <span><%= icon('users', 12) %> <%= m.groupTitle %></span>
-                <span><%= icon('target', 12) %> <%= m.radiusM %> m</span>
-                <span><%= icon('clock', 12) %> <%= new Date(m.closesAt || m.createdAt).toLocaleString('uz-UZ') %> gacha</span>
-                <span data-mtq-summary><%= icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
-                <% if ((m.disqualifiedCount || 0) > 0) { %><span><%= icon('alertTriangle', 12) %> <%= m.disqualifiedCount %> diskvalifikatsiya</span><% } %>
+                <span><%- icon('users', 12) %> <%= m.groupTitle %></span>
+                <span><%- icon('target', 12) %> <%= m.radiusM %> m</span>
+                <span><%- icon('clock', 12) %> <%= new Date(m.closesAt || m.createdAt).toLocaleString('uz-UZ') %> gacha</span>
+                <span data-mtq-summary><%- icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
+                <% if ((m.disqualifiedCount || 0) > 0) { %><span><%- icon('alertTriangle', 12) %> <%= m.disqualifiedCount %> diskvalifikatsiya</span><% } %>
               </div>
             </div>
             <div class="mtq-row-actions">

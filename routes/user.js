@@ -237,6 +237,9 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
         .slice(0, 5),
       fmtDate: (ts) => new Date(ts || Date.now()).toLocaleDateString(localeOf(plangResolved)),
       username: user.username,
+      // Sidebar rol sha'ni: o'qituvchi /user/tests va /user/panel'da ham o'z
+      // (teacher) navigatsiyasini ko'rsatadi — "Talaba" yorlig'i chiqmaydi.
+      role: user.role || 'student',
       // 09/2026: Cast studio — VIP userlargina to'liq sozlamalar (studioSimple=false)
       isVip: !!isVip,
       // 09/2026 (user qarori): Eksport (JSON) faqat VIP/rahbariyat uchun —
@@ -260,6 +263,7 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
       copy: { sidebar: AUTH_COPY.uz.sidebar, header: AUTH_COPY.uz.header },
       tests: [],
       username: user.username,
+      role: user?.role || 'student',
       isVip: false,
       canExportJson: false,
       error: err.message,

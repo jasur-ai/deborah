@@ -201,6 +201,8 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
       tests,
       groups,
       midterms,
+      // Testlarim sahifasidan "Oraliq nazoratga biriktirish" havolasi shu testni tanlab keladi.
+      preselectTest: typeof req.query.test === 'string' ? req.query.test : '',
       now: Date.now(),
       csrfToken: res.locals.csrfToken || req.session.csrfToken || '',
     });

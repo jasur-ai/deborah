@@ -122,7 +122,7 @@
 </head>
 <body>
   <!-- Skip-link sidebar'da (shell) -->
-  <%- include('../partials/sidebar', { active: 'tests', user: { username }, role: 'student' }) %>
+  <%- include('../partials/sidebar', { active: 'tests', user: { username }, role: (typeof role !== 'undefined' && role) ? role : 'student' }) %>
 
   <main class="main" id="main-content" tabindex="-1">
 

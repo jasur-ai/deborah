@@ -242,6 +242,7 @@
               <span class="rc-title"><%= t.name %></span>
               <span class="rc-code"><%= t.count %> ta savol</span>
               <span class="rc-row-meta"><%= new Date(t.createdAt || Date.now()).toLocaleDateString('uz-UZ') %></span>
+              <a class="rc-link rc-link--amber" href="/user/midterm?test=<%= encodeURIComponent(t.key) %>"><%- icon('target', 13) %> Oraliq nazoratga</a>
             </div>
           <% }); %>
         <% } %>
