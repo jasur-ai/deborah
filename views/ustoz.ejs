@@ -273,6 +273,7 @@ async function loadGroupStudents(groupId, groupName) {
       list.innerHTML = '<div class="uz-muted uz-pad">Bu guruhda hali talabalar yo\'q.</div>';
     } else {
       data.students.forEach((s) => {
+        const bonus = Number(s.bonus_points) || 0;
         const item = document.createElement('div');
         item.style.padding = '8px 12px';
         item.style.border = '1px solid rgba(194,160,106,.2)';
@@ -284,7 +285,7 @@ async function loadGroupStudents(groupId, groupName) {
               <div style="font-weight:700">${escapeHtml(s.ism || '')} ${escapeHtml(s.familiya || '')}</div>
               <div class="uz-text-sm uz-muted">${escapeHtml(s.guruh || '-')} · ${escapeHtml(s.yonalish || '-')}</div>
             </div>
-            <div class="uz-text-sm2 uz-muted">Ball: —</div>
+            <div class="uz-text-sm2 uz-muted">Bonus ball: <b style="color:#c2a06a">+${bonus}</b></div>
           </div>
         `;
         list.appendChild(item);

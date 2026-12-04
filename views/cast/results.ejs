@@ -126,6 +126,16 @@
       <div class="res-body">Yuklanmoqda…</div>
     </section>
 
+    <!-- Fikr-mulohaza — faqat yakunda yig'iladi (o'yin davomida so'ralmaydi) -->
+    <section class="cast-surface res-card" id="res-feedback">
+      <h3>💬 Fikr-mulohaza (yakuniy)</h3>
+      <div class="res-body">
+        <p class="res-muted">O'yin davomida hech narsa so'ralmaydi. Havolani yakunda o'quvchilarga bering — fikrlar 30 kun faol, keyin arxivlanadi.</p>
+        <p><a id="res-fb-link" href="#" target="_blank" rel="noopener">Fikr-mulohaza sahifasini ochish</a></p>
+        <div id="res-fb-list" class="res-muted">Yuklanmoqda…</div>
+      </div>
+    </section>
+
     <!-- Retention -->
     <section class="cast-surface res-card" id="res-retention">
       <h3>🗄 Saqlash muddati (retention)</h3>
@@ -145,6 +155,36 @@
     </div>
   </div>
 
+  <script>
+    (function () {
+      var boot = window.__BOOT__ || {};
+      var link = document.getElementById('res-fb-link');
+      var url = '/feedback/cast/' + encodeURIComponent(boot.sessionId || '');
+      if (link) link.setAttribute('href', url);
+      var list = document.getElementById('res-fb-list');
+      function render() {
+        fetch('/user/api/feedback?scope=cast&refId=' + encodeURIComponent(boot.sessionId || ''))
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!list) return;
+            if (!j || !j.ok || !j.feedback || !j.feedback.length) {
+              list.textContent = "Hozircha fikr yo'q — havolani o'quvchilarga yuboring.";
+              return;
+            }
+            var html = '';
+            j.feedback.forEach(function (f) {
+              html += '<div style="border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
+                '<b>' + f.name + '</b> · ' + '★'.repeat(Number(f.rating) || 0) +
+                '<div style="margin-top:4px">' + (f.comment || '—') + '</div></div>';
+            });
+            list.innerHTML = html;
+          })
+          .catch(function () { if (list) list.textContent = "Yuklab bo'lmadi"; });
+      }
+      render();
+      setInterval(render, 15000);
+    })();
+  </script>
   <script src="/js/cast-results.js"></script>
   <script src="/js/icon-kit.js"></script>
 </body>

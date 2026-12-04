@@ -17,7 +17,7 @@ const _st = (k, fb) => (_sb && _sb[k]) ? _sb[k] : fb;
 const _roleKey = 'role' + String(_role || '').charAt(0).toUpperCase() + String(_role || '').slice(1);
 const _roleLabel = (_sb && _sb[_roleKey])
   ? _sb[_roleKey]
-  : ((typeof roleLabel !== 'undefined' && roleLabel) ? roleLabel : ({ admin: 'Administrator', teacher: "O'qituvchi", student: 'Talaba', proctor: 'Proktor', marker: 'Baholovchi', board: "Hay'at" })[_role] || 'Talaba');
+  : ((typeof roleLabel !== 'undefined' && roleLabel) ? roleLabel : ({ admin: 'Administrator', teacher: "O'qituvchi", teacher_pending: "O'qituvchi (kutilmoqda)", teacher_rejected: "O'qituvchi (rad etilgan)", student: 'Talaba', proctor: 'Proktor', marker: 'Baholovchi', board: "Hay'at" })[_role] || 'Foydalanuvchi');
 const _nav = (typeof navItems !== 'undefined' && navItems) ? navItems : null;
 // 12/2026: sodda rejim — ilg'or modullar "Muzlatilgan" bo'limida
 const _simpleMode = (typeof simpleMode === 'undefined') ? true : !!simpleMode;

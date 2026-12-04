@@ -13,71 +13,241 @@ import { AUDIT_ACTIONS, logAuthEvent } from '../../src/modules/auth/audit.js';
 const router = Router();
 router.use(requireAdmin);
 
-// ── GET /admin/students — Barcha talabalar ro'yxati ──
+// ── GET /admin/students — Talabalar va guruhlar (ikki alohida bo'lim) ──
 router.get('/students', async (req, res) => {
   try {
-    const snap = await fb.get('students');
-    const students = snap.exists() ? snap.val() : {};
+    const [studentsSnap, groupsSnap, usersSnap] = await Promise.all([
+      fb.get('students'),
+      fb.get('groups'),
+      fb.get('users'),
+    ]);
+    const studentsObj = studentsSnap.exists() ? studentsSnap.val() : {};
+    const groups = groupsSnap.exists() ? groupsSnap.val() : {};
+    const users = usersSnap.exists() ? usersSnap.val() : {};
 
-    // Group students by group_id
-    const groupsMap = {};
-    Object.entries(students).forEach(([key, s]) => {
-      const gid = s.group_id || 'ungsish';
-      if (!groupsMap[gid]) groupsMap[gid] = [];
-      groupsMap[gid].push({ id: key, ...s });
+    const students = Object.entries(studentsObj).map(([key, s]) => ({ id: key, ...s }));
+
+    // Guruh bo'yicha talabalar soni — guruhlar jadvali uchun
+    const perGroup = {};
+    students.forEach((s) => {
+      if (s.group_id) perGroup[s.group_id] = (perGroup[s.group_id] || 0) + 1;
     });
 
-    // Get groups for dropdown
-    const groupsSnap = await fb.get('groups');
-    const groups = groupsSnap.exists() ? groupsSnap.val() : {};
+    const teacherNameOf = (id) => {
+      const u = id ? users[id] : null;
+      return u ? (u.name || u.display_name || u.username || id) : '';
+    };
+
+    const groupsList = Object.entries(groups)
+      .map(([id, g]) => ({
+        id,
+        title: g.title || id,
+        kurs: g.kurs || '',
+        yonalish: g.yonalish || '',
+        teacherId: g.teacherId || '',
+        teacherName: teacherNameOf(g.teacherId),
+        studentCount: perGroup[id] || 0,
+      }))
+      .sort((a, b) => String(a.title).localeCompare(String(b.title), 'uz'));
 
     // Get teachers for assignment dropdown
-    const usersSnap = await fb.get('users');
-    const users = usersSnap.exists() ? usersSnap.val() : {};
     const teachers = Object.entries(users)
-      .filter(([, u]) => u.role === 'teacher' || u.role === 'teacher_pending')
-      .map(([key, u]) => ({ id: key, username: u.username || key, name: u.name || u.username || key }));
+      .filter(([, u]) => u.role === 'teacher')
+      .map(([key, u]) => ({ id: key, username: u.username || key, name: u.name || u.display_name || u.username || key }))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), 'uz'));
 
     res.render('admin/students', {
-      title: 'Talabalar boshqaruvi',
-      students: Object.entries(students).map(([key, s]) => ({ id: key, ...s })),
+      title: 'Talabalar va guruhlar',
+      students,
       groups,
+      groupsList,
       teachers,
+      counts: {
+        students: students.length,
+        groups: groupsList.length,
+        noTeacher: groupsList.filter((g) => !g.teacherId).length,
+      },
       activeTab: 'students',
       csrfToken: req.session?.csrfToken || '',
     });
   } catch (err) {
     console.error('Students page error:', err);
-    res.render('admin/students', { title: 'Talabalar boshqaruvi', students: [], groups: {}, teachers: [], error: err.message, csrfToken: '' });
+    res.render('admin/students', {
+      title: 'Talabalar va guruhlar',
+      students: [],
+      groups: {},
+      groupsList: [],
+      teachers: [],
+      counts: { students: 0, groups: 0, noTeacher: 0 },
+      error: err.message,
+      csrfToken: '',
+    });
   }
 });
 
-// ── POST /admin/api/students — Yangi talaba qo'shish ──
+// ── POST /admin/api/students — Yangi talaba qo'shish (bittalab, qo'lda) ──
 router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
   try {
-    const { ism, familiya, guruh, yonalish, kurs, group_id } = req.body;
+    const body = req.body || {};
+    const ism = cleanField(body.ism, BULK_FIELD_LIMITS.ism);
+    const familiya = cleanField(body.familiya, BULK_FIELD_LIMITS.familiya);
     if (!ism || !familiya) return res.status(400).json({ error: 'Ism va familiya majburiy' });
+
+    const groupId = cleanField(body.group_id, 120);
+    let guruh = cleanField(body.guruh, BULK_FIELD_LIMITS.guruh);
+    let kurs = cleanField(body.kurs, BULK_FIELD_LIMITS.kurs);
+    let yonalish = cleanField(body.yonalish, BULK_FIELD_LIMITS.yonalish);
+
+    // Guruh tanlangan bo'lsa — nomi/kurs/yo'nalish guruhdan olinadi (yagona manba)
+    if (groupId) {
+      const gSnap = await fb.get(`groups/${groupId}`);
+      if (gSnap.exists()) {
+        const g = gSnap.val() || {};
+        guruh = g.title || guruh;
+        kurs = kurs || g.kurs || '';
+        yonalish = yonalish || g.yonalish || '';
+      }
+    }
 
     const studentKey = safeKey(`${ism}_${familiya}_${Date.now()}`);
     await fb.set(`students/${studentKey}`, {
       ism,
       familiya,
-      kurs: kurs || '',
-      guruh: guruh || '',
-      yonalish: yonalish || '',
-      group_id: group_id || '',
+      kurs,
+      guruh,
+      yonalish,
+      group_id: groupId,
       created_at: Date.now(),
       created_by: req.session.admin?.username || 'admin',
     });
+
+    if (groupId) await syncGroupCount(groupId);
 
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,
       outcome: 'success',
       actorId: req.session.admin?.username || 'admin',
-      details: { studentId: studentKey, ism, familiya, kurs, guruh, yonalish, group_id },
+      details: { studentId: studentKey, ism, familiya, kurs, guruh, yonalish, group_id: groupId },
     });
 
     res.json({ success: true, studentId: studentKey });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Guruhdagi talabalar sonini qayta hisoblab yozadi. */
+async function syncGroupCount(groupId) {
+  if (!groupId) return;
+  try {
+    const [studentsSnap, groupSnap] = await Promise.all([fb.get('students'), fb.get(`groups/${groupId}`)]);
+    if (!groupSnap.exists()) return;
+    const students = studentsSnap.exists() ? studentsSnap.val() : {};
+    const count = Object.values(students).filter((s) => s && s.group_id === groupId).length;
+    await fb.update(`groups/${groupId}`, { studentCount: count });
+  } catch (_) { /* fail-soft — ro'yxat baribir to'g'ri */ }
+}
+
+// ── POST /admin/api/students/bulk — Excel/qo'lda ro'yxatni import qilish ──
+// Guruhlar varaqdagi «Guruh» ustuni bo'yicha topiladi; yo'q bo'lsa yaratiladi.
+router.post('/api/students/bulk', requireAdminMfaStepUp, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const rawStudents = Array.isArray(body.students) ? body.students : null;
+    if (!rawStudents) return res.status(400).json({ error: "Talabalar ro'yxati yuborilmadi" });
+    if (rawStudents.length > BULK_MAX_STUDENTS) {
+      return res.status(400).json({ error: `Bir importda ${BULK_MAX_STUDENTS} tadan ortiq talaba qo'shib bo'lmaydi` });
+    }
+
+    const fallbackGuruh = cleanField(body.guruh, BULK_FIELD_LIMITS.guruh);
+    const students = [];
+    const skipped = [];
+    rawStudents.forEach((row, index) => {
+      const ism = cleanField(row?.ism, BULK_FIELD_LIMITS.ism);
+      const familiya = cleanField(row?.familiya, BULK_FIELD_LIMITS.familiya);
+      if (!ism && !familiya) return; // bo'sh qator
+      if (!ism || !familiya) {
+        skipped.push({ row: index + 1, reason: 'ism_va_familiya_majburiy' });
+        return;
+      }
+      students.push({
+        ism,
+        familiya,
+        kurs: cleanField(row?.kurs, BULK_FIELD_LIMITS.kurs),
+        yonalish: cleanField(row?.yonalish, BULK_FIELD_LIMITS.yonalish),
+        guruh: cleanField(row?.guruh, BULK_FIELD_LIMITS.guruh) || fallbackGuruh,
+      });
+    });
+
+    if (!students.length) {
+      return res.status(400).json({ error: "Kamida bitta to'liq talaba qatori kerak (ism va familiya)", skipped });
+    }
+
+    const actor = req.session.admin?.username || 'admin';
+    const stamp = Date.now();
+
+    // Mavjud guruhlarni nom bo'yicha indekslaymiz (registrga sezgir emas)
+    const groupsSnap = await fb.get('groups');
+    const groups = groupsSnap.exists() ? groupsSnap.val() : {};
+    const byTitle = new Map(
+      Object.entries(groups).map(([id, g]) => [cleanField(g?.title || id, BULK_FIELD_LIMITS.guruh).toLowerCase(), id])
+    );
+    const createdGroups = [];
+    let gi = 0;
+
+    for (const s of students) {
+      if (!s.guruh) { s.group_id = ''; continue; }
+      const key = s.guruh.toLowerCase();
+      let gid = byTitle.get(key);
+      if (!gid) {
+        gid = safeKey(`group_${s.guruh}_${stamp}_${gi++}`);
+        await fb.set(`groups/${gid}`, {
+          title: s.guruh,
+          kurs: s.kurs || '',
+          yonalish: s.yonalish || '',
+          teacherId: '',
+          studentCount: 0,
+          created_at: stamp,
+          created_by: actor,
+        });
+        byTitle.set(key, gid);
+        createdGroups.push(s.guruh);
+      }
+      s.group_id = gid;
+    }
+
+    // Kichik partiyalarda yozamiz
+    for (let start = 0; start < students.length; start += 25) {
+      const chunk = students.slice(start, start + 25);
+      await Promise.all(
+        chunk.map((s, offset) => {
+          const studentKey = safeKey(`${s.ism}_${s.familiya}_${stamp}_${start + offset}`);
+          return fb.set(`students/${studentKey}`, {
+            ism: s.ism,
+            familiya: s.familiya,
+            kurs: s.kurs,
+            guruh: s.guruh,
+            yonalish: s.yonalish,
+            group_id: s.group_id,
+            created_at: stamp,
+            created_by: actor,
+          });
+        })
+      );
+    }
+
+    // Tegilgan guruhlarda talabalar sonini yangilaymiz
+    const touched = [...new Set(students.map((s) => s.group_id).filter(Boolean))];
+    await Promise.all(touched.map((gid) => syncGroupCount(gid)));
+
+    await logAuthEvent({
+      action: AUDIT_ACTIONS.STUDENT_ADDED,
+      outcome: 'success',
+      actorId: actor,
+      details: { action: 'students:bulk_import', count: students.length, groupsCreated: createdGroups.length, skipped: skipped.length },
+    });
+
+    res.json({ success: true, created: students.length, groupsCreated: createdGroups, skipped });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -87,7 +257,10 @@ router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
 router.delete('/api/students/:id', requireAdminMfaStepUp, async (req, res) => {
   try {
     const { id } = req.params;
+    const snap = await fb.get(`students/${id}`).catch(() => null);
+    const groupId = snap && snap.exists() ? (snap.val() || {}).group_id : '';
     await fb.remove(`students/${id}`);
+    if (groupId) await syncGroupCount(groupId);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

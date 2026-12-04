@@ -551,7 +551,7 @@ export function setLocals(req, res, next) {
   // ── Role-aware shell (Prompt 68) ──
   // Session rol: admin session → 'admin'; user session → user.role || 'student'.
   res.locals.role = req.session?.admin ? 'admin' : (req.session?.user?.role || 'student');
-  res.locals.roleLabel = ({ admin: 'Administrator', teacher: "O'qituvchi", student: 'Talaba', proctor: 'Proktor', marker: 'Baholovchi', board: "Hay'at" })[res.locals.role] || 'Talaba';
+  res.locals.roleLabel = ({ admin: 'Administrator', teacher: "O'qituvchi", teacher_pending: "O'qituvchi (kutilmoqda)", teacher_rejected: "O'qituvchi (rad etilgan)", student: 'Talaba', proctor: 'Proktor', marker: 'Baholovchi', board: "Hay'at" })[res.locals.role] || 'Foydalanuvchi';
   res.locals.path = req.path;
   res.locals.query = req.query || {};
   // Site URL for absolute OG image links (set via .env SITE_URL)

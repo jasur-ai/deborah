@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <style>
+    body{background:var(--deborah-semantic-color-surface-default);min-height:100vh;}
+    .fb-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--deborah-semantic-color-border-default);background:var(--bg-overlay);backdrop-filter:blur(14px);}
+    .fb-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-family:'Manrope',cursive;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .fb-brand img{height:30px;width:auto;}
+    .fb-wrap{max-width:560px;margin:0 auto;padding:28px 18px 70px;}
+    .fb-title{font-family:'Manrope',cursive;font-size:1.5rem;font-weight:800;margin:0 0 6px;color:var(--deborah-semantic-color-text-primary);}
+    .fb-sub{margin:0 0 18px;font-size:.88rem;line-height:1.5;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .fb-card{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:18px;padding:20px;}
+    .fb-lbl{display:block;font-size:.76rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--deborah-semantic-color-text-muted);margin-bottom:8px;}
+    .fb-inp{width:100%;box-sizing:border-box;min-height:48px;border-radius:12px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);font:inherit;font-size:.92rem;font-weight:600;padding:10px 12px;}
+    .fb-inp:focus{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:1px;}
+    .fb-field + .fb-field{margin-top:16px;}
+    .fb-rates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;}
+    .fb-rate{position:relative;}
+    .fb-rate input{position:absolute;opacity:0;pointer-events:none;}
+    .fb-rate span{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;font-size:.72rem;font-weight:700;text-align:center;color:var(--deborah-semantic-color-text-muted);cursor:pointer;line-height:1.2;}
+    .fb-rate input:checked + span{border-color:var(--deborah-semantic-color-action-primary);background:rgba(37,99,235,.1);color:var(--deborah-semantic-color-action-primary);}
+    .fb-rate b{font-size:1rem;}
+    .fb-btn{width:100%;min-height:50px;margin-top:18px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;font:inherit;font-size:.95rem;font-weight:800;cursor:pointer;}
+    .fb-btn[disabled]{opacity:.6;cursor:progress;}
+    .fb-msg{margin-top:14px;padding:12px 14px;border-radius:12px;font-size:.85rem;font-weight:700;display:none;}
+    .fb-msg.show{display:block;}
+    .fb-msg.err{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#b91c1c;}
+    .fb-msg.ok{background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.3);color:#15803d;}
+    html[data-theme="dark"] .fb-msg.err{color:#f87171;}
+    html[data-theme="dark"] .fb-msg.ok{color:#4ade80;}
+    .fb-note{font-size:.76rem;line-height:1.5;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin-top:12px;}
+  </style>
+</head>
+<body>
+  <nav class="fb-nav">
+    <a class="fb-brand" href="/"><img src="/images/logo-vintage.png" alt="Deborah"> Deborah</a>
+    <span class="fb-note"><%= session.title %></span>
+  </nav>
+
+  <main class="fb-wrap">
+    <h1 class="fb-title">Fikr-mulohaza</h1>
+    <p class="fb-sub">O'yin yakunlandi. Bir daqiqangizni ajratib, taassurotingiz bilan o'rtoqlashing — bu keyingi mashg'ulotlarni yaxshilashga yordam beradi.</p>
+
+    <form class="fb-card" id="fb-form" novalidate>
+      <div class="fb-field">
+        <label class="fb-lbl" for="fb-name">Ismingiz</label>
+        <input class="fb-inp" id="fb-name" type="text" maxlength="80" autocomplete="name" placeholder="Ism Familiya" value="<%= prefillName || '' %>">
+      </div>
+
+      <div class="fb-field">
+        <span class="fb-lbl">Mashg'ulot qanday o'tdi?</span>
+        <div class="fb-rates" role="radiogroup" aria-label="Baho">
+          <% ratings.forEach(function (r) { %>
+            <label class="fb-rate">
+              <input type="radio" name="rating" value="<%= r.value %>" <%= r.value === 5 ? 'checked' : '' %>>
+              <span><b><%= r.value %></b><%= r.label %></span>
+            </label>
+          <% }); %>
+        </div>
+      </div>
+
+      <div class="fb-field">
+        <label class="fb-lbl" for="fb-comment">Izoh (ixtiyoriy)</label>
+        <textarea class="fb-inp" id="fb-comment" rows="4" maxlength="1000" placeholder="Nima yoqdi, nimani yaxshilash mumkin?"></textarea>
+      </div>
+
+      <button class="fb-btn" id="fb-submit" type="submit">Yuborish</button>
+      <div class="fb-msg" id="fb-msg" role="status" aria-live="polite"></div>
+      <p class="fb-note">Fikrlar o'qituvchi va administratorga ko'rinadi. 30 kundan keyin arxivga o'tadi.</p>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      var form = document.getElementById('fb-form');
+      var msg = document.getElementById('fb-msg');
+      var btn = document.getElementById('fb-submit');
+      var csrf = window.__CSRF_TOKEN || '';
+      function say(kind, text) { msg.className = 'fb-msg show ' + kind; msg.textContent = text; }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var name = document.getElementById('fb-name').value.trim();
+        var rating = Number((document.querySelector('input[name="rating"]:checked') || {}).value || 0);
+        var comment = document.getElementById('fb-comment').value.trim();
+        if (name.length < 2) { say('err', 'Ismingizni kiriting'); return; }
+        if (!rating) { say('err', 'Baho tanlang'); return; }
+        btn.disabled = true;
+        try {
+          var res = await fetch('/api/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+            body: JSON.stringify({ scope: 'cast', refId: <%- JSON.stringify(session.id) %>, name: name, rating: rating, comment: comment })
+          });
+          var json = await res.json().catch(function () { return {}; });
+          if (res.ok && json.ok) {
+            form.innerHTML = '<div class="fb-msg show ok" style="display:block">' + (json.message || 'Fikringiz uchun rahmat!') + '</div>';
+            return;
+          }
+          say('err', json.message || 'Yuborishda xatolik');
+        } catch (err) {
+          say('err', 'Tarmoq xatosi');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

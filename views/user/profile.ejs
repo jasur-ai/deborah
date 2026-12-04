@@ -18,6 +18,11 @@
     @keyframes slideDown{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
     .card-h{font-family:'Manrope',cursive;font-size:1.02rem;font-weight:800;display:flex;align-items:center;gap:8px;margin-bottom:14px;}
     .prof-head{display:flex;gap:14px;align-items:center;margin-bottom:6px;}
+    .prof-id{min-width:0;}
+    .prof-handle{font-size:.78rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin-top:2px;}
+    .prof-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;}
+    .bc-result{margin-top:14px;padding-top:14px;border-top:1px dashed var(--deborah-semantic-color-border-subtle);}
+    .bc-result[hidden]{display:none;}
     .avatar{width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),var(--gold));display:flex;align-items:center;justify-content:center;font-family:'Manrope',cursive;font-size:1.35rem;font-weight:800;color:#fff;flex-shrink:0;}
     .prof-name{font-family:'Manrope',cursive;font-size:1.15rem;font-weight:800;}
     .role-badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.68rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;background:rgba(37,99,235,.14);color:var(--deborah-semantic-color-text-secondary,var(--deborah-semantic-color-action-primary));border:1px solid rgba(37,99,235,.25);}
@@ -83,13 +88,20 @@
     <div class="greeting"><%- icon('user', 20) %> <%= _pt('h1') %></div>
     <div class="greeting-sub"><%= _pt('sub') %></div>
 
-    <% const p = profile || {}; %>
+    <% const p = profile || {};
+       const _mfaOn = !!(p.mfa && p.mfa.status === 'active');
+       const _priv = (p.role === 'teacher' || p.role === 'admin');
+       const _roleTxt = (_rk[p.role] ? _pt(_rk[p.role]) : (p.role || '—')); %>
     <section class="card">
       <div class="prof-head">
         <div class="avatar"><%= (p.displayName || p.username || '?').trim().charAt(0).toUpperCase() %></div>
-        <div>
+        <div class="prof-id">
           <div class="prof-name"><%= p.displayName || p.username || '—' %></div>
-          <span class="role-badge"><%= (_rk[p.role] ? _pt(_rk[p.role]) : (p.role || '—')) %></span>
+          <div class="prof-handle">@<%= p.username || '—' %></div>
+          <div class="prof-line">
+            <span class="role-badge"><%= _roleTxt %></span>
+            <% if (p.emailVerified) { %><span class="ok-badge"><%- icon('checkCircle', 12) %> <%= _pt('verified') %></span><% } %>
+          </div>
         </div>
       </div>
     </section>
@@ -100,58 +112,44 @@
         <div class="row"><span class="row-k"><%= _pt('rowUsername') %></span><span class="row-v"><%= p.username || '—' %></span></div>
         <div class="row"><span class="row-k"><%= _pt('rowEmail') %></span><span class="row-v">
           <%= p.email || '—' %>
-          <% if (p.emailVerified) { %><span class="ok-badge"><%- icon('checkCircle', 13) %> <%= _pt('verified') %></span><% } else { %><span class="warn-badge"><%- icon('mail', 13) %> <%= _pt('unverified') %></span><% } %>
+          <% if (p.email && !p.emailVerified) { %><span class="warn-badge"><%- icon('mail', 13) %> <%= _pt('unverified') %></span><% } %>
         </span></div>
-        <div class="row"><span class="row-k"><%= _pt('rowRole') %></span><span class="row-v"><%= (_rk[p.role] ? _pt(_rk[p.role]) : (p.role || '—')) %></span></div>
         <div class="row"><span class="row-k"><%= _pt('rowAuth') %></span><span class="row-v"><%= p.authProvider === 'google' ? _pt('authGoogle') : _pt('authPassword') %><%= p.authProvider === 'google' ? ' + ' + (p.hasPassword ? _pt('authPassword') : _pt('authOnlyGoogle')) : '' %></span></div>
         <div class="row"><span class="row-k"><%= _pt('rowReg') %></span><span class="row-v"><%= p.createdAt ? new Date(p.createdAt).toLocaleDateString(_loc) : '—' %></span></div>
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" id="bc-card">
       <div class="card-h"><%- icon('shieldCheck', 16) %> <%= _pt('secSecurity') %></div>
       <div class="rows">
         <div class="row"><span class="row-k"><%= _pt('rowMfa') %></span><span class="row-v">
-          <% if (p.mfa && p.mfa.status === 'active') { %><span class="mfa-on"><%= _pt('mfaOn') %></span><% } else if (p.role === 'teacher' || p.role === 'admin') { %><span class="mfa-off"><%= _pt('mfaOff') %></span><% } else { %><span class="row-v" style="font-weight:600"><%= _pt('mfaNope') %></span><% } %>
+          <% if (_mfaOn) { %><span class="mfa-on"><%= _pt('mfaOn') %></span><% } else if (_priv) { %><span class="mfa-off"><%= _pt('mfaOff') %></span><% } else { %><span style="font-weight:600"><%= _pt('mfaNope') %></span><% } %>
         </span></div>
-        <div class="row"><span class="row-k"><%= _pt('rowCodes') %></span><span class="row-v"><%= p.mfa && p.mfa.status === 'active' ? (p.mfa.backupCodesRemaining + ' ta') : '—' %></span></div>
+        <div class="row"><span class="row-k"><%= _pt('rowCodes') %></span><span class="row-v"><%= _mfaOn ? ((p.mfa.backupCodesRemaining || 0) + ' ta') : '—' %></span></div>
       </div>
-      <% if ((p.role === 'teacher' || p.role === 'admin') && !(p.mfa && p.mfa.status === 'active')) { %>
-      <div class="warn-box" style="margin-top:12px">
-        Kuchli tavsiya: hisobingizni himoyalash uchun Authenticator (2FA) ilovasini ulang. Bu majburiy emas, lekin kirish xavfsizligini bir necha barobar oshiradi.
-      </div>
+
+      <% if (_priv && !_mfaOn) { %>
+      <div class="hint" style="margin-top:12px">Hisobingiz xavfsizligi uchun ikki bosqichli tasdiqlashni (2FA) yoqishni tavsiya qilamiz.</div>
       <% } %>
+
       <div class="actions">
-        <% if ((p.role === 'teacher' || p.role === 'admin') && !(p.mfa && p.mfa.status === 'active')) { %>
-          <a class="btn btn-primary" href="/user/security-profile#mfa-card"><%- icon('shieldCheck', 14) %> 2FA ni hozir yoqish →</a>
+        <% if (_mfaOn) { %>
+          <button class="btn btn-primary" id="bc-open" type="button"><%- icon('key', 14) %> <%= _pt('bcShow') %></button>
+        <% } else if (_priv) { %>
+          <a class="btn btn-primary" href="/user/security-profile#mfa-card"><%- icon('shieldCheck', 14) %> <%= _pt('mfaOnBtn') %></a>
         <% } %>
         <a class="btn btn-quiet" href="/user/security-profile"><%- icon('lock', 14) %> <%= _pt('secMgrBtn') %></a>
       </div>
-    </section>
 
-    <section class="card" id="bc-card">
-      <div class="card-h"><%- icon('key', 16) %> <%= _pt('secCodes') %></div>
-      <% if (p.mfa && p.mfa.status === 'active') { %>
+      <% if (_mfaOn) { %>
+      <div class="bc-result" id="bc-result" hidden>
         <div class="hint"><%- _pt('bcHint') %></div>
+        <div class="warn-box"><%- _pt('bcWarn') %></div>
+        <div class="codes-grid" id="bc-grid"></div>
         <div class="actions">
-          <button class="btn btn-primary" id="bc-open" type="button"><%- icon('key', 14) %> <%= _pt('bcShow') %></button>
+          <button class="btn btn-primary" id="bc-copy" type="button"><%- icon('clipboard', 14) %> <%= _pt('bcCopy') %></button>
         </div>
-        <div id="bc-result" hidden>
-          <div class="warn-box"><%- _pt('bcWarn') %></div>
-          <div class="codes-grid" id="bc-grid"></div>
-          <div class="actions">
-            <button class="btn btn-primary" id="bc-copy" type="button"><%- icon('clipboard', 14) %> <%= _pt('bcCopy') %></button>
-          </div>
-        </div>
-      <% } else { %>
-        <% if (p.role === 'teacher' || p.role === 'admin') { %>
-          <div class="hint"><%- _pt('bcHintNone') %></div>
-          <div class="actions">
-            <a class="btn btn-quiet" href="/user/security-profile"><%- icon('lock', 14) %> <%= _pt('mfaOnBtn') %></a>
-          </div>
-        <% } else { %>
-          <div class="hint"><%= _pt('bcHintStudent') %></div>
-        <% } %>
+      </div>
       <% } %>
     </section>
   </main>

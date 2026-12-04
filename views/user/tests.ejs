@@ -113,12 +113,26 @@
     .ws-sec-hd--minor{margin-top:34px;}
     .modal-time-opt.opt-untimed{outline:1.5px dashed var(--deborah-semantic-color-action-primary, #b8860b);outline-offset:1px;}
   </style>
+  <style>
+    .sec-tabs{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap;}
+    .sec-tab{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 16px;border-radius:11px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);color:var(--deborah-semantic-color-text-primary);text-decoration:none;font-size:.85rem;font-weight:800;}
+    .sec-tab.active{background:var(--deborah-semantic-color-action-primary);border-color:transparent;color:#fff;}
+    .sec-tab-note{font-size:.8rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin:0 0 16px;}
+  </style>
 </head>
 <body>
   <!-- Skip-link sidebar'da (shell) -->
   <%- include('../partials/sidebar', { active: 'tests', user: { username }, role: 'student' }) %>
 
   <main class="main" id="main-content" tabindex="-1">
+
+    <!-- 12/2026 (user qarori): Testlar bo'limi ikki qismga ajratildi —
+         oddiy cast testlari va alohida ORALIQ NAZORAT bo'limi. -->
+    <nav class="sec-tabs" aria-label="Testlar bo'limlari">
+      <a href="/user/tests" class="sec-tab active" aria-current="page"><%- icon('play', 14) %> Cast testlari</a>
+      <a href="/user/midterm" class="sec-tab"><%- icon('target', 14) %> Oraliq nazorat</a>
+    </nav>
+    <p class="sec-tab-note">Bu bo'limda oddiy cast testlari. Guruh uchun kod + hudud bilan himoyalangan oraliq nazoratlar alohida bo'limda.</p>
 
     <!-- AUTH A-27: passkey nudge — passkey yo'q va WebAuthn qo'llansa ko'rinadi (dismissible) -->
     <div class="email-verify-banner" id="passkey-nudge" role="region" aria-live="polite" data-testid="passkey-nudge" style="display:none">

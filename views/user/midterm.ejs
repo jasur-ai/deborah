@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/design/contexts/workspace.css">
+  <style>
+    .mtq-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px;}
+    .mtq-title{font-family:'Manrope',cursive;font-size:1.4rem;font-weight:800;margin:0;color:var(--deborah-semantic-color-text-primary);}
+    .mtq-sub{margin:4px 0 0;font-size:.84rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .mtq-card{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;margin-bottom:16px;}
+    .mtq-card-h{padding:14px 18px;border-bottom:1px solid var(--deborah-semantic-color-border-default);display:flex;align-items:center;gap:8px;font-family:'Manrope',cursive;font-size:.98rem;font-weight:800;}
+    .mtq-card-b{padding:16px 18px;}
+    .mtq-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+    .mtq-grid .full{grid-column:1/-1;}
+    @media(max-width:900px){.mtq-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+    @media(max-width:600px){.mtq-grid{grid-template-columns:1fr;}}
+    .mtq-lbl{display:block;font-size:.74rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--deborah-semantic-color-text-muted);margin-bottom:6px;}
+    .mtq-inp{width:100%;box-sizing:border-box;min-height:44px;border-radius:10px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);font:inherit;font-size:.88rem;font-weight:600;padding:0 12px;}
+    .mtq-inp:focus{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:1px;}
+    .mtq-hint{font-size:.76rem;font-weight:600;line-height:1.5;color:var(--deborah-semantic-color-text-muted);margin-top:8px;}
+    .mtq-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;}
+    .mtq-btn{min-height:44px;padding:0 16px;border:0;border-radius:10px;font:inherit;font-size:.85rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:7px;text-decoration:none;background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);border:1px solid var(--deborah-semantic-color-border-default);}
+    .mtq-btn--primary{background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;border-color:transparent;}
+    .mtq-btn--danger{color:#b91c1c;border-color:rgba(220,38,38,.35);background:rgba(220,38,38,.06);}
+    .mtq-btn[disabled]{opacity:.6;cursor:progress;}
+    .mtq-msg{margin-top:12px;padding:12px 14px;border-radius:11px;font-size:.84rem;font-weight:700;line-height:1.45;display:none;}
+    .mtq-msg.show{display:block;}
+    .mtq-msg.ok{background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.3);color:#15803d;}
+    .mtq-msg.err{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#b91c1c;}
+    html[data-theme="dark"] .mtq-msg.ok{color:#4ade80;}
+    html[data-theme="dark"] .mtq-msg.err{color:#f87171;}
+    .mtq-code{margin-top:14px;padding:14px;border:1px dashed var(--deborah-semantic-color-border-default);border-radius:12px;display:none;}
+    .mtq-code.show{display:block;}
+    .mtq-code-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+    .mtq-code-val{font-family:ui-monospace,'Cascadia Mono',monospace;font-size:1.4rem;font-weight:800;letter-spacing:.18em;color:var(--deborah-semantic-color-text-primary);}
+    .mtq-link{font-size:.8rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);word-break:break-all;}
+    .mtq-list{display:grid;gap:10px;}
+    .mtq-row{display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px 16px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;background:var(--deborah-semantic-color-surface-raised);}
+    .mtq-row-main{min-width:0;}
+    .mtq-row-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.92rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .mtq-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:800;border:1px solid var(--deborah-semantic-color-border-default);color:var(--deborah-semantic-color-text-muted);}
+    .mtq-badge--live{background:rgba(22,163,74,.1);border-color:rgba(22,163,74,.3);color:#15803d;}
+    .mtq-badge--closed{background:rgba(127,127,127,.1);}
+    html[data-theme="dark"] .mtq-badge--live{color:#4ade80;}
+    .mtq-row-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:.76rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .mtq-row-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
+    .mtq-empty{padding:26px 18px;text-align:center;font-size:.84rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .mtq-modal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(4,8,20,.6);backdrop-filter:blur(6px);}
+    .mtq-modal.show{display:flex;}
+    .mtq-modal-box{width:100%;max-width:560px;max-height:85vh;overflow:auto;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;padding:20px;}
+    .mtq-modal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+    .mtq-modal-t{font-family:'Manrope',cursive;font-size:1.02rem;font-weight:800;margin:0;}
+    .mtq-close{border:0;background:transparent;color:var(--deborah-semantic-color-text-muted);font-size:1.4rem;line-height:1;cursor:pointer;min-width:40px;min-height:40px;border-radius:10px;}
+    .mtq-table{width:100%;border-collapse:collapse;font-size:.82rem;}
+    .mtq-table th{text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;padding:8px 6px;color:var(--deborah-semantic-color-text-muted);border-bottom:1px solid var(--deborah-semantic-color-border-default);}
+    .mtq-table td{padding:8px 6px;border-bottom:1px solid var(--deborah-semantic-color-border-default);color:var(--deborah-semantic-color-text-primary);font-weight:600;}
+    .mtq-pct{font-weight:800;}
+    .mtq-pct--ok{color:#15803d;}
+    .mtq-pct--bad{color:#b45309;}
+    @media(max-width:640px){.mtq-row{grid-template-columns:1fr;}.mtq-row-actions{justify-content:flex-start;}}
+  </style>
+</head>
+<body>
+  <%- include('../partials/sidebar', { active, role, user, navItems }) %>
+
+  <main class="main" id="main-content" tabindex="-1">
+    <div class="topbar">
+      <h1>Oraliq nazorat</h1>
+      <div class="topbar-right">
+        <a href="/teacher" class="btn btn-quiet"><%- icon('monitor', 14) %> O'qituvchi ish maydoni</a>
+        <span class="hi-sub">Salom, <span class="hi-name"><%= username %></span></span>
+      </div>
+    </div>
+
+    <div class="mtq-head">
+      <div>
+        <h2 class="mtq-title">Guruh uchun nazorat</h2>
+        <p class="mtq-sub">Faqat biriktirilgan guruh talabalari kiradi — kod, ism-familiya va belgilangan hudud (GPS) tekshiriladi</p>
+      </div>
+    </div>
+
+    <!-- Yaratish -->
+    <section class="mtq-card">
+      <div class="mtq-card-h"><%- icon('plus', 16) %> Yangi oraliq nazorat</div>
+      <div class="mtq-card-b">
+        <% if (!tests || !tests.length) { %>
+          <div class="mtq-empty">Testlaringiz yo'q. Avval <a href="/user/create-test">test yarating</a> — keyin uni guruhga biriktirasiz.</div>
+        <% } else if (!groups || !groups.length) { %>
+          <div class="mtq-empty">Sizga biriktirilgan guruh yo'q. Admin «Talabalar → Guruhlar» bo'limida guruhni sizga biriktirishi kerak.</div>
+        <% } else { %>
+        <form id="mtq-form" novalidate>
+          <div class="mtq-grid">
+            <div class="full">
+              <label class="mtq-lbl" for="mtq-title">Nazorat nomi</label>
+              <input class="mtq-inp" id="mtq-title" type="text" maxlength="120" placeholder="Masalan: 2-oraliq nazorat — Algoritmlar">
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-test">Test</label>
+              <select class="mtq-inp" id="mtq-test">
+                <% tests.forEach(function (t) { %>
+                <option value="<%= t.key %>"><%= t.name %> (<%= t.count %> savol)</option>
+                <% }); %>
+              </select>
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-group">Guruh</label>
+              <select class="mtq-inp" id="mtq-group">
+                <% groups.forEach(function (g) { %>
+                <option value="<%= g.id %>"><%= g.title %> — <%= g.studentCount %> talaba</option>
+                <% }); %>
+              </select>
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-duration">Davomiylik (daqiqa)</label>
+              <input class="mtq-inp" id="mtq-duration" type="number" min="5" max="240" step="1" value="45">
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-radius">Hudud radiusi (metr)</label>
+              <input class="mtq-inp" id="mtq-radius" type="number" min="30" max="5000" step="10" value="150">
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-lat">Markaz — kenglik (lat)</label>
+              <input class="mtq-inp" id="mtq-lat" type="text" inputmode="decimal" placeholder="41.311081" autocomplete="off">
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-lng">Markaz — uzunlik (lng)</label>
+              <input class="mtq-inp" id="mtq-lng" type="text" inputmode="decimal" placeholder="69.240562" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="mtq-hint">Auditoriyada turing va «Joriy joylashuvimni olish»ni bosing — markaz shu nuqta bo'ladi. Talaba faqat shu radius ichidan kira oladi.</div>
+
+          <div class="mtq-actions">
+            <button type="button" class="mtq-btn" id="mtq-loc"><%- icon('target', 14) %> Joriy joylashuvimni olish</button>
+            <button type="submit" class="mtq-btn mtq-btn--primary" id="mtq-create"><%- icon('check', 14) %> Nazorat yaratish</button>
+          </div>
+          <div class="mtq-msg" id="mtq-msg" role="status" aria-live="polite"></div>
+
+          <div class="mtq-code" id="mtq-code">
+            <div class="mtq-code-row">
+              <span class="mtq-code-val" id="mtq-code-val">------</span>
+              <button type="button" class="mtq-btn" id="mtq-copy"><%- icon('clipboard', 14) %> Havolani nusxalash</button>
+              <a class="mtq-btn" id="mtq-open" href="#" target="_blank" rel="noopener"><%- icon('arrowRight', 14) %> Ochish</a>
+            </div>
+            <div class="mtq-link" id="mtq-link"></div>
+          </div>
+        </form>
+        <% } %>
+      </div>
+    </section>
+
+    <!-- Ro'yxat -->
+    <section class="mtq-card">
+      <div class="mtq-card-h"><%- icon('list', 16) %> Yaratilgan nazoratlar</div>
+      <div class="mtq-card-b">
+        <% if (!midterms || !midterms.length) { %>
+          <div class="mtq-empty">Hali nazorat yaratilmagan.</div>
+        <% } else { %>
+        <div class="mtq-list">
+          <% midterms.forEach(function (m) { %>
+          <div class="mtq-row" data-mid="<%= m.id %>">
+            <div class="mtq-row-main">
+              <div class="mtq-row-title">
+                <%= m.title || m.testName %>
+                <span class="mtq-badge <%= (m.status === 'open' && (!m.closesAt || m.closesAt > now)) ? 'mtq-badge--live' : 'mtq-badge--closed' %>">
+                  <% if (m.status === 'open' && (!m.closesAt || m.closesAt > now)) { %>Ochiq<% } else { %>Yopilgan<% } %>
+                </span>
+                <span class="mtq-badge"><%= m.code %></span>
+              </div>
+              <div class="mtq-row-meta">
+                <span><%= icon('users', 12) %> <%= m.groupTitle %></span>
+                <span><%= icon('target', 12) %> <%= m.radiusM %> m</span>
+                <span><%= icon('clock', 12) %> <%= new Date(m.closesAt || m.createdAt).toLocaleString('uz-UZ') %> gacha</span>
+                <span><%= icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
+                <% if ((m.disqualifiedCount || 0) > 0) { %><span><%= icon('alertTriangle', 12) %> <%= m.disqualifiedCount %> diskvalifikatsiya</span><% } %>
+              </div>
+            </div>
+            <div class="mtq-row-actions">
+              <button type="button" class="mtq-btn" data-results="<%= m.id %>"><%- icon('list', 13) %> Natijalar</button>
+              <% if (m.status === 'open' && (!m.closesAt || m.closesAt > now)) { %>
+              <button type="button" class="mtq-btn" data-close="<%= m.id %>"><%- icon('lock', 13) %> Yopish</button>
+              <% } %>
+              <button type="button" class="mtq-btn mtq-btn--danger" data-del="<%= m.id %>"><%- icon('trash', 13) %></button>
+            </div>
+          </div>
+          <% }); %>
+        </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+
+  <!-- Natijalar modali -->
+  <div class="mtq-modal" id="mtq-modal" role="dialog" aria-modal="true" aria-labelledby="mtq-modal-t">
+    <div class="mtq-modal-box">
+      <div class="mtq-modal-h">
+        <h3 class="mtq-modal-t" id="mtq-modal-t">Natijalar</h3>
+        <button type="button" class="mtq-close" id="mtq-modal-close" aria-label="Yopish">&times;</button>
+      </div>
+      <div id="mtq-modal-body"><div class="mtq-empty">Yuklanmoqda…</div></div>
+    </div>
+  </div>
+
+  <input type="hidden" id="mtq-csrf" value="<%= csrfToken %>">
+  <script>
+    (function () {
+      var csrf = document.getElementById('mtq-csrf') ? document.getElementById('mtq-csrf').value : '';
+      var form = document.getElementById('mtq-form');
+      var msg = document.getElementById('mtq-msg');
+      var latEl = document.getElementById('mtq-lat');
+      var lngEl = document.getElementById('mtq-lng');
+
+      function say(kind, text) {
+        msg.className = 'mtq-msg show ' + kind;
+        msg.textContent = text;
+      }
+      function clearMsg() { msg.className = 'mtq-msg'; msg.textContent = ''; }
+
+      function askLocation() {
+        return new Promise(function (resolve, reject) {
+          if (!navigator.geolocation) return reject(new Error('Qurilma joylashuvni qo\'llab-quvvatlamaydi'));
+          navigator.geolocation.getCurrentPosition(
+            function (p) { resolve(p.coords); },
+            function (e) {
+              var t = 'Joylashuv olinmadi';
+              if (e && e.code === 1) t = 'Joylashuvga ruxsat berilmadi — brauzer sozlamasidan ruxsat bering';
+              else if (e && e.code === 3) t = 'Joylashuv juda uzoq kutildi — qayta urinib ko\'ring';
+              reject(new Error(t));
+            },
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+          );
+        });
+      }
+
+      var locBtn = document.getElementById('mtq-loc');
+      if (locBtn) {
+        locBtn.addEventListener('click', async function () {
+          locBtn.disabled = true;
+          say('ok', 'Joylashuv aniqlanmoqda…');
+          try {
+            var c = await askLocation();
+            latEl.value = c.latitude.toFixed(6);
+            lngEl.value = c.longitude.toFixed(6);
+            say('ok', 'Markaz olindi (±' + Math.round(c.accuracy || 0) + ' m).');
+          } catch (e) {
+            say('err', e.message);
+          } finally {
+            locBtn.disabled = false;
+          }
+        });
+      }
+
+      if (form) {
+        form.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          clearMsg();
+          var lat = parseFloat(latEl.value.replace(',', '.'));
+          var lng = parseFloat(lngEl.value.replace(',', '.'));
+          if (!isFinite(lat) || !isFinite(lng)) {
+            say('err', 'Avval hudud markazini belgilang — «Joriy joylashuvimni olish»ni bosing.');
+            return;
+          }
+          var btn = document.getElementById('mtq-create');
+          var old = btn.innerHTML;
+          btn.disabled = true;
+          btn.textContent = 'Yaratilmoqda…';
+          try {
+            var res = await fetch('/user/api/midterm/create', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+              body: JSON.stringify({
+                title: document.getElementById('mtq-title').value.trim(),
+                testKey: document.getElementById('mtq-test').value,
+                groupId: document.getElementById('mtq-group').value,
+                durationMin: Number(document.getElementById('mtq-duration').value) || 45,
+                radiusM: Number(document.getElementById('mtq-radius').value) || 150,
+                lat: lat,
+                lng: lng
+              })
+            });
+            var json = await res.json().catch(function () { return {}; });
+            if (res.ok && json.ok) {
+              var url = location.origin + json.joinUrl;
+              document.getElementById('mtq-code-val').textContent = json.code;
+              document.getElementById('mtq-link').textContent = url;
+              document.getElementById('mtq-open').setAttribute('href', json.joinUrl);
+              document.getElementById('mtq-code').classList.add('show');
+              document.getElementById('mtq-code').setAttribute('data-url', url);
+              say('ok', 'Nazorat yaratildi. Kodni talabalarga bering — ular /midterm sahifasidan kiradi.');
+              setTimeout(function () { location.reload(); }, 6000);
+              return;
+            }
+            say('err', json.message || 'Yaratishda xatolik');
+          } catch (err) {
+            say('err', 'Tarmoq xatosi: ' + err.message);
+          } finally {
+            btn.disabled = false;
+            btn.innerHTML = old;
+          }
+        });
+      }
+
+      var copyBtn = document.getElementById('mtq-copy');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var box = document.getElementById('mtq-code');
+          var text = (box && box.getAttribute('data-url')) || document.getElementById('mtq-link').textContent;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              copyBtn.textContent = 'Nusxalandi ✓';
+              setTimeout(function () { copyBtn.innerHTML = 'Havolani nusxalash'; }, 1800);
+            });
+          }
+        });
+      }
+
+      // Natijalar / yopish / o'chirish — CSP-safe delegate
+      document.addEventListener('click', async function (e) {
+        var el = e.target.closest('[data-results]');
+        if (el) {
+          var id = el.getAttribute('data-results');
+          var modal = document.getElementById('mtq-modal');
+          var body = document.getElementById('mtq-modal-body');
+          modal.classList.add('show');
+          body.innerHTML = '<div class="mtq-empty">Yuklanmoqda…</div>';
+          try {
+            var r = await fetch('/user/api/midterm/' + encodeURIComponent(id) + '/results');
+            var j = await r.json().catch(function () { return {}; });
+            if (!j.ok) { body.innerHTML = '<div class="mtq-empty">Yuklab bo\'lmadi</div>'; return; }
+            if (!j.attempts.length) { body.innerHTML = '<div class="mtq-empty">Hali hech kim kirmagan.</div>'; return; }
+            var html = '<table class="mtq-table"><thead><tr><th>Talaba</th><th>Holat</th><th>Natija</th><th>Masofa</th><th>Vaqt</th></tr></thead><tbody>';
+            j.attempts.forEach(function (a) {
+              var pct = a.percent === null ? '—' : (a.percent + '%');
+              var cls = a.percent === null ? '' : (a.percent >= 60 ? 'mtq-pct--ok' : 'mtq-pct--bad');
+              var statusTxt = a.disqualified ? 'Diskvalifikatsiya' : (a.submitted ? 'Topshirgan' : 'Kirmoqda');
+              html += '<tr><td>' + a.name + '</td><td>' + statusTxt + '</td>' +
+                '<td class="mtq-pct ' + cls + '">' + pct + '</td>' +
+                '<td>' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +
+                '<td>' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td></tr>';
+            });
+            html += '</tbody></table>';
+
+            if (j.bonus && j.bonus.length) {
+              html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">🏆 Shohsupa bonusi (top ' + j.bonus.length + ')</div>';
+              html += '<table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th><th>Foiz</th><th>Bonus</th></tr></thead><tbody>';
+              j.bonus.forEach(function (b) {
+                html += '<tr><td>' + b.rank + '</td><td>' + b.name + '</td><td>' + b.percent + '%</td><td class="mtq-pct mtq-pct--ok">+' + b.points + ' ball</td></tr>';
+              });
+              html += '</tbody></table>';
+            }
+
+            if (j.feedback && j.feedback.length) {
+              html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">Fikr-mulohaza (' + j.feedback.length + ')</div>';
+              j.feedback.forEach(function (f) {
+                html += '<div style="border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
+                  '<div style="font-size:.8rem;font-weight:800">' + (f.name || 'Anonim') + ' · ' + '★'.repeat(Number(f.rating) || 0) + '</div>' +
+                  '<div style="font-size:.8rem;line-height:1.5;margin-top:4px">' + (f.comment || '—') + '</div></div>';
+              });
+            }
+
+            body.innerHTML = html;
+          } catch (err) {
+            body.innerHTML = '<div class="mtq-empty">Tarmoq xatosi</div>';
+          }
+          return;
+        }
+        var closeBtn = e.target.closest('[data-close]');
+        if (closeBtn) {
+          var cid = closeBtn.getAttribute('data-close');
+          if (!confirm('Nazoratni yopasizmi? Yangi kirishlar to\'xtatiladi.')) return;
+          var rc = await fetch('/user/api/midterm/' + encodeURIComponent(cid) + '/close', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+          if (rc.ok) location.reload();
+          else alert('Yopishda xatolik');
+          return;
+        }
+        var delBtn = e.target.closest('[data-del]');
+        if (delBtn) {
+          var did = delBtn.getAttribute('data-del');
+          if (!confirm('Nazorat va uning natijalari butunlay o\'chiriladi. Davom etasizmi?')) return;
+          var rd = await fetch('/user/api/midterm/' + encodeURIComponent(did) + '/delete', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+          if (rd.ok) location.reload();
+          else alert('O\'chirishda xatolik');
+        }
+      });
+
+      var mclose = document.getElementById('mtq-modal-close');
+      var modal = document.getElementById('mtq-modal');
+      if (mclose) mclose.addEventListener('click', function () { modal.classList.remove('show'); });
+      if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('show'); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal) modal.classList.remove('show'); });
+
+      // Jonli natijalar: sahifa ochiq bo'lsa har 12 soniyada to'ldirilganlar soni yangilanadi
+      setInterval(async function () {
+        if (document.visibilityState !== 'visible') return;
+        if (document.getElementById('mtq-modal').classList.contains('show')) return;
+        var rows = document.querySelectorAll('.mtq-row[data-mid]');
+        for (var i = 0; i < rows.length; i += 1) {
+          try {
+            var r = await fetch('/user/api/midterm/' + encodeURIComponent(rows[i].getAttribute('data-mid')) + '/results');
+            var j = await r.json().catch(function () { return {}; });
+            if (!j.ok) continue;
+            var meta = rows[i].querySelector('.mtq-row-meta');
+            if (!meta) continue;
+            var spans = meta.querySelectorAll('span');
+            var last = spans[spans.length - 1];
+            if (last) last.textContent = '✓ ' + j.summary.submitted + '/' + j.summary.total + ' topshirgan' + (j.summary.avg !== null ? ' · o\'rtacha ' + j.summary.avg + '%' : '');
+          } catch (e) { /* tarmoq — keyingi urinish */ }
+        }
+      }, 12000);
+    })();
+  </script>
+</body>
+</html>

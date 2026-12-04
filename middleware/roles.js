@@ -61,6 +61,8 @@ export const ROLE_NAV = {
     { section: 'Userlar' },
     { href: '/admin/users', icon: 'users', label: 'Foydalanuvchilar' },
     { href: '/admin/students', icon: 'user', label: 'Talabalar' },
+    { section: 'Testlar' },
+    { href: '/admin/feedback', icon: 'clipboard', label: 'Fikr-mulohazalar' },
   ],
   // 12/2026 (user qarori): o'qituvchi bo'limi soddalashtirildi — faqat
   // KUZATUV, IMTHON va CAST BOSHQARUV. VIP/AI/slayd/Gamma/Claude olib
@@ -70,10 +72,12 @@ export const ROLE_NAV = {
     { href: '/teacher?tab=monitor', icon: 'monitor', label: 'Kuzatuv' },
     { href: '/teacher?tab=exams', icon: 'target', label: 'Imtihon' },
     { href: '/teacher?tab=cast', icon: 'play', label: 'Cast boshqaruv' },
+    { href: '/user/midterm', icon: 'target', label: 'Oraliq nazorat' },
   ],
   student: [
     { section: "Talaba" },
     { href: '/user/panel', icon: 'grid', label: 'Panelim' },
+    { href: '/midterm', icon: 'target', label: 'Oraliq nazorat' },
     { href: '/user/portfolio', icon: 'award', label: 'Portfolio' },
     { href: '/user/security-profile', icon: 'shieldCheck', label: 'Xavfsizlik' },
   ],

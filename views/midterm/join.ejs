@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <style>
+    body{background:var(--deborah-semantic-color-surface-default);min-height:100vh;}
+    body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 55% 40% at 15% 15%,rgba(37,99,235,.10) 0%,transparent 65%),radial-gradient(ellipse 45% 35% at 85% 80%,rgba(201,165,101,.12) 0%,transparent 65%);}
+    .mt-nav{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--deborah-semantic-color-border-default);background:var(--bg-overlay);backdrop-filter:blur(14px);}
+    .mt-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-family:'Manrope',cursive;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .mt-brand img{height:30px;width:auto;}
+    .mt-back{font-size:.8rem;font-weight:700;color:var(--deborah-semantic-color-text-muted);text-decoration:none;padding:10px 12px;border-radius:10px;border:1px solid var(--deborah-semantic-color-border-default);}
+    .mt-back:hover{color:var(--deborah-semantic-color-text-primary);}
+    .mt-wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:28px 18px 70px;}
+    .mt-kicker{display:inline-flex;align-items:center;gap:7px;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--deborah-semantic-color-action-primary);margin-bottom:10px;}
+    .mt-title{font-family:'Manrope',cursive;font-size:1.6rem;font-weight:800;margin:0 0 6px;color:var(--deborah-semantic-color-text-primary);}
+    .mt-sub{margin:0 0 20px;font-size:.88rem;line-height:1.5;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .mt-card{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:18px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.12);}
+    .mt-field + .mt-field{margin-top:14px;}
+    .mt-label{display:block;font-size:.76rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--deborah-semantic-color-text-muted);margin-bottom:6px;}
+    .mt-inp{width:100%;min-height:52px;box-sizing:border-box;border-radius:12px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);font-family:inherit;font-size:1rem;font-weight:700;padding:0 14px;}
+    .mt-inp:focus{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:1px;}
+    #mt-code{text-transform:uppercase;letter-spacing:.22em;font-family:ui-monospace,'Cascadia Mono',monospace;font-size:1.15rem;}
+    .mt-hint{display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:.78rem;line-height:1.5;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .mt-hint svg{flex:0 0 auto;margin-top:1px;}
+    .mt-btn{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;font-family:inherit;font-size:.95rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:opacity .2s,transform .15s;}
+    .mt-btn:active{transform:scale(.99);}
+    .mt-btn[disabled]{opacity:.6;cursor:progress;}
+    .mt-status{margin-top:14px;padding:12px 14px;border-radius:12px;font-size:.84rem;font-weight:700;line-height:1.45;display:none;}
+    .mt-status.show{display:block;}
+    .mt-status.info{background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.28);color:var(--deborah-semantic-color-text-primary);}
+    .mt-status.err{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#b91c1c;}
+    .mt-status.ok{background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.3);color:#15803d;}
+    html[data-theme="dark"] .mt-status.err{color:#f87171;}
+    html[data-theme="dark"] .mt-status.ok{color:#4ade80;}
+    .mt-foot{margin-top:16px;font-size:.78rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);text-align:center;}
+    .mt-foot a{color:var(--deborah-semantic-color-action-primary);}
+  </style>
+</head>
+<body>
+  <nav class="mt-nav">
+    <a class="mt-brand" href="/"><img src="/images/logo-vintage.png" alt="Deborah"> Deborah</a>
+    <a class="mt-back" href="/">Bosh sahifa</a>
+  </nav>
+
+  <main class="mt-wrap">
+    <div class="mt-kicker"><%- icon('target', 14) %> Oraliq nazorat</div>
+    <h1 class="mt-title">Nazoratga kirish</h1>
+    <p class="mt-sub">O'qituvchi bergan kodni, ism-familiyangizni kiriting. Tizim joylashuvingizni tekshiradi — faqat belgilangan hududdan kirish mumkin.</p>
+
+    <form class="mt-card" id="mt-form" novalidate>
+      <div class="mt-field">
+        <label class="mt-label" for="mt-code">Nazorat kodi</label>
+        <input class="mt-inp" id="mt-code" name="code" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="8" placeholder="A7K2P9" value="<%= code || '' %>" required aria-required="true">
+      </div>
+      <div class="mt-field">
+        <label class="mt-label" for="mt-name">Ism va familiya</label>
+        <input class="mt-inp" id="mt-name" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Ali Valiyev" value="<%= prefillName || '' %>" required aria-required="true">
+      </div>
+
+      <div class="mt-hint">
+        <%- icon('shieldCheck', 15) %>
+        <span>Kirishda qurilmangizning GPS joylashuvi tekshiriladi. Brauzer ruxsat so'rasa — «Ruxsat berish»ni tanlang.</span>
+      </div>
+
+      <button class="mt-btn" id="mt-go" type="submit"><%- icon('target', 16) %> Joylashuvni tekshirish va kirish</button>
+      <div class="mt-status" id="mt-status" role="status" aria-live="polite"></div>
+    </form>
+
+    <p class="mt-foot">Kod yo'qmi? O'qituvchingizga murojaat qiling. <a href="/">Bosh sahifa</a></p>
+  </main>
+
+  <script>
+    (function () {
+      var form = document.getElementById('mt-form');
+      var statusEl = document.getElementById('mt-status');
+      var btn = document.getElementById('mt-go');
+      var codeEl = document.getElementById('mt-code');
+      var nameEl = document.getElementById('mt-name');
+      var csrf = window.__CSRF_TOKEN || '';
+
+      function say(kind, text) {
+        statusEl.className = 'mt-status show ' + kind;
+        statusEl.textContent = text;
+      }
+
+      function askLocation() {
+        return new Promise(function (resolve, reject) {
+          if (!navigator.geolocation) return reject(new Error('Qurilmangiz joylashuvni qo\'llab-quvvatlamaydi'));
+          navigator.geolocation.getCurrentPosition(
+            function (pos) { resolve(pos.coords); },
+            function (err) {
+              var msg = 'Joylashuvni olib bo\'lmadi.';
+              if (err && err.code === 1) msg = 'Joylashuvga ruxsat berilmadi. Brauzer sozlamasidan ruxsat bering va qayta urinib ko\'ring.';
+              else if (err && err.code === 2) msg = 'Joylashuv aniqlanmadi. GPS/ internetni tekshirib qayta urinib ko\'ring.';
+              else if (err && err.code === 3) msg = 'Joylashuv juda uzoq kutildi. Qayta urinib ko\'ring.';
+              reject(new Error(msg));
+            },
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+          );
+        });
+      }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var code = (codeEl.value || '').trim().toUpperCase();
+        var name = (nameEl.value || '').trim();
+        if (!code) { say('err', 'Nazorat kodini kiriting'); codeEl.focus(); return; }
+        if (name.length < 3) { say('err', 'Ism va familiyani to\'liq kiriting'); nameEl.focus(); return; }
+
+        btn.disabled = true;
+        say('info', 'Joylashuv aniqlanmoqda…');
+        try {
+          var pos = await askLocation();
+          say('info', 'Tekshirilmoqda…');
+          var res = await fetch('/api/midterm/join', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+            body: JSON.stringify({ code: code, name: name, lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy })
+          });
+          var json = await res.json().catch(function () { return {}; });
+          if (res.ok && json.ok) {
+            say('ok', 'Tasdiqlandi (' + json.distance + ' m). Imtihon ochilmoqda…');
+            window.location.href = json.url;
+            return;
+          }
+          say('err', json.message || 'Kirish rad etildi');
+        } catch (err) {
+          say('err', err.message || 'Xatolik yuz berdi');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

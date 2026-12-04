@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/admin.css">
+  <style>
+    .fb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;}
+    .fb-stat{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:14px;padding:14px 16px;}
+    .fb-stat-n{font-family:'Manrope',cursive;font-size:1.5rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .fb-stat-l{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--deborah-semantic-color-text-muted);}
+    .fb-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+    .fb-tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);color:var(--deborah-semantic-color-text-primary);text-decoration:none;font-size:.82rem;font-weight:700;}
+    .fb-tab.active{background:var(--deborah-semantic-color-action-primary);border-color:transparent;color:#fff;}
+    .fb-note{font-size:.78rem;line-height:1.55;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin:0 0 16px;}
+    .fb-list{display:grid;gap:10px;}
+    .fb-item{border:1px solid var(--deborah-semantic-color-border-default);border-radius:14px;background:var(--deborah-semantic-color-surface-raised);padding:14px 16px;}
+    .fb-item-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;}
+    .fb-who{font-size:.92rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .fb-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:800;border:1px solid var(--deborah-semantic-color-border-default);color:var(--deborah-semantic-color-text-muted);}
+    .fb-badge--mid{background:rgba(37,99,235,.1);border-color:rgba(37,99,235,.3);color:var(--deborah-semantic-color-action-primary);}
+    .fb-badge--cast{background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.3);color:#7c3aed;}
+    .fb-badge--arch{background:rgba(127,127,127,.12);}
+    .fb-date{margin-left:auto;font-size:.74rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .fb-ref{font-size:.8rem;font-weight:700;color:var(--deborah-semantic-color-text-secondary);margin-bottom:4px;}
+    .fb-comment{font-size:.86rem;line-height:1.55;font-weight:600;color:var(--deborah-semantic-color-text-primary);white-space:pre-wrap;}
+    .fb-star{color:#d97706;letter-spacing:1px;}
+    .fb-act{display:flex;gap:6px;margin-top:10px;}
+    .fb-btn{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--deborah-semantic-color-border-default);background:transparent;color:var(--deborah-semantic-color-text-primary);font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;}
+    .fb-btn--danger{color:#b91c1c;border-color:rgba(220,38,38,.35);}
+    .fb-empty{padding:30px 18px;text-align:center;font-size:.86rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);border:1px dashed var(--deborah-semantic-color-border-default);border-radius:14px;}
+  </style>
+</head>
+<body>
+  <div class="admin-layout">
+    <div class="admin-sidebar" id="admin-sidebar">
+      <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Umumiy ko'rinish</a>
+      <a href="/admin/observability" class="admin-side-btn"><span class="admin-side-ico"><%- icon('activity', 16) %></span>Monitoring</a>
+      <a href="/admin/audit" class="admin-side-btn"><span class="admin-side-ico"><%- icon('fileText', 16) %></span>Loglar / Audit</a>
+      <div class="admin-side-label">Arizalar</div>
+      <a href="/admin/teachers" class="admin-side-btn"><span class="admin-side-ico"><%- icon('bookOpen', 16) %></span>O'qituvchi arizalari</a>
+      <a href="/admin/teacher-invites" class="admin-side-btn"><span class="admin-side-ico"><%- icon('key', 16) %></span>Taklif kodlari</a>
+      <div class="admin-side-label">Userlar</div>
+      <a href="/admin/users" class="admin-side-btn"><span class="admin-side-ico"><%- icon('users', 16) %></span>Foydalanuvchilar</a>
+      <a href="/admin/students" class="admin-side-btn"><span class="admin-side-ico"><%- icon('user', 16) %></span>Talabalar</a>
+      <div class="admin-side-label">Testlar</div>
+      <a href="/admin/feedback" class="admin-side-btn active"><span class="admin-side-ico"><%- icon('clipboard', 16) %></span>Fikr-mulohazalar</a>
+    </div>
+
+    <main class="admin-main" id="main">
+      <div class="admin-page-head">
+        <div>
+          <h1 class="admin-page-title"><%- icon('clipboard', 20) %> Fikr-mulohazalar</h1>
+          <p class="admin-page-sub">Har bir test/sessiya yakunidagi fikrlar — <%= visibleDays %> kun faol, keyin arxiv, <%= archiveDays %> kundan keyin tozalanadi</p>
+        </div>
+      </div>
+
+      <div class="fb-stats">
+        <div class="fb-stat"><div class="fb-stat-n"><%= activeCount %></div><div class="fb-stat-l">Faol (30 kun)</div></div>
+        <div class="fb-stat"><div class="fb-stat-n"><%= archiveCount %></div><div class="fb-stat-l">Arxivda</div></div>
+        <div class="fb-stat"><div class="fb-stat-n"><%= rows.length %></div><div class="fb-stat-l">Joriy ro'yxat</div></div>
+      </div>
+
+      <div class="fb-tabs">
+        <a class="fb-tab <%= archived ? '' : 'active' %>" href="/admin/feedback?scope=<%= scope %>">Faol</a>
+        <a class="fb-tab <%= archived ? 'active' : '' %>" href="/admin/feedback?view=archive&scope=<%= scope %>">Arxiv</a>
+        <a class="fb-tab <%= scope === 'all' ? 'active' : '' %>" href="/admin/feedback?<%= archived ? 'view=archive&' : '' %>scope=all">Hammasi</a>
+        <a class="fb-tab <%= scope === 'midterm' ? 'active' : '' %>" href="/admin/feedback?<%= archived ? 'view=archive&' : '' %>scope=midterm">Oraliq nazorat</a>
+        <a class="fb-tab <%= scope === 'cast' ? 'active' : '' %>" href="/admin/feedback?<%= archived ? 'view=archive&' : '' %>scope=cast">Cast</a>
+      </div>
+
+      <p class="fb-note">Fikrlar o'yin davomida emas, faqat yakunda yig'iladi. Shohsupa va umumiy recordlarga fikr chiqmaydi. Arxivdan qayta ochilgan fikr yana <%= visibleDays %> kun faol turadi.</p>
+
+      <% if (!rows.length) { %>
+        <div class="fb-empty"><%= archived ? 'Arxiv bo\'sh.' : 'Hozircha fikr yo\'q.' %></div>
+      <% } else { %>
+      <div class="fb-list">
+        <% rows.forEach(function (f) { %>
+          <div class="fb-item" data-fb="<%= f.id %>">
+            <div class="fb-item-hd">
+              <span class="fb-who"><%= f.name || 'Anonim' %></span>
+              <span class="fb-badge <%= f.scope === 'cast' ? 'fb-badge--cast' : 'fb-badge--mid' %>"><%= f.scope === 'cast' ? 'Cast' : 'Oraliq nazorat' %></span>
+              <% if (f.archivedAt) { %><span class="fb-badge fb-badge--arch">Arxiv</span><% } %>
+              <span class="fb-date"><%= new Date(f.createdAt).toLocaleString('uz-UZ') %></span>
+            </div>
+            <div class="fb-ref"><%= f.refTitle || f.refId %></div>
+            <div class="fb-comment"><span class="fb-star"><%= '★'.repeat(Math.max(0, Math.min(5, Number(f.rating) || 0))) %><%= '☆'.repeat(5 - Math.max(0, Math.min(5, Number(f.rating) || 0))) %></span> <%= f.comment || '—' %></div>
+            <div class="fb-act">
+              <% if (f.archivedAt) { %>
+                <button type="button" class="fb-btn" data-restore="<%= f.id %>"><%- icon('refresh', 13) %> Qayta ochish</button>
+              <% } %>
+              <button type="button" class="fb-btn fb-btn--danger" data-del="<%= f.id %>"><%- icon('trash', 13) %> O'chirish</button>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+      <% } %>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var csrf = window.__CSRF_TOKEN || '';
+      if (!csrf) {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        csrf = meta ? meta.getAttribute('content') : '';
+      }
+      function post(url) {
+        return fetch(url, { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+      }
+      document.addEventListener('click', async function (e) {
+        var r = e.target.closest('[data-restore]');
+        if (r) {
+          var ok = await post('/admin/api/feedback/' + encodeURIComponent(r.getAttribute('data-restore')) + '/restore');
+          if (ok.ok) location.reload();
+          return;
+        }
+        var d = e.target.closest('[data-del]');
+        if (d) {
+          if (!confirm('Fikr butunlay o\'chiriladi. Davom etasizmi?')) return;
+          var res = await post('/admin/api/feedback/' + encodeURIComponent(d.getAttribute('data-del')) + '/delete');
+          if (res.ok) location.reload();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

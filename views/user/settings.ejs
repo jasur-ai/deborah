@@ -177,14 +177,14 @@
         <div class="settings-row">
           <div>
             <div class="settings-row-label"><%= (settingsCopy.export || 'Eksport') %></div>
-            <div class="settings-row-desc"><%= (settingsCopy.exportDesc || 'CSV/JSON — DSAR (D-23)') %></div>
+            <div class="settings-row-desc"><%= (settingsCopy.exportDesc || 'Barcha ma’lumotlaringizni CSV yoki JSON faylda yuklab oling') %></div>
           </div>
           <button type="button" class="settings-save" data-dsar-export><%= (settingsCopy.exportBtn || 'Eksport qilish') %></button>
         </div>
         <div class="settings-row">
           <div>
             <div class="settings-row-label"><%= (settingsCopy.correct || 'Ma\u2019lumotni tuzatish') %></div>
-            <div class="settings-row-desc"><%= (settingsCopy.correctDesc || 'DSAR — ismni tuzatish (reauth)') %></div>
+            <div class="settings-row-desc"><%= (settingsCopy.correctDesc || 'Profildagi ismni o’zgartirish') %></div>
           </div>
           <input type="text" class="settings-inp" data-dsar-name placeholder="<%= (profile.name || 'Ism') %>" style="min-width:130px" aria-label="<%= (settingsCopy.correct || 'Ma\u2019lumotni tuzatish') %>">
           <button type="button" class="settings-save" data-dsar-correct><%= (settingsCopy.correctBtn || 'Tuzatish') %></button>
@@ -192,21 +192,21 @@
         <div class="settings-row">
           <div>
             <div class="settings-row-label"><%= (settingsCopy.restrict || 'Qayta ishlashni cheklash') %></div>
-            <div class="settings-row-desc"><%= (settingsCopy.restrictDesc || 'Legal hold — email/telegram yuborilmaydi') %></div>
+            <div class="settings-row-desc"><%= (settingsCopy.restrictDesc || 'Xabarnomalarni vaqtincha to’xtatish') %></div>
           </div>
           <button type="button" class="settings-toggle" role="switch" aria-checked="false" data-dsar-restrict aria-label="<%= (settingsCopy.restrict || 'Qayta ishlashni cheklash') %>"></button>
         </div>
         <div class="settings-row">
           <div>
             <div class="settings-row-label"><%= (settingsCopy.deleteAccount || 'Hisobni o\u2018chirish') %></div>
-            <div class="settings-row-desc"><%= (settingsCopy.deleteAccountDesc || 'DSAR — reauth talab qilinadi (D-23)') %></div>
+            <div class="settings-row-desc"><%= (settingsCopy.deleteAccountDesc || 'Hisob va barcha ma’lumotlar butunlay o’chiriladi') %></div>
           </div>
           <button type="button" class="settings-save" data-dsar-delete style="background:linear-gradient(135deg,#dc2626,#b91c1c)"><%= (settingsCopy.deleteBtn || 'O\u2018chirish') %></button>
         </div>
         <div class="settings-row">
           <div>
-            <div class="settings-row-label" data-dsar-status-label><%= (settingsCopy.dsarStatus || 'DSAR holati') %></div>
-            <div class="settings-row-desc" data-dsar-status>—</div>
+            <div class="settings-row-label" data-dsar-status-label><%= (settingsCopy.dsarStatus || 'Ma’lumotlaringiz holati') %></div>
+            <div class="settings-row-desc" data-dsar-status>Faol</div>
           </div>
         </div>
         <div class="settings-msg" data-dsar-msg role="status" aria-live="polite"></div>

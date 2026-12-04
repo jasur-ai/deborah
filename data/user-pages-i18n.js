@@ -23,10 +23,10 @@ export const USER_PAGES = {
       'en': 'My profile',
     },
     'sub': {
-      'uz': "Akkaunt ma'lumotlaringiz va zaxira kodlaringiz — bir joyda",
-      'uz-cyrl': 'Аккаунт маълумотларингиз ва захира кодларингиз — бир жойда',
-      'ru': 'Данные аккаунта и резервные коды — в одном месте',
-      'en': 'Your account details and backup codes — in one place',
+      'uz': "Akkaunt ma'lumotlaringiz va xavfsizlik sozlamalari — bir joyda",
+      'uz-cyrl': 'Аккаунт маълумотларингиз ва хавфсизлик созламалари — бир жойда',
+      'ru': 'Данные аккаунта и настройки безопасности — в одном месте',
+      'en': 'Your account details and security settings — in one place',
     },
     'roleStudent': {
       'uz': 'Talaba',
@@ -167,10 +167,10 @@ export const USER_PAGES = {
       'en': 'Disabled',
     },
     'mfaNope': {
-      'uz': "Kerak emas (faqat admin/o'qituvchi uchun)",
-      'uz-cyrl': 'Керак эмас (фақат админ/ўқитувчи учун)',
-      'ru': 'Не требуется (только для админов/преподавателей)',
-      'en': 'Not required (admins/teachers only)',
+      'uz': "Student hisoblar uchun mavjud emas",
+      'uz-cyrl': 'Студент ҳисоблари учун мавжуд эмас',
+      'ru': 'Недоступно для студенческих аккаунтов',
+      'en': 'Not available for student accounts',
     },
     'rowCodes': {
       'uz': 'Qolgan zaxira kodlar',

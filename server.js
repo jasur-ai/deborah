@@ -84,6 +84,8 @@ import { createAuthRateLimiter } from './middleware/rate-limit.js';
 import { setRedisService } from './src/modules/auth/session-manager.js';
 import opendataRoutes from './routes/opendata.js';
 import castRoutes from './routes/cast.js';
+import midtermRoutes from './routes/midterm.js'; // Oraliq nazorat (geofence + guruh ro'yxati)
+import feedbackRoutes from './routes/feedback.js'; // Yakuniy fikr-mulohaza (30 kun → arxiv → 1 yil)
 import devRoutes from './routes/dev.js';
 import academicRoutes from './routes/academic.js';
 import rosterRoutes from './routes/roster.js';
@@ -492,6 +494,10 @@ app.get('/health', (req, res) => {
   app.use('/', externalIntegrationRoutes);
   app.use('/', aiGenerateRoutes);
   app.use('/', profileRoutes);
+  // Oraliq nazorat: /midterm, /api/midterm/*, /user/midterm* — userRoutes'dan
+  // OLDIN mount (o'z requireAuth'iga ega; /user prefiksidagi catch-all'ga tushmasin).
+  app.use('/', midtermRoutes);
+  app.use('/', feedbackRoutes);
   app.use('/user', userRoutes);
   // 09/2026: Taqdimotlar (Presentations) — user-scoped; /user/presentations
   // sahifalari + /user/api/presentations API (requireAuth o'zida).

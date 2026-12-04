@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <style>
+    body{background:var(--deborah-semantic-color-surface-default);min-height:100vh;}
+    .mt-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--deborah-semantic-color-border-default);background:var(--bg-overlay);backdrop-filter:blur(14px);position:sticky;top:0;z-index:20;}
+    .mt-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-family:'Manrope',cursive;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .mt-brand img{height:28px;width:auto;}
+    .mt-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);font-size:.76rem;font-weight:800;color:var(--deborah-semantic-color-text-muted);}
+    .mt-chip--timer{color:var(--deborah-semantic-color-text-primary);font-variant-numeric:tabular-nums;}
+    .mt-chip--warn{color:#b45309;border-color:rgba(217,119,6,.4);background:rgba(217,119,6,.1);}
+    .mt-wrap{max-width:760px;margin:0 auto;padding:22px 16px 90px;}
+    .mt-title{font-family:'Manrope',cursive;font-size:1.45rem;font-weight:800;margin:0 0 6px;color:var(--deborah-semantic-color-text-primary);}
+    .mt-meta{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px;}
+    .mt-card{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:18px;padding:20px;}
+    .mt-card-h{font-family:'Manrope',cursive;font-size:1.05rem;font-weight:800;margin:0 0 6px;color:var(--deborah-semantic-color-text-primary);}
+    .mt-card-p{margin:0;font-size:.86rem;font-weight:600;line-height:1.55;color:var(--deborah-semantic-color-text-muted);}
+    .mt-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0;}
+    .mt-fact{border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:10px 12px;}
+    .mt-fact-v{font-family:'Manrope',cursive;font-size:1.1rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .mt-fact-k{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--deborah-semantic-color-text-muted);}
+    .mt-rules{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.28);font-size:.8rem;line-height:1.5;font-weight:700;color:#92400e;}
+    html[data-theme="dark"] .mt-rules{color:#fbbf24;}
+    .mt-start{width:100%;min-height:52px;margin-top:16px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;font:inherit;font-size:.95rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
+    .mt-start[disabled]{opacity:.6;cursor:progress;}
+    .mt-warn{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.35);font-size:.82rem;line-height:1.5;font-weight:700;color:#92400e;}
+    html[data-theme="dark"] .mt-warn{color:#fbbf24;}
+    .mt-q{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;padding:16px 18px;margin-bottom:12px;}
+    .mt-q-text{display:flex;gap:10px;font-size:.95rem;font-weight:700;line-height:1.45;color:var(--deborah-semantic-color-text-primary);margin-bottom:12px;}
+    .mt-q-num{flex:0 0 auto;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:rgba(37,99,235,.12);color:var(--deborah-semantic-color-action-primary);font-size:.76rem;font-weight:800;}
+    .mt-opt{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:11px;margin-top:8px;cursor:pointer;font-size:.88rem;font-weight:600;line-height:1.4;color:var(--deborah-semantic-color-text-primary);}
+    .mt-opt:hover{border-color:var(--deborah-semantic-color-action-primary);}
+    .mt-opt input{margin:2px 0 0;flex:0 0 auto;width:18px;height:18px;accent-color:var(--deborah-semantic-color-action-primary);}
+    .mt-answer{width:100%;box-sizing:border-box;min-height:48px;border-radius:11px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);font:inherit;font-size:.92rem;font-weight:600;padding:0 12px;}
+    .mt-answer:focus{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:1px;}
+    .mt-actions{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:14px 0;background:linear-gradient(180deg,transparent,var(--deborah-semantic-color-surface-default) 40%);}
+    .mt-submit{flex:1;min-height:52px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;font:inherit;font-size:.95rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
+    .mt-submit[disabled]{opacity:.6;cursor:progress;}
+    .mt-status{margin:12px 0;padding:12px 14px;border-radius:12px;font-size:.85rem;font-weight:700;line-height:1.45;display:none;}
+    .mt-status.show{display:block;}
+    .mt-status.err{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#b91c1c;}
+    .mt-status.info{background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.28);color:var(--deborah-semantic-color-text-primary);}
+    .mt-status.ok{background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.3);color:#15803d;}
+    html[data-theme="dark"] .mt-status.ok{color:#4ade80;}
+    html[data-theme="dark"] .mt-status.err{color:#f87171;}
+    .mt-result{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:20px;padding:26px;text-align:center;}
+    .mt-result-num{font-family:'Manrope',cursive;font-size:3rem;font-weight:800;line-height:1;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),var(--gold,#c9a55c));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+    .mt-result-lbl{margin-top:6px;font-size:.82rem;font-weight:700;color:var(--deborah-semantic-color-text-muted);}
+    .mt-result-sub{margin-top:14px;font-size:.86rem;font-weight:600;color:var(--deborah-semantic-color-text-primary);line-height:1.5;}
+    .mt-fb{margin-top:16px;}
+    .mt-fb-rates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0 12px;}
+    .mt-fb-rates label{position:relative;}
+    .mt-fb-rates input{position:absolute;opacity:0;pointer-events:none;}
+    .mt-fb-rates span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;font-weight:800;font-size:.86rem;color:var(--deborah-semantic-color-text-muted);cursor:pointer;}
+    .mt-fb-rates input:checked + span{border-color:var(--deborah-semantic-color-action-primary);background:rgba(37,99,235,.1);color:var(--deborah-semantic-color-action-primary);}
+    .mt-dq{background:rgba(220,38,38,.07);border:1px solid rgba(220,38,38,.35);}
+    .mt-dq .mt-result-num{background:none;-webkit-text-fill-color:#b91c1c;color:#b91c1c;font-size:1.35rem;}
+    html[data-theme="dark"] .mt-dq .mt-result-num{color:#f87171;}
+    @media(max-width:560px){.mt-wrap{padding:16px 12px 90px;}.mt-q{padding:14px;}.mt-facts{grid-template-columns:1fr 1fr;}.mt-result-num{font-size:2.4rem;}}
+  </style>
+</head>
+<body>
+  <nav class="mt-nav">
+    <a class="mt-brand" href="/"><img src="/images/logo-vintage.png" alt="Deborah"> Deborah</a>
+    <% if (!done) { %>
+    <span class="mt-chip mt-chip--timer" id="mt-timer" style="display:none" data-deadline="<%= Number(deadline) || 0 %>">--:--</span>
+    <% } %>
+  </nav>
+
+  <main class="mt-wrap">
+    <h1 class="mt-title"><%= mid.title || 'Oraliq nazorat' %></h1>
+    <div class="mt-meta">
+      <span class="mt-chip"><%- icon('users', 13) %> <%= mid.groupTitle || '—' %></span>
+      <span class="mt-chip"><%- icon('user', 13) %> <%= attempt.name || '—' %></span>
+      <span class="mt-chip"><%- icon('target', 13) %> <%= mid.radiusM || 150 %> m hudud</span>
+    </div>
+
+    <% if (done) { %>
+      <% if (disqualified) { %>
+        <div class="mt-result mt-dq">
+          <div class="mt-result-num">Diskvalifikatsiya</div>
+          <div class="mt-result-lbl">Urinish bekor qilindi</div>
+          <div class="mt-result-sub">Imtihon davomida <%= maxExits || 3 %> marta ilova/oynadan chiqib ketdingiz. Saqlangan javoblar: <%= result.correct %> / <%= result.total %>. Bu natija hisobga olinmaydi — o'qituvchiga murojaat qiling.</div>
+        </div>
+      <% } else { %>
+        <div class="mt-result">
+          <div class="mt-result-num"><%= result.percent %>%</div>
+          <div class="mt-result-lbl">Natija: <%= result.correct %> / <%= result.total %> to'g'ri javob</div>
+          <div class="mt-result-sub">Javoblaringiz o'qituvchiga yuborildi. Bu sahifani yopishingiz mumkin.</div>
+        </div>
+      <% } %>
+      <!-- Fikr-mulohaza — FAQAT yakunda (o'yin davomida so'ralmaydi) -->
+      <section class="mt-card mt-fb" id="mt-fb">
+        <h2 class="mt-card-h">Fikr-mulohaza</h2>
+        <p class="mt-card-p">Nazorat yakunlandi. Bir daqiqangizni ajratib, taassurotingizni qoldiring — o'qituvchi va administrator ko'radi.</p>
+        <div class="mt-fb-rates" role="radiogroup" aria-label="Baho">
+          <% [1,2,3,4,5].forEach(function (r) { %>
+            <label><input type="radio" name="mt-fb-rating" value="<%= r %>"<%= r === 5 ? ' checked' : '' %>><span><%= r %></span></label>
+          <% }); %>
+        </div>
+        <textarea class="mt-answer" id="mt-fb-comment" rows="3" maxlength="1000" style="min-height:88px;padding:10px 12px" placeholder="Izoh (ixtiyoriy)"></textarea>
+        <button class="mt-start" id="mt-fb-submit" type="button"><%- icon('check', 15) %> Fikrni yuborish</button>
+        <div class="mt-status" id="mt-fb-msg" role="status" aria-live="polite"></div>
+      </section>
+    <% } else { %>
+
+      <!-- Boshlash darvozasi -->
+      <section class="mt-card" id="mt-intro" <%= started ? 'hidden' : '' %>>
+        <h2 class="mt-card-h">Boshlashga tayyormisiz?</h2>
+        <p class="mt-card-p">«Boshlash»ni bosgandan keyin taymer ishga tushadi. Sahifadan chiqib ketmang — javoblaringiz avtomatik saqlanadi va qaytib kirsangiz tiklanadi.</p>
+        <div class="mt-facts">
+          <div class="mt-fact"><div class="mt-fact-v"><%= questions.length %></div><div class="mt-fact-k">savol</div></div>
+          <div class="mt-fact"><div class="mt-fact-v"><%= durationMin || 45 %> daq</div><div class="mt-fact-k">davomiylik</div></div>
+          <div class="mt-fact"><div class="mt-fact-v"><%= maxExits || 3 %>×</div><div class="mt-fact-k">chiqish limiti</div></div>
+        </div>
+        <div class="mt-rules"><%- icon('alertTriangle', 13) %> Diqqat: ilova yoki brauzer oynasidan <%= maxExits || 3 %> marta chiqib ketsangiz urinish diskvalifikatsiya qilinadi.</div>
+        <button class="mt-start" id="mt-start" type="button"><%- icon('play', 15) %> Boshlash</button>
+        <div class="mt-status" id="mt-start-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <!-- Imtihon -->
+      <div id="mt-exam-block" <%= started ? '' : 'hidden' %>>
+        <div class="mt-warn" id="mt-warn" <%= (exits || 0) > 0 ? '' : 'hidden' %>></div>
+        <form id="mt-form">
+          <% questions.forEach(function (q, i) { %>
+            <div class="mt-q">
+              <div class="mt-q-text"><span class="mt-q-num"><%= i + 1 %></span><span><%= q.text %></span></div>
+              <% if (q.type === 'short_answer') { %>
+                <input class="mt-answer" type="text" data-q="<%= q.index %>" data-type="short_answer" placeholder="Javobingizni yozing" autocomplete="off">
+              <% } else if (q.type === 'multiple_select') { %>
+                <% q.options.forEach(function (opt, oi) { %>
+                  <label class="mt-opt"><input type="checkbox" data-q="<%= q.index %>" data-type="multiple_select" data-opt="<%= oi %>" value="<%= oi %>"><span><%= opt %></span></label>
+                <% }); %>
+              <% } else { %>
+                <% q.options.forEach(function (opt, oi) { %>
+                  <label class="mt-opt"><input type="radio" name="q_<%= q.index %>" data-q="<%= q.index %>" data-type="single" value="<%= oi %>"><span><%= opt %></span></label>
+                <% }); %>
+              <% } %>
+            </div>
+          <% }); %>
+
+          <div class="mt-status" id="mt-status" role="status" aria-live="polite"></div>
+          <div class="mt-actions">
+            <button class="mt-submit" id="mt-submit" type="submit"><%- icon('check', 16) %> Topshirish</button>
+          </div>
+        </form>
+      </div>
+    <% } %>
+  </main>
+
+  <script>
+    window.__MT = <%- JSON.stringify({
+      id: (typeof midtermId !== 'undefined' && midtermId) || mid.id || '',
+      token: attempt.token || '',
+      started: typeof started !== 'undefined' && !!started,
+      deadline: typeof deadline !== 'undefined' ? (Number(deadline) || 0) : 0,
+      exits: typeof exits !== 'undefined' ? (Number(exits) || 0) : 0,
+      maxExits: typeof maxExits !== 'undefined' ? (Number(maxExits) || 3) : 3,
+      done: !!done,
+      disqualified: !!disqualified,
+      saved: (typeof savedAnswers !== 'undefined' && savedAnswers) ? savedAnswers : {},
+    }).replace(/</g, '\\u003c') %>;
+  </script>
+  <script>
+    (function () {
+      var MT = window.__MT || {};
+      var csrf = window.__CSRF_TOKEN || '';
+      var done = !!MT.done;
+      if (done) return;
+
+      var started = !!MT.started;
+      var submitted = !!MT.disqualified;
+      var deadline = Number(MT.deadline) || 0;
+      var exits = Number(MT.exits) || 0;
+      var MAX_EXITS = Number(MT.maxExits) || 3;
+      var saveTimer = null;
+      var lastExitAt = 0;
+      var exitWatching = false;
+      var startAt = Date.now();
+      var inFlightExit = false;
+
+      var introEl = document.getElementById('mt-intro');
+      var examBlock = document.getElementById('mt-exam-block');
+      var startBtn = document.getElementById('mt-start');
+      var startStatus = document.getElementById('mt-start-status');
+      var timerEl = document.getElementById('mt-timer');
+      var warnEl = document.getElementById('mt-warn');
+      var form = document.getElementById('mt-form');
+      var btn = document.getElementById('mt-submit');
+      var statusEl = document.getElementById('mt-status');
+
+      function say(kind, text, el) {
+        var node = el || statusEl;
+        if (!node) return;
+        node.className = 'mt-status show ' + kind;
+        node.textContent = text;
+      }
+
+      function postJson(url, payload, keepalive) {
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          body: JSON.stringify(payload),
+          keepalive: !!keepalive
+        }).then(function (r) { return r.json().catch(function () { return {}; }); });
+      }
+
+      function collect() {
+        var out = {};
+        if (!form) return out;
+        form.querySelectorAll('input[type="radio"]:checked').forEach(function (el) {
+          out[el.getAttribute('data-q')] = Number(el.value);
+        });
+        form.querySelectorAll('input[type="checkbox"]').forEach(function (el) {
+          var q = el.getAttribute('data-q');
+          if (!Array.isArray(out[q])) out[q] = [];
+          if (el.checked) out[q].push(Number(el.value));
+        });
+        form.querySelectorAll('input[data-type="short_answer"]').forEach(function (el) {
+          out[el.getAttribute('data-q')] = el.value;
+        });
+        return out;
+      }
+
+      function applySaved() {
+        var saved = MT.saved || {};
+        if (!form) return;
+        Object.keys(saved).forEach(function (key) {
+          var value = saved[key];
+          if (Array.isArray(value)) {
+            value.forEach(function (oi) {
+              var el = form.querySelector('input[type="checkbox"][data-q="' + key + '"][data-opt="' + oi + '"]');
+              if (el) el.checked = true;
+            });
+          } else if (typeof value === 'number') {
+            var radio = form.querySelector('input[type="radio"][data-q="' + key + '"][value="' + value + '"]');
+            if (radio) radio.checked = true;
+          } else if (typeof value === 'string') {
+            var inp = form.querySelector('input[data-type="short_answer"][data-q="' + key + '"]');
+            if (inp) inp.value = value;
+          }
+        });
+      }
+
+      function saveAnswers(keepalive) {
+        if (!started || submitted) return Promise.resolve({});
+        return postJson('/api/midterm/answer', { id: MT.id, token: MT.token, answers: collect() }, keepalive)
+          .then(function (j) {
+            if (j && j.error === 'disqualified') showDisqualified();
+            return j;
+          })
+          .catch(function () { return {}; });
+      }
+
+      function scheduleSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () { saveAnswers(false); }, 700);
+      }
+
+      function updateWarn() {
+        if (!warnEl) return;
+        if (exits <= 0) { warnEl.hidden = true; return; }
+        warnEl.hidden = false;
+        var left = Math.max(0, MAX_EXITS - exits);
+        warnEl.textContent = 'Diqqat: imtihondan ' + exits + ' marta chiqib ketdingiz. ' +
+          (left > 0 ? 'Yana ' + left + ' marta chiqsangiz urinish diskvalifikatsiya qilinadi.' : 'Limit tugadi.');
+      }
+
+      function showDisqualified() {
+        submitted = true;
+        if (timerEl) timerEl.style.display = 'none';
+        var wrap = examBlock;
+        if (!wrap) return;
+        wrap.innerHTML = '<div class="mt-result mt-dq"><div class="mt-result-num">Diskvalifikatsiya</div>' +
+          '<div class="mt-result-lbl">Urinish bekor qilindi</div>' +
+          '<div class="mt-result-sub">Imtihondan ' + MAX_EXITS + ' marta chiqib ketganingiz uchun urinish yopildi. Saqlangan javoblar o\'qituvchiga yuborildi. O\'qituvchiga murojaat qiling.</div></div>';
+      }
+
+      function showResult(correct, total, percent) {
+        submitted = true;
+        if (timerEl) timerEl.style.display = 'none';
+        if (!form) return;
+        var box = document.createElement('div');
+        box.className = 'mt-result';
+        box.innerHTML = '<div class="mt-result-num">' + Number(percent) + '%</div>' +
+          '<div class="mt-result-lbl">Natija: ' + Number(correct) + ' / ' + Number(total) + ' to\'g\'ri javob</div>' +
+          '<div class="mt-result-sub">Javoblaringiz o\'qituvchiga yuborildi.</div>';
+        examBlock.insertBefore(box, form);
+        form.style.display = 'none';
+        if (warnEl) warnEl.hidden = true;
+        // Server-rendered yakuniy holat: natija + fikr-mulohaza formasi
+        setTimeout(function () { location.reload(); }, 1200);
+      }
+
+      async function doSubmit(auto) {
+        if (submitted) return;
+        submitted = true;
+        if (btn) { btn.disabled = true; btn.textContent = 'Yuborilmoqda…'; }
+        say('info', auto ? 'Vaqt tugadi — javoblar yuborilmoqda…' : 'Javoblar yuborilmoqda…');
+        try {
+          var j = await postJson('/api/midterm/submit', { id: MT.id, token: MT.token, answers: collect() });
+          if (j && j.ok) { showResult(j.correct, j.total, j.percent); return; }
+          if (j && j.error === 'disqualified') { showDisqualified(); return; }
+          submitted = false;
+          if (btn) { btn.disabled = false; btn.textContent = 'Topshirish'; }
+          say('err', (j && j.message) || 'Yuborishda xatolik');
+        } catch (err) {
+          submitted = false;
+          if (btn) { btn.disabled = false; btn.textContent = 'Topshirish'; }
+          say('err', 'Tarmoq xatosi: ' + err.message);
+        }
+      }
+
+      // ── Taymer ──
+      var iv = null;
+      function startTimer() {
+        if (!timerEl || !deadline) return;
+        timerEl.style.display = '';
+        var tick = function () {
+          var left = Math.max(0, deadline - Date.now());
+          var m = Math.floor(left / 60000);
+          var s = Math.floor((left % 60000) / 1000);
+          timerEl.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+          if (left <= 5 * 60000) timerEl.classList.add('mt-chip--warn');
+          if (left <= 0) {
+            clearInterval(iv);
+            timerEl.textContent = '00:00';
+            doSubmit(true);
+          }
+        };
+        if (iv) clearInterval(iv);
+        iv = setInterval(tick, 1000);
+        tick();
+        // Har 20 soniyada javoblarni zaxiralash
+        setInterval(function () { if (!submitted) saveAnswers(false); }, 20000);
+      }
+
+      // ── Chiqib ketishni kuzatish ──
+      function sendExit(keepalive) {
+        if (!started || submitted) return;
+        if (Date.now() - startAt < 2000) return; // sahifa yuklanib ulgurmasin
+        if (Date.now() - lastExitAt < 2000) return; // takroriy eventlar
+        if (inFlightExit) return;
+        lastExitAt = Date.now();
+        inFlightExit = true;
+        saveAnswers(true);
+        postJson('/api/midterm/exit', { id: MT.id, token: MT.token }, keepalive)
+          .then(function (j) {
+            inFlightExit = false;
+            if (!j || !j.ok) return;
+            if (j.disqualified) { showDisqualified(); return; }
+            exits = Number(j.exits) || exits;
+            updateWarn();
+          })
+          .catch(function () { inFlightExit = false; });
+      }
+
+      function watchExits() {
+        if (exitWatching) return;
+        exitWatching = true;
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'hidden') sendExit(true);
+        });
+        window.addEventListener('pagehide', function () { sendExit(true); });
+      }
+      // Kuzatuv faqat imtihon boshlangandan keyin samarali
+
+      // ── Boshlash ──
+      if (startBtn) {
+        startBtn.addEventListener('click', async function () {
+          startBtn.disabled = true;
+          say('info', 'Boshlanmoqda…', startStatus);
+          try {
+            var j = await postJson('/api/midterm/start', { id: MT.id, token: MT.token });
+            if (!j || !j.ok) {
+              say('err', (j && j.message) || 'Boshlash imkoni yo\'q', startStatus);
+              startBtn.disabled = false;
+              return;
+            }
+            started = true;
+            deadline = Number(j.deadline) || deadline;
+            exits = Number(j.exits) || 0;
+            startAt = Date.now();
+            if (introEl) introEl.hidden = true;
+            if (examBlock) examBlock.hidden = false;
+            applySaved();
+            updateWarn();
+            startTimer();
+            watchExits();
+          } catch (err) {
+            say('err', 'Tarmoq xatosi: ' + err.message, startStatus);
+            startBtn.disabled = false;
+          }
+        });
+      }
+
+      if (form) {
+        applySaved();
+        form.addEventListener('change', scheduleSave);
+        form.addEventListener('input', function (e) {
+          if (e.target && e.target.getAttribute && e.target.getAttribute('data-type') === 'short_answer') scheduleSave();
+        });
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (submitted) return;
+          if (!confirm('Javoblarni topshirishni tasdiqlaysizmi? Qayta o\'zgartirish mumkin bo\'lmaydi.')) return;
+          doSubmit(false);
+        });
+      }
+
+      if (started) {
+        startTimer();
+        watchExits();
+      }
+    })();
+  </script>
+  <% if (done) { %>
+  <script>
+    (function () {
+      var btn = document.getElementById('mt-fb-submit');
+      if (!btn) return;
+      var msg = document.getElementById('mt-fb-msg');
+      var csrf = window.__CSRF_TOKEN || '';
+      btn.addEventListener('click', async function () {
+        var rating = Number((document.querySelector('input[name="mt-fb-rating"]:checked') || {}).value || 0);
+        var comment = (document.getElementById('mt-fb-comment').value || '').trim();
+        btn.disabled = true;
+        msg.className = 'mt-status show info';
+        msg.textContent = 'Yuborilmoqda…';
+        try {
+          var res = await fetch('/api/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+            body: JSON.stringify({ scope: 'midterm', refId: window.__MT.id, token: window.__MT.token, rating: rating, comment: comment })
+          });
+          var json = await res.json().catch(function () { return {}; });
+          if (res.ok && json.ok) {
+            msg.className = 'mt-status show ok';
+            msg.textContent = json.message || 'Fikringiz uchun rahmat!';
+            document.getElementById('mt-fb').querySelector('.mt-fb-rates').style.display = 'none';
+            document.getElementById('mt-fb-comment').style.display = 'none';
+            btn.style.display = 'none';
+            return;
+          }
+          msg.className = 'mt-status show err';
+          msg.textContent = json.message || 'Yuborishda xatolik';
+        } catch (e) {
+          msg.className = 'mt-status show err';
+          msg.textContent = 'Tarmoq xatosi';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+  <% } %>
+</body>
+</html>

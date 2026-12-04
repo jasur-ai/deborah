@@ -6,26 +6,50 @@
   <link rel="stylesheet" href="/design/admin-command.css">
   <link rel="stylesheet" href="/css/admin-mono.css?v=4">
   <style>
-    /* ── Guruh qo'shish (Excel / qo'lda) ───────────────────────────── */
+    /* ── Bo'limlar (Talabalar / Guruhlar) ───────────────────────────── */
+    .st-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px;}
+    .st-stat{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;background:var(--deborah-semantic-color-surface-raised);}
+    .st-stat-ic{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;flex:0 0 auto;background:rgba(37,99,235,.12);color:var(--deborah-semantic-color-action-primary);}
+    .st-stat-num{display:block;font-family:'Manrope',cursive;font-size:1.15rem;font-weight:800;line-height:1.1;}
+    .st-stat-lbl{display:block;font-size:.72rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .st-tabs{display:flex;gap:4px;margin-bottom:16px;padding:4px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;background:var(--deborah-semantic-color-surface-raised);overflow-x:auto;}
+    .st-tab{appearance:none;flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--deborah-semantic-color-text-muted);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;white-space:nowrap;}
+    .st-tab:hover{color:var(--deborah-semantic-color-text-primary);}
+    .st-tab.active{background:var(--deborah-semantic-color-action-primary);color:#fff;}
+    .st-tab-count{font-size:.7rem;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(127,127,127,.18);}
+    .st-tab.active .st-tab-count{background:rgba(255,255,255,.24);color:#fff;}
+    .st-pane[hidden]{display:none !important;}
+
+    /* ── Kiritish usullari (faqat 2 ta) ─────────────────────────────── */
+    .st-methods{display:flex;gap:6px;padding:4px;margin-bottom:14px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;background:rgba(127,127,127,.06);flex-wrap:wrap;}
+    .st-method{appearance:none;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--deborah-semantic-color-text-muted);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;}
+    .st-method.active{background:var(--deborah-semantic-color-surface-raised);color:var(--deborah-semantic-color-text-primary);box-shadow:0 1px 4px rgba(0,0,0,.12);}
+    .st-method-pane[hidden]{display:none !important;}
+
+    .st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+    .st-grid .st-full{grid-column:1 / -1;}
+    .st-grid .st-span2{grid-column:span 2;}
+    @media(max-width:860px){.st-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+    @media(max-width:560px){.st-grid{grid-template-columns:1fr;}.st-grid .st-span2{grid-column:span 1;}}
+
+    /* ── Excel (drag & drop) ────────────────────────────────────────── */
     .gi-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--deborah-semantic-color-border-default);border-radius:12px;padding:22px 16px;text-align:center;cursor:pointer;transition:border-color .18s,background .18s;min-height:132px;}
     .gi-drop:hover,.gi-drop:focus-visible,.gi-drop.is-drag{border-color:var(--deborah-semantic-color-action-primary);background:rgba(37,99,235,.06);outline:none;}
     .gi-drop-ico{color:var(--deborah-semantic-color-text-muted);line-height:0;}
     .gi-drop.is-drag .gi-drop-ico{color:var(--deborah-semantic-color-action-primary);}
     .gi-drop-title{font-weight:700;font-size:.86rem;}
     .gi-drop-sub{font-size:.74rem;color:var(--deborah-semantic-color-text-muted);}
-    .gi-import{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:stretch;margin-bottom:14px;}
+    .gi-import{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:stretch;}
     @media(max-width:760px){.gi-import{grid-template-columns:1fr;}}
-    .gi-side{display:flex;flex-direction:column;gap:8px;justify-content:center;border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:14px 16px;}
+    .gi-side{display:flex;flex-direction:column;gap:10px;justify-content:center;border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:14px 16px;}
     .gi-side p{margin:0;font-size:.76rem;line-height:1.45;color:var(--deborah-semantic-color-text-muted);}
     .gi-side code{font-size:.73rem;background:rgba(127,127,127,.12);padding:1px 5px;border-radius:5px;}
     .gi-rows-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:16px 0 8px;}
     .gi-rows-title{font-weight:700;font-size:.85rem;}
     .gi-table{width:100%;border-collapse:collapse;font-size:.8rem;}
-    .gi-table th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:var(--deborah-semantic-color-text-muted);font-weight:700;padding:6px 6px;border-bottom:1px solid var(--deborah-semantic-color-border-default);white-space:nowrap;}
+    .gi-table th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:var(--deborah-semantic-color-text-muted);font-weight:700;padding:6px;border-bottom:1px solid var(--deborah-semantic-color-border-default);white-space:nowrap;}
     .gi-table td{padding:5px 6px;border-bottom:1px solid var(--deborah-semantic-color-border-default);vertical-align:middle;}
     .gi-table td.gi-num{width:28px;color:var(--deborah-semantic-color-text-muted);font-variant-numeric:tabular-nums;}
-    .gi-table td.gi-act{width:42px;text-align:right;}
-    .gi-table .inp{min-height:36px !important;padding:4px 8px !important;font-size:.8rem !important;width:100%;min-width:88px;}
     .gi-table tr.is-invalid .inp{border-color:#dc2626;}
     .gi-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;}
     .gi-status{font-size:.8rem;margin-top:10px;padding:8px 12px;border-radius:9px;display:none;}
@@ -34,13 +58,31 @@
     .gi-status.info{display:block;background:rgba(127,127,127,.1);color:inherit;border:1px solid var(--deborah-semantic-color-border-default);}
     html[data-theme="dark"] .gi-status.ok{color:#4ade80;}
     html[data-theme="dark"] .gi-status.err{color:#f87171;}
+
+    /* ── Ro'yxat filtr paneli ───────────────────────────────────────── */
+    .st-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;}
+    .st-filters .inp{min-height:44px;width:auto;}
+    .st-filters #st-group-filter{flex:0 1 220px;}
+    .st-filters .st-q{min-width:240px;flex:1 1 240px;max-width:360px;}
+    @media(max-width:640px){.st-filters .inp,.st-filters #st-group-filter,.st-filters .st-q{width:100%;max-width:none;flex:1 1 100%;}}
+    .st-muted{font-size:.76rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
+    .st-empty{padding:22px;text-align:center;font-size:.82rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);border:1px dashed var(--deborah-semantic-color-border-default);border-radius:12px;}
+    .st-count-btn{appearance:none;border:0;background:rgba(37,99,235,.12);color:var(--deborah-semantic-color-action-primary);font:inherit;font-size:.74rem;font-weight:800;padding:4px 10px;border-radius:999px;cursor:pointer;white-space:nowrap;}
+    .st-count-btn:hover{background:rgba(37,99,235,.2);}
+    .st-teacher{min-height:38px !important;padding:4px 8px !important;font-size:.78rem !important;min-width:150px;}
+    .st-group-row td{vertical-align:middle;}
+    @media(max-width:640px){
+      .st-stats{grid-template-columns:1fr 1fr;}
+      .st-tab{flex:1 1 100%;justify-content:flex-start;}
+      .st-teacher{min-width:0;width:100%;}
+    }
   </style>
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content →</a>
   <nav class="admin-navbar">
     <div class="admin-nav-left">
-      <button type="button" class="admin-nav-hamburger" aria-label="Menyu" aria-expanded="false" aria-controls="admin-sidebar" onclick="toggleAdminDrawer()"><span></span><span></span><span></span></button>
+      <button type="button" class="admin-nav-hamburger" aria-label="Menyu" aria-expanded="false" aria-controls="admin-sidebar" data-drawer-toggle><span></span><span></span><span></span></button>
       <a href="/" class="admin-nav-brand">
         <span class="admin-nav-logo"><img src="/images/logo-vintage.png" alt="Deborah" class="logo-img" style="height:34px;width:auto"></span>
         <span class="admin-nav-badge">ADMIN</span>
@@ -55,7 +97,7 @@
   </nav>
 
   <div class="admin-layout">
-    <div class="admin-drawer-overlay" id="admin-drawer-overlay" onclick="toggleAdminDrawer()"></div>
+    <div class="admin-drawer-overlay" id="admin-drawer-overlay" data-drawer-overlay></div>
     <div class="admin-sidebar" id="admin-sidebar">
       <a href="/admin/dashboard" class="admin-side-btn"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Umumiy ko'rinish</a>
       <a href="/admin/observability" class="admin-side-btn"><span class="admin-side-ico"><%- icon('activity', 16) %></span>Monitoring</a>
@@ -66,563 +108,713 @@
       <div class="admin-side-label">Userlar</div>
       <a href="/admin/users" class="admin-side-btn"><span class="admin-side-ico"><%- icon('users', 16) %></span>Foydalanuvchilar</a>
       <a href="/admin/students" class="admin-side-btn active"><span class="admin-side-ico"><%- icon('user', 16) %></span>Talabalar</a>
+      <div class="admin-side-label">Testlar</div>
+      <a href="/admin/feedback" class="admin-side-btn"><span class="admin-side-ico"><%- icon('clipboard', 16) %></span>Fikr-mulohazalar</a>
     </div>
 
     <main class="admin-main" id="main">
       <div class="admin-page-head">
         <div>
-          <h1 class="admin-page-title"><%- icon('users', 20) %> Talabalar boshqaruvi</h1>
-          <p class="admin-page-sub">Ism, familiya, guruh, yonalish — guruhlarni o'qituvchiga biriktirish</p>
+          <h1 class="admin-page-title"><%- icon('users', 20) %> Talabalar va guruhlar</h1>
+          <p class="admin-page-sub">Talabalar alohida, guruhlar alohida — o'qituvchi guruhga biriktiriladi</p>
+        </div>
+        <div>
+          <button type="button" class="btn" data-reload style="min-height:44px"><%- icon('refresh', 14) %> Yangilash</button>
         </div>
       </div>
 
       <div id="admin-alert" class="msg" role="alert" aria-live="assertive" style="display:none"></div>
 
-      <!-- Guruh qo'shish: Excel import + qo'lda kiritish -->
-      <div class="admin-card" style="margin-bottom:18px">
-        <div class="admin-card-head">
-          <h2 class="admin-card-title"><%- icon('users', 16) %> Guruh qo'shish (Excel yoki qo'lda)</h2>
+      <% const _counts = (typeof counts !== 'undefined' && counts) ? counts : { students: (students || []).length, groups: (groupsList || []).length, noTeacher: 0 }; %>
+
+      <div class="st-stats">
+        <div class="st-stat">
+          <span class="st-stat-ic"><%- icon('users', 16) %></span>
+          <span><span class="st-stat-num" id="stat-students"><%= _counts.students %></span><span class="st-stat-lbl">Talabalar</span></span>
         </div>
-        <div class="admin-card-body">
-          <div class="gi-import">
-            <div class="gi-drop" id="gi-drop" role="button" tabindex="0" aria-label="Excel faylni tanlash yoki shu yerga tashlash">
-              <span class="gi-drop-ico"><%- icon('upload', 22) %></span>
-              <span class="gi-drop-title">Excel faylni shu yerga tashlang</span>
-              <span class="gi-drop-sub">yoki bosib qurilmadan tanlang — .xlsx / .xls</span>
-              <input type="file" id="gi-file" accept=".xlsx,.xls" hidden>
+        <div class="st-stat">
+          <span class="st-stat-ic"><%- icon('layers', 16) %></span>
+          <span><span class="st-stat-num"><%= _counts.groups %></span><span class="st-stat-lbl">Guruhlar</span></span>
+        </div>
+        <div class="st-stat">
+          <span class="st-stat-ic"><%- icon('user', 16) %></span>
+          <span><span class="st-stat-num"><%= _counts.noTeacher %></span><span class="st-stat-lbl">O'qituvchisiz guruh</span></span>
+        </div>
+      </div>
+
+      <div class="st-tabs" role="tablist" aria-label="Bo'limlar">
+        <button type="button" class="st-tab active" role="tab" id="tabbtn-students" aria-controls="tab-students" aria-selected="true" data-stab="students">
+          <%- icon('users', 15) %> Talabalar <span class="st-tab-count"><%= _counts.students %></span>
+        </button>
+        <button type="button" class="st-tab" role="tab" id="tabbtn-groups" aria-controls="tab-groups" aria-selected="false" data-stab="groups">
+          <%- icon('layers', 15) %> Guruhlar <span class="st-tab-count"><%= _counts.groups %></span>
+        </button>
+      </div>
+
+      <!-- ══ 1. TALABALAR ══════════════════════════════════════════════ -->
+      <section class="st-pane" id="tab-students" role="tabpanel" aria-labelledby="tabbtn-students">
+        <div class="admin-card" style="margin-bottom:18px">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><%- icon('plus', 16) %> Talaba qo'shish</h2>
+            <span class="st-muted">Ikki usul: qo'lda bittalab yoki Excel fayl</span>
+          </div>
+          <div class="admin-card-body">
+            <div class="st-methods" role="tablist" aria-label="Kiritish usuli">
+              <button type="button" class="st-method active" role="tab" aria-selected="true" data-method="manual"><%- icon('plus', 14) %> Qo'lda — bittalab</button>
+              <button type="button" class="st-method" role="tab" aria-selected="false" data-method="excel"><%- icon('upload', 14) %> Excel — drag &amp; drop</button>
             </div>
-            <div class="gi-side">
-              <p><b>Ustunlar tartibi:</b> <code>Ism</code> · <code>Familiya</code> · <code>Kurs</code> · <code>Yo'nalish</code> · <code>Guruh</code></p>
-              <p>Shablonda 5 ta namuna talaba bor — ustiga yozib, qayta yuklang.</p>
-              <div>
-                <button type="button" class="btn" id="gi-template" style="min-height:40px"><%- icon('download', 14) %> Shablonni yuklab olish</button>
+
+            <!-- Usul 1: qo'lda -->
+            <div class="st-method-pane" id="method-manual">
+              <form id="add-student-form" novalidate>
+                <div class="st-grid">
+                  <div class="admin-fld">
+                    <label class="admin-label" for="s-ism">Ism <span aria-hidden="true">*</span></label>
+                    <input type="text" id="s-ism" name="ism" class="inp" placeholder="Misol: Ali" required autocomplete="given-name">
+                  </div>
+                  <div class="admin-fld">
+                    <label class="admin-label" for="s-familiya">Familiya <span aria-hidden="true">*</span></label>
+                    <input type="text" id="s-familiya" name="familiya" class="inp" placeholder="Misol: Valiyev" required autocomplete="family-name">
+                  </div>
+                  <div class="admin-fld">
+                    <label class="admin-label" for="s-group">Guruh</label>
+                    <select id="s-group" name="group_id" class="inp">
+                      <option value="">— Guruhsiz —</option>
+                      <% (groupsList || []).forEach((g) => { %>
+                      <option value="<%= g.id %>" data-kurs="<%= g.kurs %>" data-yonalish="<%= g.yonalish %>"><%= g.title %> (o'qituvchi: <%= g.teacherName || '—' %>)</option>
+                      <% }); %>
+                    </select>
+                  </div>
+                  <div class="admin-fld">
+                    <label class="admin-label" for="s-kurs">Kurs</label>
+                    <input type="text" id="s-kurs" name="kurs" class="inp" placeholder="Misol: 2">
+                  </div>
+                  <div class="admin-fld st-span2">
+                    <label class="admin-label" for="s-yonalish">Yo'nalish</label>
+                    <input type="text" id="s-yonalish" name="yonalish" class="inp" placeholder="Misol: Kompyuter muhandisligi">
+                  </div>
+                </div>
+                <div class="gi-actions">
+                  <button type="submit" class="btn btn-primary" id="btn-add-student" style="min-height:44px"><%- icon('plus', 14) %> Talabani qo'shish</button>
+                  <span class="st-muted">Guruh tanlansa, kurs va yo'nalish guruhdan olinadi.</span>
+                </div>
+              </form>
+              <div id="add-student-err" class="gi-status err" role="alert" style="display:none"></div>
+            </div>
+
+            <!-- Usul 2: Excel -->
+            <div class="st-method-pane" id="method-excel" hidden>
+              <div class="gi-import">
+                <div class="gi-drop" id="gi-drop" role="button" tabindex="0" aria-label="Excel faylni tanlash yoki shu yerga tashlash">
+                  <span class="gi-drop-ico"><%- icon('upload', 22) %></span>
+                  <span class="gi-drop-title">Excel faylni shu yerga tashlang</span>
+                  <span class="gi-drop-sub">yoki bosib qurilmadan tanlang — .xlsx / .xls</span>
+                  <input type="file" id="gi-file" accept=".xlsx,.xls" hidden>
+                </div>
+                <div class="gi-side">
+                  <p><b>Ustunlar tartibi:</b> <code>Ism</code> · <code>Familiya</code> · <code>Kurs</code> · <code>Yo'nalish</code> · <code>Guruh</code></p>
+                  <p>Guruh ustuni bo'sh bo'lsa — pastdagi guruhga qo'shiladi (yoki guruhi yo'q talaba bo'lib qoladi).</p>
+                  <div class="admin-fld">
+                    <label class="admin-label" for="xl-group">Guruh (ixtiyoriy)</label>
+                    <select id="xl-group" class="inp">
+                      <option value="">— Varaqdagi «Guruh» ustuni —</option>
+                      <% (groupsList || []).forEach((g) => { %>
+                      <option value="<%= g.title %>"><%= g.title %></option>
+                      <% }); %>
+                    </select>
+                  </div>
+                  <div>
+                    <button type="button" class="btn" id="gi-template" style="min-height:40px"><%- icon('download', 14) %> Shablonni yuklab olish</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="gi-status" class="gi-status" role="status" aria-live="polite"></div>
+
+              <div id="gi-preview" hidden>
+                <div class="gi-rows-head">
+                  <span class="gi-rows-title">Tekshirish <span class="text-muted" id="gi-count"></span></span>
+                  <span class="st-muted">Ism yoki familiyasi yo'q qatorlar import qilinmaydi</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="gi-table">
+                    <thead><tr>
+                      <th scope="col">#</th>
+                      <th scope="col">Ism</th>
+                      <th scope="col">Familiya</th>
+                      <th scope="col">Kurs</th>
+                      <th scope="col">Yo'nalish</th>
+                      <th scope="col">Guruh</th>
+                    </tr></thead>
+                    <tbody id="gi-rows"></tbody>
+                  </table>
+                </div>
+                <div class="gi-actions">
+                  <button type="button" class="btn btn-primary" id="gi-import" style="min-height:44px"><%- icon('check', 14) %> Import qilish</button>
+                  <button type="button" class="btn btn-quiet" id="gi-clear" style="min-height:44px"><%- icon('x', 14) %> Bekor qilish</button>
+                </div>
               </div>
             </div>
           </div>
-
-          <div id="gi-status" class="gi-status" role="status" aria-live="polite"></div>
-
-          <form id="group-form" autocomplete="off">
-            <div class="admin-grid admin-grid-3" style="gap:12px">
-              <div class="admin-fld">
-                <label class="admin-label" for="gi-title">Guruh nomi</label>
-                <input type="text" id="gi-title" name="title" class="inp" placeholder="Misol: 21-B">
-              </div>
-              <div class="admin-fld">
-                <label class="admin-label" for="gi-kurs">Kurs</label>
-                <input type="text" id="gi-kurs" name="kurs" class="inp" placeholder="Misol: 2">
-              </div>
-              <div class="admin-fld">
-                <label class="admin-label" for="gi-yonalish">Yo'nalish</label>
-                <input type="text" id="gi-yonalish" name="yonalish" class="inp" placeholder="Misol: Kompyuter muhandisligi">
-              </div>
-              <div class="admin-fld">
-                <label class="admin-label" for="gi-teacher">O'qituvchi</label>
-                <select id="gi-teacher" name="teacherId" class="inp">
-                  <option value="">Biriktirilmagan</option>
-                  <% (teachers || []).forEach((t) => { %>
-                  <option value="<%= t.id %>"><%= t.name %></option>
-                  <% }); %>
-                </select>
-              </div>
-            </div>
-
-            <div class="gi-rows-head">
-              <span class="gi-rows-title">Talabalar ro'yxati <span class="text-muted" id="gi-count"></span></span>
-              <span class="text-muted" style="font-size:.74rem">Bo'sh qatorlar saqlanmaydi</span>
-            </div>
-            <div class="table-wrap">
-              <table class="gi-table">
-                <thead><tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Ism</th>
-                  <th scope="col">Familiya</th>
-                  <th scope="col">Kurs</th>
-                  <th scope="col">Yo'nalish</th>
-                  <th scope="col">Guruh</th>
-                  <th scope="col"><span class="sr-only">O'chirish</span></th>
-                </tr></thead>
-                <tbody id="gi-rows"></tbody>
-              </table>
-            </div>
-
-            <div class="gi-actions">
-              <button type="button" class="btn" id="gi-add-row" style="min-height:42px"><%- icon('plus', 14) %> Qator qo'shish</button>
-              <button type="button" class="btn btn-quiet" id="gi-clear" style="min-height:42px"><%- icon('x', 14) %> Tozalash</button>
-              <span style="flex:1"></span>
-              <button type="submit" class="btn btn-primary" id="gi-save" style="min-height:44px"><%- icon('check', 14) %> Guruhni saqlash</button>
-            </div>
-          </form>
         </div>
-      </div>
 
-      <!-- Yangi talaba qo'shish forma -->
-      <div class="admin-card" style="margin-bottom:18px">
-        <div class="admin-card-head">
-          <h2 class="admin-card-title"><%- icon('plus', 16) %> Yangi talaba qo'shish</h2>
-        </div>
-        <div class="admin-card-body">
-          <form id="add-student-form" class="admin-grid admin-grid-3" style="gap:12px">
-            <div class="admin-fld">
-              <label class="admin-label" for="s-ism">Ism</label>
-              <input type="text" id="s-ism" name="ism" class="inp" placeholder="Ism" required autocomplete="given-name">
-            </div>
-            <div class="admin-fld">
-              <label class="admin-label" for="s-familiya">Familiya</label>
-              <input type="text" id="s-familiya" name="familiya" class="inp" placeholder="Familiya" required autocomplete="family-name">
-            </div>
-            <div class="admin-fld">
-              <label class="admin-label" for="s-kurs">Kurs</label>
-              <input type="text" id="s-kurs" name="kurs" class="inp" placeholder="Misol: 2">
-            </div>
-            <div class="admin-fld">
-              <label class="admin-label" for="s-guruh">Guruh</label>
-              <input type="text" id="s-guruh" name="guruh" class="inp" placeholder="Misol: 21-B" required>
-            </div>
-            <div class="admin-fld">
-              <label class="admin-label" for="s-yonalish">Yonalish</label>
-              <input type="text" id="s-yonalish" name="yonalish" class="inp" placeholder="Misol: Kompyuter muhandisligi" required>
-            </div>
-            <div class="admin-fld">
-              <label class="admin-label" for="s-group-id">Guruh ID (o'qituvchi biriktirish uchun)</label>
-              <select id="s-group-id" name="group_id" class="inp">
-                <option value="">Guruh tanlanmagan</option>
-                <% Object.entries(groups || {}).forEach(([gid, g]) => { %>
-                <option value="<%= gid %>"><%= g.title || gid %></option>
+        <!-- Talabalar ro'yxati -->
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><%- icon('list', 16) %> Talabalar ro'yxati</h2>
+          </div>
+          <div class="admin-card-body">
+            <% if (typeof error !== 'undefined' && error) { %>
+              <div class="gi-status err" style="display:block"><%= error %></div>
+            <% } %>
+            <div class="st-filters">
+              <input type="search" id="st-q" class="inp st-q" placeholder="Ism, familiya yoki guruh bo'yicha qidirish..." autocomplete="off" aria-label="Talaba qidirish">
+              <select id="st-group-filter" class="inp" aria-label="Guruh filtri" style="min-width:190px">
+                <option value="">Barcha guruhlar</option>
+                <option value="__none">Guruhsiz</option>
+                <% (groupsList || []).forEach((g) => { %>
+                <option value="<%= g.id %>"><%= g.title %> (<%= g.studentCount %>)</option>
                 <% }); %>
               </select>
+              <span class="st-muted" id="st-shown"></span>
             </div>
-            <div class="admin-fld" style="grid-column: span 3; display:flex; align-items:flex-end">
-              <button type="submit" class="btn btn-primary" id="btn-add-student" style="min-height:44px"><%- icon('plus', 14) %> Talaba qo'shish</button>
-            </div>
-          </form>
-          <div id="add-student-err" class="err-text" style="display:none;margin-top:8px"></div>
-        </div>
-      </div>
 
-      <!-- Talabalar jadvali -->
-      <div class="admin-card">
-        <div class="admin-card-head" style="display:flex;justify-content:space-between;align-items:center">
-          <h2 class="admin-card-title"><%- icon('list', 16) %> Barcha talabalar</h2>
-          <button type="button" class="btn" onclick="location.reload()" style="min-height:44px"><%- icon('refresh', 14) %> Yangilash</button>
+            <% if (!students || students.length === 0) { %>
+              <div class="st-empty">Talabalar yo'q. Yuqoridagi usullardan biri bilan qo'shing.</div>
+            <% } else { %>
+            <div class="table-wrap dt-wrap is-reflow"><table class="dt" data-density="default">
+              <thead><tr>
+                <th scope="col">#</th>
+                <th scope="col">F.I.Sh</th>
+                <th scope="col">Kurs</th>
+                <th scope="col">Yo'nalish</th>
+                <th scope="col">Guruh</th>
+                <th scope="col" class="dt-actions">Amallar</th>
+              </tr></thead>
+              <tbody id="students-tbody">
+                <% let idx = 1; students.forEach((s) => { %>
+                <tr data-gid="<%= s.group_id || '__none' %>" data-search="<%= ((s.ism || '') + ' ' + (s.familiya || '') + ' ' + (s.guruh || '') + ' ' + (s.yonalish || '')).toLowerCase() %>">
+                  <td data-label="#"><%= idx++ %></td>
+                  <td data-label="F.I.Sh" class="dt-cell-main"><b><%= s.ism || '-' %> <%= s.familiya || '' %></b></td>
+                  <td data-label="Kurs"><%= s.kurs || '—' %></td>
+                  <td data-label="Yo'nalish"><%= s.yonalish || '—' %></td>
+                  <td data-label="Guruh"><% if (s.guruh) { %><span class="badge badge-secondary"><%= s.guruh %></span><% } else { %><span class="st-muted">Guruhsiz</span><% } %></td>
+                  <td data-label="Amallar" class="dt-actions">
+                    <button type="button" class="btn btn-sm btn-danger" data-del-student="<%= s.id %>" data-student-name="<%= ((s.ism || '') + ' ' + (s.familiya || '')).trim() %>" title="O'chirish" aria-label="Talabani o'chirish"><%- icon('trash', 12) %></button>
+                  </td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table></div>
+            <div class="st-empty" id="st-no-match" hidden>Filtrga mos talaba topilmadi.</div>
+            <% } %>
+          </div>
         </div>
-        <div class="admin-card-body">
-          <% if (typeof error !== 'undefined' && error) { %>
-          <div class="err-text" style="padding:10px"><%= error %></div>
-          <% } else if (!students || students.length === 0) { %>
-          <div class="admin-empty">Talabalar yo'q. Iltimos, yuqorida yangi talaba qo'shing.</div>
-          <% } else { %>
-          <div class="table-wrap dt-wrap is-reflow"><table class="dt" data-density="default">
-            <thead><tr>
-              <th scope="col">#</th>
-              <th scope="col">Ism</th>
-              <th scope="col">Familiya</th>
-              <th scope="col">Kurs</th>
-              <th scope="col">Guruh</th>
-              <th scope="col">Yonalish</th>
-              <th scope="col">Guruh ID</th>
-              <th scope="col" class="dt-actions">Amallar</th>
-            </tr></thead>
-            <tbody id="students-tbody">
-              <% let idx = 1; students.forEach((s) => { %>
-              <tr>
-                <td><%= idx++ %></td>
-                <td><%= s.ism || '-' %></td>
-                <td><%= s.familiya || '-' %></td>
-                <td><%= s.kurs || '-' %></td>
-                <td><%= s.guruh || '-' %></td>
-                <td><%= s.yonalish || '-' %></td>
-                <td><span class="badge badge-secondary"><%= s.group_id || '-' %></span></td>
-                <td class="dt-actions">
-                  <button type="button" class="btn btn-sm" onclick="moveStudent('<%= s.id %>')" title="Guruhga biriktirish"><%- icon('arrowRight', 12) %> Biriktirish</button>
-                  <button type="button" class="btn btn-sm btn-danger" onclick="deleteStudent('<%= s.id %>', '<%= s.ism %> <%= s.familiya %>')" title="O'chirish"><%- icon('trash', 12) %></button>
-                </td>
-              </tr>
-              <% }); %>
-            </tbody>
-          </table></div>
-          <% } %>
-        </div>
-      </div>
+      </section>
 
+      <!-- ══ 2. GURUHLAR ═══════════════════════════════════════════════ -->
+      <section class="st-pane" id="tab-groups" role="tabpanel" aria-labelledby="tabbtn-groups" hidden>
+        <div class="admin-card" style="margin-bottom:18px">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><%- icon('plus', 16) %> Yangi guruh</h2>
+            <span class="st-muted">Guruhni yaratib, o'qituvchini shu yerda biriktirasiz</span>
+          </div>
+          <div class="admin-card-body">
+            <form id="add-group-form" novalidate>
+              <div class="st-grid">
+                <div class="admin-fld">
+                  <label class="admin-label" for="g-title">Guruh nomi <span aria-hidden="true">*</span></label>
+                  <input type="text" id="g-title" class="inp" placeholder="Misol: 21-B" required>
+                </div>
+                <div class="admin-fld">
+                  <label class="admin-label" for="g-kurs">Kurs</label>
+                  <input type="text" id="g-kurs" class="inp" placeholder="Misol: 2">
+                </div>
+                <div class="admin-fld">
+                  <label class="admin-label" for="g-yonalish">Yo'nalish</label>
+                  <input type="text" id="g-yonalish" class="inp" placeholder="Misol: Kompyuter muhandisligi">
+                </div>
+                <div class="admin-fld st-full">
+                  <label class="admin-label" for="g-teacher">O'qituvchi</label>
+                  <select id="g-teacher" class="inp">
+                    <option value="">— Biriktirilmagan —</option>
+                    <% (teachers || []).forEach((t) => { %>
+                    <option value="<%= t.id %>"><%= t.name %></option>
+                    <% }); %>
+                  </select>
+                </div>
+              </div>
+              <div class="gi-actions">
+                <button type="submit" class="btn btn-primary" id="btn-add-group" style="min-height:44px"><%- icon('check', 14) %> Guruhni yaratish</button>
+                <span class="st-muted">Talabalarni «Talabalar» bo'limidan Excel yoki qo'lda qo'shasiz.</span>
+              </div>
+            </form>
+            <div id="group-status" class="gi-status" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><%- icon('layers', 16) %> Guruhlar va o'qituvchi biriktirish</h2>
+            <span class="st-muted">O'qituvchi tanlanganda darhol saqlanadi</span>
+          </div>
+          <div class="admin-card-body">
+            <div id="groups-msg" class="gi-status" role="status" aria-live="polite"></div>
+            <% if (!groupsList || groupsList.length === 0) { %>
+              <div class="st-empty">Guruhlar yo'q. Yuqoridagi forma bilan yarating.</div>
+            <% } else { %>
+            <div class="table-wrap dt-wrap is-reflow"><table class="dt" data-density="default">
+              <thead><tr>
+                <th scope="col">Guruh</th>
+                <th scope="col">Kurs</th>
+                <th scope="col">Yo'nalish</th>
+                <th scope="col">Talabalar</th>
+                <th scope="col">O'qituvchi</th>
+                <th scope="col" class="dt-actions">Amallar</th>
+              </tr></thead>
+              <tbody>
+                <% groupsList.forEach((g) => { %>
+                <tr class="st-group-row" data-gid="<%= g.id %>">
+                  <td data-label="Guruh" class="dt-cell-main"><b><%= g.title %></b></td>
+                  <td data-label="Kurs"><%= g.kurs || '—' %></td>
+                  <td data-label="Yo'nalish"><%= g.yonalish || '—' %></td>
+                  <td data-label="Talabalar">
+                    <button type="button" class="st-count-btn" data-show-group="<%= g.id %>" title="Guruh talabalarini ko'rish"><%= g.studentCount %> ta</button>
+                  </td>
+                  <td data-label="O'qituvchi">
+                    <select class="inp st-teacher" data-gid="<%= g.id %>" aria-label="<%= g.title %> guruhining o'qituvchisi">
+                      <option value="">— Biriktirilmagan —</option>
+                      <% if (g.teacherId && !(teachers || []).some((t) => t.id === g.teacherId)) { %>
+                      <option value="<%= g.teacherId %>" selected><%= g.teacherName || g.teacherId %></option>
+                      <% } %>
+                      <% (teachers || []).forEach((t) => { %>
+                      <option value="<%= t.id %>" <%= g.teacherId === t.id ? 'selected' : '' %>><%= t.name %></option>
+                      <% }); %>
+                    </select>
+                  </td>
+                  <td data-label="Amallar" class="dt-actions">
+                    <button type="button" class="btn btn-sm btn-danger" data-del-group="<%= g.id %>" data-group-title="<%= g.title %>" title="Guruhni o'chirish" aria-label="Guruhni o'chirish"><%- icon('trash', 12) %></button>
+                  </td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table></div>
+            <% } %>
+          </div>
+        </div>
+      </section>
     </main>
-  </div>
-
-  <!-- Guruhga biriktirish modali -->
-  <div class="modal-overlay" id="move-modal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="move-modal-title">
-      <div class="modal-head">
-        <h2 id="move-modal-title" style="font-size:1rem;margin:0">Talabani guruhga biriktirish</h2>
-        <button type="button" class="modal-close" onclick="closeMoveModal()" aria-label="Yopish">&times;</button>
-      </div>
-      <div class="modal-body" style="padding:16px 20px">
-        <p id="move-student-label" class="text-muted" style="margin:0 0 12px;font-size:.85rem"></p>
-        <label class="lbl" for="move-group-select">Guruhni tanlang</label>
-        <select id="move-group-select" class="inp" required>
-          <option value="">Guruh tanlanmagan</option>
-          <% Object.entries(groups || {}).forEach(([gid, g]) => { %>
-          <option value="<%= gid %>"><%= g.title || gid %></option>
-          <% }); %>
-        </select>
-      </div>
-      <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 20px">
-        <button type="button" class="btn" onclick="closeMoveModal()" style="min-height:44px">Bekor qilish</button>
-        <button type="button" class="btn btn-primary" id="move-confirm" onclick="confirmMove()" style="min-height:44px"><%- icon('arrowRight', 14) %> Biriktirish</button>
-      </div>
-    </div>
   </div>
 
   <input type="hidden" id="csrf-token" value="<%= csrfToken %>">
   <script src="/js/vendor/xlsx.full.min.js" defer></script>
   <script>
-    /* ── Guruh qo'shish: Excel import + qo'lda qatorlar ─────────────── */
+    function __csrf() {
+      var el = document.getElementById('csrf-token');
+      return el ? el.value : '';
+    }
+    function __status(id, kind, text) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.className = 'gi-status' + (kind ? ' ' + kind : '');
+      el.textContent = text || '';
+    }
+
+    /* ── Tablar: Talabalar / Guruhlar ── */
+    function activateTab(name) {
+      document.querySelectorAll('[data-stab]').forEach(function (b) {
+        var on = b.getAttribute('data-stab') === name;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('.st-pane').forEach(function (p) {
+        var on = p.id === 'tab-' + name;
+        p.classList.toggle('active', on);
+        p.hidden = !on;
+      });
+      try { history.replaceState(null, '', '#' + name); } catch (e) {}
+    }
+    document.querySelectorAll('[data-stab]').forEach(function (b) {
+      b.addEventListener('click', function () { activateTab(b.getAttribute('data-stab')); });
+    });
+    if (location.hash === '#groups') activateTab('groups');
+
+    /* ── Kiritish usuli: qo'lda / Excel ── */
+    document.querySelectorAll('[data-method]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var name = b.getAttribute('data-method');
+        document.querySelectorAll('[data-method]').forEach(function (x) {
+          var on = x === b;
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('.st-method-pane').forEach(function (p) {
+          p.hidden = p.id !== 'method-' + name;
+        });
+      });
+    });
+
+    /* ── Qo'lda qo'shish ── */
     (function () {
-      const COLS = ['ism', 'familiya', 'kurs', 'yonalish', 'guruh'];
-      const TEMPLATE_HEADERS = ['Ism', 'Familiya', 'Kurs', "Yo'nalish", 'Guruh'];
-      const TEMPLATE_ROWS = [
-        ['Ali', 'Valiyev', '1', 'Kompyuter muhandisligi', '21-B'],
-        ['Malika', 'Karimova', '1', 'Kompyuter muhandisligi', '21-B'],
-        ['Jasur', 'Toshmatov', '1', 'Kompyuter muhandisligi', '21-B'],
-        ['Nilufar', 'Rahimova', '1', 'Kompyuter muhandisligi', '21-B'],
-        ['Sardor', 'Yusupov', '1', 'Kompyuter muhandisligi', '21-B'],
-      ];
-      const MIN_ROWS = 5;
-
-      const rowsBody = document.getElementById('gi-rows');
-      const statusEl = document.getElementById('gi-status');
-      const countEl = document.getElementById('gi-count');
-      const dropEl = document.getElementById('gi-drop');
-      const fileEl = document.getElementById('gi-file');
-      const titleEl = document.getElementById('gi-title');
-      const kursEl = document.getElementById('gi-kurs');
-      const yonalishEl = document.getElementById('gi-yonalish');
-      const saveBtn = document.getElementById('gi-save');
-      const formEl = document.getElementById('group-form');
-      if (!rowsBody || !dropEl) return;
-
-      function csrf() {
-        const el = document.getElementById('csrf-token');
-        return el ? el.value : '';
-      }
-
-      function showStatus(kind, text) {
-        statusEl.className = 'gi-status ' + kind;
-        statusEl.textContent = text;
-      }
-
-      function clearStatus() {
-        statusEl.className = 'gi-status';
-        statusEl.textContent = '';
-      }
-
-      function addRow(data) {
-        const tr = document.createElement('tr');
-        const num = document.createElement('td');
-        num.className = 'gi-num';
-        tr.appendChild(num);
-
-        COLS.forEach((col) => {
-          const td = document.createElement('td');
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.className = 'inp';
-          input.dataset.col = col;
-          input.value = (data && data[col]) || '';
-          input.setAttribute('aria-label', TEMPLATE_HEADERS[COLS.indexOf(col)] + ' qatori ' + (rowsBody.children.length + 1));
-          input.addEventListener('input', () => tr.classList.remove('is-invalid'));
-          td.appendChild(input);
-          tr.appendChild(td);
-        });
-
-        const act = document.createElement('td');
-        act.className = 'gi-act';
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'btn btn-sm btn-danger';
-        del.title = "Qatorni o'chirish";
-        del.setAttribute('aria-label', "Qatorni o'chirish");
-        del.textContent = '\u00d7';
-        del.addEventListener('click', () => {
-          tr.remove();
-          if (!rowsBody.children.length) addRow();
-          refresh();
-        });
-        act.appendChild(del);
-        tr.appendChild(act);
-
-        rowsBody.appendChild(tr);
-        refresh();
-        return tr;
-      }
-
-      function refresh() {
-        Array.from(rowsBody.children).forEach((tr, i) => {
-          tr.firstChild.textContent = String(i + 1);
-        });
-        countEl.textContent = `(${rowsBody.children.length} qator)`;
-      }
-
-      function ensureMinRows() {
-        while (rowsBody.children.length < MIN_ROWS) addRow();
-        refresh();
-      }
-
-      function readRows() {
-        return Array.from(rowsBody.children).map((tr) => {
-          const row = {};
-          COLS.forEach((col) => {
-            const input = tr.querySelector(`input[data-col="${col}"]`);
-            row[col] = input ? input.value.trim() : '';
-          });
-          return row;
+      var form = document.getElementById('add-student-form');
+      if (!form) return;
+      var groupSel = document.getElementById('s-group');
+      var kursEl = document.getElementById('s-kurs');
+      var yonalishEl = document.getElementById('s-yonalish');
+      if (groupSel) {
+        groupSel.addEventListener('change', function () {
+          var opt = groupSel.options[groupSel.selectedIndex];
+          if (!opt || !opt.value) return;
+          if (!kursEl.value.trim()) kursEl.value = opt.getAttribute('data-kurs') || '';
+          if (!yonalishEl.value.trim()) yonalishEl.value = opt.getAttribute('data-yonalish') || '';
         });
       }
 
-      function setRows(list) {
-        rowsBody.innerHTML = '';
-        list.forEach((row) => addRow(row));
-        ensureMinRows();
-      }
-
-      /* ── Shablon ── */
-      document.getElementById('gi-template').addEventListener('click', () => {
-        if (!window.XLSX) {
-          showStatus('err', 'XLSX kutubxonasi yuklanmadi. Sahifani yangilab qayta urinib ko\'ring.');
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var errEl = document.getElementById('add-student-err');
+        errEl.style.display = 'none';
+        var ism = document.getElementById('s-ism').value.trim();
+        var familiya = document.getElementById('s-familiya').value.trim();
+        if (!ism || !familiya) {
+          errEl.textContent = 'Ism va familiya majburiy.';
+          errEl.style.display = 'block';
+          (!ism ? document.getElementById('s-ism') : document.getElementById('s-familiya')).focus();
           return;
         }
-        const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, ...TEMPLATE_ROWS]);
-        ws['!cols'] = [{ wch: 16 }, { wch: 18 }, { wch: 8 }, { wch: 30 }, { wch: 14 }];
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Talabalar');
-        XLSX.writeFile(wb, 'deborah-guruh-shabloni.xlsx');
-        showStatus('info', 'Shablon yuklab olindi. Ustunlarni to\'ldirib, faylni shu yerga tashlang.');
+        var btn = document.getElementById('btn-add-student');
+        var old = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = 'Saqlanmoqda…';
+        try {
+          var res = await fetch('/admin/api/students', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': __csrf() },
+            body: JSON.stringify({
+              ism: ism,
+              familiya: familiya,
+              group_id: groupSel ? groupSel.value : '',
+              kurs: kursEl.value.trim(),
+              yonalish: yonalishEl.value.trim(),
+            }),
+          });
+          var json = await res.json().catch(function () { return {}; });
+          if (res.ok && json.success) {
+            location.reload();
+            return;
+          }
+          errEl.textContent = json.message || json.error || 'Saqlashda xatolik yuz berdi.';
+          errEl.style.display = 'block';
+        } catch (err) {
+          errEl.textContent = 'Tarmoq xatosi: ' + err.message;
+          errEl.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = old;
+        }
       });
+    })();
 
-      /* ── Excel import ── */
-      const HEADER_KEYS = ['ism', 'ismi', 'name', 'familiya', 'familiyasi', 'fam', 'surname', 'lastname', 'kurs', 'course', 'yonalish', "yo'nalish", 'direction', 'guruh', 'group'];
+    /* ── Excel: drag & drop + import ── */
+    (function () {
+      var dropEl = document.getElementById('gi-drop');
+      var fileEl = document.getElementById('gi-file');
+      var preview = document.getElementById('gi-preview');
+      var rowsBody = document.getElementById('gi-rows');
+      var countEl = document.getElementById('gi-count');
+      var importBtn = document.getElementById('gi-import');
+      var clearBtn = document.getElementById('gi-clear');
+      var groupEl = document.getElementById('xl-group');
+      if (!dropEl || !fileEl) return;
+      var parsedRows = [];
+
+      var HEADER_KEYS = ['ism', 'ismi', 'name', 'familiya', 'familiyasi', 'fam', 'surname', 'lastname', 'kurs', 'course', 'yonalish', "yo'nalish", 'direction', 'guruh', 'group'];
 
       function isHeaderRow(row) {
-        const cells = (row || []).slice(0, 5).map((v) => String(v == null ? '' : v).trim().toLowerCase());
-        const hits = cells.filter((v) => HEADER_KEYS.includes(v)).length;
+        var cells = (row || []).slice(0, 5).map(function (v) { return String(v == null ? '' : v).trim().toLowerCase(); });
+        var hits = cells.filter(function (v) { return HEADER_KEYS.indexOf(v) >= 0; }).length;
         return hits >= 2;
       }
 
       function parseWorkbook(buffer) {
-        const wb = XLSX.read(buffer, { type: 'array', cellFormula: false, cellHTML: false, cellNF: false });
-        const sheetName = wb.SheetNames && wb.SheetNames[0];
+        var wb = XLSX.read(buffer, { type: 'array', cellFormula: false, cellHTML: false, cellNF: false });
+        var sheetName = wb.SheetNames && wb.SheetNames[0];
         if (!sheetName) throw new Error('Faylda varaq topilmadi');
-        let rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '', blankrows: false, raw: false });
+        var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '', blankrows: false, raw: false });
         if (rows.length && isHeaderRow(rows[0])) rows = rows.slice(1);
-        return rows
-          .map((r) => ({
+        return rows.map(function (r) {
+          return {
             ism: String(r[0] == null ? '' : r[0]).trim(),
             familiya: String(r[1] == null ? '' : r[1]).trim(),
             kurs: String(r[2] == null ? '' : r[2]).trim(),
             yonalish: String(r[3] == null ? '' : r[3]).trim(),
             guruh: String(r[4] == null ? '' : r[4]).trim(),
-          }))
-          .filter((r) => r.ism || r.familiya || r.kurs || r.yonalish || r.guruh);
+          };
+        }).filter(function (r) { return r.ism || r.familiya || r.kurs || r.yonalish || r.guruh; });
+      }
+
+      function renderPreview() {
+        rowsBody.innerHTML = '';
+        parsedRows.forEach(function (r, i) {
+          var tr = document.createElement('tr');
+          var complete = !!(r.ism && r.familiya);
+          if (!complete) tr.className = 'is-invalid';
+          [String(i + 1), r.ism || '—', r.familiya || '—', r.kurs || '—', r.yonalish || '—', r.guruh || '—'].forEach(function (val, ci) {
+            var td = document.createElement('td');
+            if (ci === 0) td.className = 'gi-num';
+            td.textContent = val;
+            tr.appendChild(td);
+          });
+          rowsBody.appendChild(tr);
+        });
+        countEl.textContent = '(' + parsedRows.length + ' qator)';
+        preview.hidden = parsedRows.length === 0;
       }
 
       function handleFile(file) {
         if (!file) return;
         if (!/\.(xlsx|xls)$/i.test(file.name || '')) {
-          showStatus('err', 'Faqat .xlsx yoki .xls fayl qabul qilinadi.');
+          __status('gi-status', 'err', 'Faqat .xlsx yoki .xls fayl qabul qilinadi.');
           return;
         }
         if (file.size > 10 * 1024 * 1024) {
-          showStatus('err', 'Fayl hajmi 10 MB dan oshmasin.');
+          __status('gi-status', 'err', 'Fayl hajmi 10 MB dan oshmasin.');
           return;
         }
         if (!window.XLSX) {
-          showStatus('err', 'XLSX kutubxonasi yuklanmadi. Sahifani yangilab qayta urinib ko\'ring.');
+          __status('gi-status', 'err', 'XLSX kutubxonasi yuklanmadi. Sahifani yangilab qayta urinib ko\'ring.');
           return;
         }
-        const reader = new FileReader();
-        reader.onerror = () => showStatus('err', 'Faylni o\'qishda xatolik yuz berdi.');
-        reader.onload = (ev) => {
+        var reader = new FileReader();
+        reader.onerror = function () { __status('gi-status', 'err', 'Faylni o\'qishda xatolik yuz berdi.'); };
+        reader.onload = function (ev) {
           try {
-            const parsed = parseWorkbook(ev.target.result);
-            if (!parsed.length) {
-              showStatus('err', 'Faylda talaba qatorlari topilmadi. Shablon ustunlarini tekshiring.');
+            var rows = parseWorkbook(ev.target.result);
+            if (!rows.length) {
+              __status('gi-status', 'err', 'Faylda talaba qatorlari topilmadi. Shablon ustunlarini tekshiring.');
               return;
             }
-            const incomplete = parsed.filter((r) => !r.ism || !r.familiya).length;
-            setRows(parsed);
-            const first = parsed[0];
-            if (!titleEl.value.trim() && first.guruh) titleEl.value = first.guruh;
-            if (!kursEl.value.trim() && first.kurs) kursEl.value = first.kurs;
-            if (!yonalishEl.value.trim() && first.yonalish) yonalishEl.value = first.yonalish;
-            showStatus(
-              'ok',
-              `${parsed.length} ta qator o'qildi` +
-                (incomplete ? ` — ${incomplete} qatorda ism yoki familiya yo'q, ular saqlanmaydi.` : '. Tekshirib, «Guruhni saqlash» ni bosing.')
-            );
+            parsedRows = rows;
+            renderPreview();
+            var incomplete = rows.filter(function (r) { return !r.ism || !r.familiya; }).length;
+            __status('gi-status', 'ok', rows.length + ' ta qator o\'qildi' + (incomplete ? ' — ' + incomplete + ' qatorda ism yoki familiya yo\'q.' : '.') + ' Tekshirib, «Import qilish» ni bosing.');
           } catch (err) {
-            showStatus('err', 'Faylni o\'qib bo\'lmadi: ' + err.message);
+            __status('gi-status', 'err', 'Faylni o\'qib bo\'lmadi: ' + err.message);
           }
         };
         reader.readAsArrayBuffer(file);
       }
 
-      dropEl.addEventListener('click', () => fileEl.click());
-      dropEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          fileEl.click();
-        }
+      dropEl.addEventListener('click', function () { fileEl.click(); });
+      dropEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileEl.click(); }
       });
-      fileEl.addEventListener('change', () => {
+      fileEl.addEventListener('change', function () {
         handleFile(fileEl.files && fileEl.files[0]);
         fileEl.value = '';
       });
-      ['dragenter', 'dragover'].forEach((evt) =>
-        dropEl.addEventListener(evt, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropEl.classList.add('is-drag');
-        })
-      );
-      ['dragleave', 'dragend'].forEach((evt) =>
-        dropEl.addEventListener(evt, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropEl.classList.remove('is-drag');
-        })
-      );
-      dropEl.addEventListener('drop', (e) => {
+      ['dragenter', 'dragover'].forEach(function (evt) {
+        dropEl.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropEl.classList.add('is-drag'); });
+      });
+      ['dragleave', 'dragend'].forEach(function (evt) {
+        dropEl.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropEl.classList.remove('is-drag'); });
+      });
+      dropEl.addEventListener('drop', function (e) {
         e.preventDefault();
         e.stopPropagation();
         dropEl.classList.remove('is-drag');
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        handleFile(file);
+        handleFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
       });
 
-      document.getElementById('gi-add-row').addEventListener('click', () => addRow());
-      document.getElementById('gi-clear').addEventListener('click', () => {
-        rowsBody.innerHTML = '';
-        ensureMinRows();
-        clearStatus();
+      clearBtn.addEventListener('click', function () {
+        parsedRows = [];
+        renderPreview();
+        __status('gi-status', '', '');
       });
 
-      /* ── Saqlash ── */
-      formEl.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const rows = readRows().filter((r) => r.ism || r.familiya || r.kurs || r.yonalish || r.guruh);
-        const invalid = [];
-        Array.from(rowsBody.children).forEach((tr, i) => {
-          const ism = tr.querySelector('input[data-col="ism"]').value.trim();
-          const familiya = tr.querySelector('input[data-col="familiya"]').value.trim();
-          const empty = !ism && !familiya && !tr.querySelector('input[data-col="kurs"]').value.trim();
-          if (!empty && (!ism || !familiya)) {
-            invalid.push(i + 1);
-            tr.classList.add('is-invalid');
-          }
-        });
-        if (invalid.length) {
-          showStatus('err', `Qator(lar)da ism yoki familiya yetishmayapti: ${invalid.join(', ')}.`);
-          return;
-        }
-        if (!rows.length) {
-          showStatus('err', 'Kamida bitta talaba qatorini to\'ldiring.');
-          return;
-        }
-        if (!titleEl.value.trim() && !rows[0].guruh) {
-          showStatus('err', 'Guruh nomini kiriting.');
-          titleEl.focus();
-          return;
-        }
-        saveBtn.disabled = true;
-        const oldLabel = saveBtn.innerHTML;
-        saveBtn.textContent = 'Saqlanmoqda…';
-        clearStatus();
+      importBtn.addEventListener('click', async function () {
+        if (!parsedRows.length) return;
+        var old = importBtn.innerHTML;
+        importBtn.disabled = true;
+        importBtn.textContent = 'Import qilinmoqda…';
+        __status('gi-status', '', '');
         try {
-          const res = await fetch('/admin/api/groups/bulk', {
+          var res = await fetch('/admin/api/students/bulk', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': __csrf() },
             body: JSON.stringify({
-              title: titleEl.value.trim(),
-              kurs: kursEl.value.trim(),
-              yonalish: yonalishEl.value.trim(),
-              teacherId: document.getElementById('gi-teacher').value,
-              students: rows.map((r) => ({
-                ism: r.ism,
-                familiya: r.familiya,
-                kurs: r.kurs || kursEl.value.trim(),
-                yonalish: r.yonalish || yonalishEl.value.trim(),
-                guruh: r.guruh || titleEl.value.trim(),
-              })),
+              students: parsedRows,
+              guruh: groupEl ? groupEl.value : '',
             }),
           });
-          const json = await res.json().catch(() => ({}));
+          var json = await res.json().catch(function () { return {}; });
           if (res.ok && json.success) {
-            showStatus(
-              'ok',
-              `Guruh yaratildi: ${titleEl.value.trim() || json.groupId} — ${json.created} ta talaba qo'shildi.` +
-                (json.skipped && json.skipped.length ? ` (${json.skipped.length} qator o'tkazib yuborildi)` : '')
-            );
-            setTimeout(() => location.reload(), 900);
+            var msg = json.created + ' ta talaba qo\'shildi.';
+            if (json.groupsCreated && json.groupsCreated.length) msg += ' Yangi guruh: ' + json.groupsCreated.join(', ') + '.';
+            if (json.skipped && json.skipped.length) msg += ' ' + json.skipped.length + ' qator o\'tkazib yuborildi.';
+            __status('gi-status', 'ok', msg);
+            setTimeout(function () { location.reload(); }, 900);
             return;
           }
-          if (json.error === 'mfa_stepup_required') {
-            showStatus('err', json.message || 'Xavfsizlik tasdig\'i kerak.');
-          } else {
-            showStatus('err', json.error || 'Saqlashda xatolik yuz berdi.');
-          }
+          __status('gi-status', 'err', json.message || json.error || 'Importda xatolik yuz berdi.');
         } catch (err) {
-          showStatus('err', 'Tarmoq xatosi: ' + err.message);
+          __status('gi-status', 'err', 'Tarmoq xatosi: ' + err.message);
         } finally {
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = oldLabel;
+          importBtn.disabled = false;
+          importBtn.innerHTML = old;
         }
       });
 
-      ensureMinRows();
+      document.getElementById('gi-template').addEventListener('click', function () {
+        if (!window.XLSX) {
+          __status('gi-status', 'err', 'XLSX kutubxonasi yuklanmadi. Sahifani yangilab qayta urinib ko\'ring.');
+          return;
+        }
+        var headers = ['Ism', 'Familiya', 'Kurs', "Yo'nalish", 'Guruh'];
+        var sample = [
+          ['Ali', 'Valiyev', '1', 'Kompyuter muhandisligi', '21-B'],
+          ['Malika', 'Karimova', '1', 'Kompyuter muhandisligi', '21-B'],
+          ['Jasur', 'Toshmatov', '1', 'Kompyuter muhandisligi', '21-B'],
+          ['Nilufar', 'Rahimova', '1', 'Kompyuter muhandisligi', '21-B'],
+          ['Sardor', 'Yusupov', '1', 'Kompyuter muhandisligi', '21-B'],
+        ];
+        var ws = XLSX.utils.aoa_to_sheet([headers].concat(sample));
+        ws['!cols'] = [{ wch: 16 }, { wch: 18 }, { wch: 8 }, { wch: 30 }, { wch: 14 }];
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Talabalar');
+        XLSX.writeFile(wb, 'deborah-talabalar-shabloni.xlsx');
+        __status('gi-status', 'info', 'Shablon yuklab olindi. Ustunlarni to\'ldirib, faylni shu yerga tashlang.');
+      });
     })();
 
-    // Global student id for move modal
-    let __moveStudentId = null;
+    /* ── Ro'yxat filtri ── */
+    (function () {
+      var q = document.getElementById('st-q');
+      var gsel = document.getElementById('st-group-filter');
+      var tbody = document.getElementById('students-tbody');
+      var shown = document.getElementById('st-shown');
+      var noMatch = document.getElementById('st-no-match');
+      var rows = tbody ? Array.prototype.slice.call(tbody.querySelectorAll('tr')) : [];
 
-    function moveStudent(studentId) {
-      __moveStudentId = studentId;
-      const modal = document.getElementById('move-modal');
-      const label = document.getElementById('move-student-label');
-      label.textContent = 'Quyidagi talabaning guruhini tanlang:';
-      modal.hidden = false;
-    }
-
-    function closeMoveModal() {
-      document.getElementById('move-modal').hidden = true;
-      __moveStudentId = null;
-    }
-
-    async function confirmMove() {
-      const select = document.getElementById('move-group-select');
-      const groupId = select.value;
-      if (!__moveStudentId) return;
-      try {
-        const res = await fetch(`/admin/api/students/${__moveStudentId}/move`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.getElementById('csrf-token').value },
-          body: JSON.stringify({ group_id: groupId }),
+      function apply() {
+        var term = q.value.trim().toLowerCase();
+        var gid = gsel.value;
+        var visible = 0;
+        rows.forEach(function (tr) {
+          var okQ = !term || (tr.getAttribute('data-search') || '').indexOf(term) >= 0;
+          var rgid = tr.getAttribute('data-gid') || '';
+          var okG = !gid || (gid === '__none' ? (!rgid || rgid === '__none') : rgid === gid);
+          var on = okQ && okG;
+          tr.hidden = !on;
+          if (on) visible++;
         });
-        if (res.ok) {
-          closeMoveModal();
-          location.reload();
-        } else {
-          alert('Biriktirishda xatolik yuz berdi');
-        }
-      } catch (e) {
-        alert('Xatolik: ' + e.message);
+        if (shown) shown.textContent = visible + ' / ' + rows.length + ' ta ko\'rinmoqda';
+        if (noMatch) noMatch.hidden = visible !== 0;
       }
-    }
+      q.addEventListener('input', apply);
+      gsel.addEventListener('change', apply);
+      apply();
 
+      window.showGroupStudents = function (gid) {
+        activateTab('students');
+        gsel.value = gid;
+        apply();
+        var card = document.getElementById('students-tbody');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    })();
+
+    /* ── Guruhlar: yaratish, o'qituvchi biriktirish, o'chirish ── */
+    (function () {
+      var form = document.getElementById('add-group-form');
+      if (form) {
+        form.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          var titleEl = document.getElementById('g-title');
+          var title = titleEl.value.trim();
+          if (!title) { titleEl.focus(); __status('group-status', 'err', 'Guruh nomini kiriting.'); return; }
+          var btn = document.getElementById('btn-add-group');
+          var old = btn.innerHTML;
+          btn.disabled = true;
+          btn.textContent = 'Yaratilmoqda…';
+          try {
+            var res = await fetch('/admin/api/groups', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': __csrf() },
+              body: JSON.stringify({
+                title: title,
+                kurs: document.getElementById('g-kurs').value.trim(),
+                yonalish: document.getElementById('g-yonalish').value.trim(),
+                teacherId: document.getElementById('g-teacher').value,
+              }),
+            });
+            var json = await res.json().catch(function () { return {}; });
+            if (res.ok && json.success) {
+              __status('group-status', 'ok', 'Guruh yaratildi: ' + title + '.');
+              setTimeout(function () { location.reload(); }, 700);
+              return;
+            }
+            __status('group-status', 'err', json.message || json.error || 'Guruh yaratilmadi.');
+          } catch (err) {
+            __status('group-status', 'err', 'Tarmoq xatosi: ' + err.message);
+          } finally {
+            btn.disabled = false;
+            btn.innerHTML = old;
+          }
+        });
+      }
+
+      document.querySelectorAll('.st-teacher').forEach(function (sel) {
+        sel.addEventListener('change', async function () {
+          var gid = sel.getAttribute('data-gid');
+          var prev = sel.getAttribute('data-prev');
+          sel.disabled = true;
+          try {
+            var res = await fetch('/admin/api/groups/' + encodeURIComponent(gid), {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': __csrf() },
+              body: JSON.stringify({ teacherId: sel.value }),
+            });
+            if (res.ok) {
+              sel.setAttribute('data-prev', sel.value);
+              __status('groups-msg', 'ok', 'O\'qituvchi biriktirildi.');
+              setTimeout(function () { __status('groups-msg', '', ''); }, 2500);
+            } else {
+              sel.value = prev || '';
+              __status('groups-msg', 'err', 'Saqlashda xatolik yuz berdi.');
+            }
+          } catch (err) {
+            sel.value = prev || '';
+            __status('groups-msg', 'err', 'Tarmoq xatosi: ' + err.message);
+          } finally {
+            sel.disabled = false;
+          }
+        });
+        sel.setAttribute('data-prev', sel.value);
+      });
+
+      window.deleteGroup = async function (gid, title) {
+        if (!confirm('«' + title + '» guruhini o\'chirmoqchimisiz? Guruhdagi talabalar guruhsiz qoladi.')) return;
+        try {
+          var res = await fetch('/admin/api/groups/' + encodeURIComponent(gid), {
+            method: 'DELETE',
+            headers: { 'X-CSRF-Token': __csrf() },
+          });
+          if (res.ok) location.reload();
+          else __status('groups-msg', 'err', 'O\'chirishda xatolik yuz berdi.');
+        } catch (err) {
+          __status('groups-msg', 'err', 'Tarmoq xatosi: ' + err.message);
+        }
+      };
+    })();
+
+    /* ── Talabani o'chirish ── */
     async function deleteStudent(studentId, name) {
-      if (!confirm(`"${name}" talabasini o'chirmoqchimisiz?`)) return;
+      if (!confirm('«' + name + '» talabasini o\'chirmoqchimisiz?')) return;
       try {
-        const res = await fetch(`/admin/api/students/${studentId}`, {
+        var res = await fetch('/admin/api/students/' + encodeURIComponent(studentId), {
           method: 'DELETE',
-          headers: { 'X-CSRF-Token': document.getElementById('csrf-token').value },
+          headers: { 'X-CSRF-Token': __csrf() },
         });
         if (res.ok) location.reload();
         else alert('O\'chirishda xatolik yuz berdi');
@@ -631,33 +823,28 @@
       }
     }
 
-    document.getElementById('add-student-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById('btn-add-student');
-      const errDiv = document.getElementById('add-student-err');
-      btn.disabled = true;
-      errDiv.style.display = 'none';
-      try {
-        const formData = new FormData(e.target);
-        const data = Object.fromEntries(formData.entries());
-        const res = await fetch('/admin/api/students', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.getElementById('csrf-token').value },
-          body: JSON.stringify(data),
-        });
-        if (res.ok) {
-          e.target.reset();
-          location.reload();
-        } else {
-          const json = await res.json();
-          errDiv.textContent = json.error || 'Xatolik yuz berdi';
-          errDiv.style.display = 'block';
+    /* ── CSP-safe kliklar ──────────────────────────────────────────────
+       Admin sahifalarida CSP `script-src-attr 'none'` — inline onclick
+       ishlamaydi. Shuning uchun barcha amallar data-atribut + delegate. */
+    document.addEventListener('click', function (e) {
+      var el;
+      if ((el = e.target.closest('[data-reload]'))) { location.reload(); return; }
+      if ((el = e.target.closest('[data-del-student]'))) {
+        deleteStudent(el.getAttribute('data-del-student'), el.getAttribute('data-student-name') || '');
+        return;
+      }
+      if ((el = e.target.closest('[data-del-group]'))) {
+        if (typeof window.deleteGroup === 'function') {
+          window.deleteGroup(el.getAttribute('data-del-group'), el.getAttribute('data-group-title') || '');
         }
-      } catch (err) {
-        errDiv.textContent = err.message;
-        errDiv.style.display = 'block';
-      } finally {
-        btn.disabled = false;
+        return;
+      }
+      if ((el = e.target.closest('[data-show-group]'))) {
+        if (typeof window.showGroupStudents === 'function') window.showGroupStudents(el.getAttribute('data-show-group'));
+        return;
+      }
+      if (e.target.closest('[data-drawer-toggle]') || e.target.closest('[data-drawer-overlay]')) {
+        if (typeof window.toggleAdminDrawer === 'function') window.toggleAdminDrawer();
       }
     });
   </script>
