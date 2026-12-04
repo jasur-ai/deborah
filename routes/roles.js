@@ -67,19 +67,24 @@ function roleLocals(role, active, extra = {}) {
 // kutubxonasi teacher'ga ko'rinmaydi (imtihon tayyorlash maxsadi bilan).
 router.get('/teacher', requireRole('teacher'), async (req, res) => {
   const role = 'teacher';
-  // 12/2026: o'qituvchi bo'limi 3 tabga soddalashtirildi. Eski havolalar
-  // (?tab=courses / assessments / grading / ai / environments) buzilmasin —
-  // alias orqali yangi tabga yo'naltiriladi.
+  // 12/2026: o'qituvchi paneli — Talabalar, Testlarim, Cast boshqaruv.
+  // Kuzatuv va Imtihon DELETE qilinmadi, MUZLATILDI: eski havolalar ishlaydi,
+  // lekin bo'lim o'rniga "muzlatilgan" ekrani ko'rsatiladi.
   const TAB_ALIAS = {
-    overview: 'monitor',
-    courses: 'exams',
-    assessments: 'exams',
-    grading: 'exams',
-    ai: 'exams',
+    overview: 'frozen',
+    courses: 'tests',
+    assessments: 'tests',
+    grading: 'tests',
+    ai: 'tests',
     environments: 'cast',
   };
   const requested = String(req.query.tab || '');
-  const tab = TAB_ALIAS[requested] || (['monitor', 'exams', 'cast'].includes(requested) ? requested : 'monitor');
+  const frozenLabel = requested === 'monitor' || requested === 'overview' ? 'Kuzatuv'
+    : requested === 'exams' ? 'Imtihon'
+      : '';
+  const tab = frozenLabel
+    ? 'frozen'
+    : (TAB_ALIAS[requested] || (['students', 'tests', 'cast'].includes(requested) ? requested : 'students'));
   const canOverride = can(role, 'grade:override');
   const canPublish = can(role, 'test:publish');
   const username = req.session?.user?.username || '';
@@ -87,15 +92,53 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
   const ctx = await langCtx(req);
 
   // Real ma'lumotlar: o'z testlari + o'zi host qilgan Cast sessiyalari + mashq tarixi
+  // + o'ziga biriktirilgan guruhlar va ularning talabalari ("Talabalar" tabi).
   let myTests = [];
   let mySessions = [];
   let practiceCount = 0;
+  let teacherGroups = [];
+  let studentCount = 0;
   try {
-    const [testsSnap, sessionsSnap, histSnap] = await Promise.all([
+    const [testsSnap, sessionsSnap, histSnap, groupsSnap, studentsSnap] = await Promise.all([
       fb.get(`users/${safeKey}/tests`),
       fb.get('game_sessions'),
       fb.get(`users/${safeKey}/practice_history`),
+      fb.get('groups'),
+      fb.get('students'),
     ]);
+
+    const groupsObj = groupsSnap.exists() ? groupsSnap.val() || {} : {};
+    const studentsObj = studentsSnap.exists() ? studentsSnap.val() || {} : {};
+    const owned = Object.entries(groupsObj).filter(([, g]) =>
+      g && (g.teacherId === safeKey || g.teacherId === username));
+    const studentsOfGroup = (gid) => Object.entries(studentsObj)
+      .filter(([, s]) => s && s.group_id === gid)
+      .map(([id, s]) => ({
+        id,
+        ism: s.ism || '',
+        familiya: s.familiya || '',
+        kurs: s.kurs || '',
+        yonalish: s.yonalish || '',
+        group_id: s.group_id || '',
+      }))
+      // Import tartibini saqlaymiz: sort_order bo'lsa shu, aks holda ism-familiya.
+      .sort((a, b) => {
+        const ao = studentsObj[a.id]?.sort_order;
+        const bo = studentsObj[b.id]?.sort_order;
+        if (Number.isFinite(ao) && Number.isFinite(bo) && ao !== bo) return ao - bo;
+        return `${a.familiya} ${a.ism}`.localeCompare(`${b.familiya} ${b.ism}`, 'uz');
+      });
+
+    teacherGroups = owned
+      .map(([id, g]) => ({
+        id,
+        title: g.title || id,
+        kurs: g.kurs || '',
+        yonalish: g.yonalish || '',
+        students: studentsOfGroup(id),
+      }))
+      .sort((a, b) => String(a.title).localeCompare(String(b.title), 'uz'));
+    studentCount = teacherGroups.reduce((sum, g) => sum + g.students.length, 0);
     if (testsSnap.exists()) {
       myTests = Object.entries(testsSnap.val() || {})
         .map(([key, v]) => ({ key, name: v?.name || key, count: v?.questions?.length || 0, createdAt: v?.created_at || v?.created || 0, isPublic: !!v?.isPublic }))
@@ -129,6 +172,9 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
     myTests,
     mySessions,
     practiceCount,
+    teacherGroups,
+    studentCount,
+    frozenLabel,
     mfaActive,
     ...ctx,
   }));

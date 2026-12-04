@@ -41,16 +41,39 @@ function readDB() {
   return {};
 }
 
-// ── Write database to disk ──
+// ── Write database to disk (sync — chaqiruvchi lock ushlab turishi shart) ──
+function persistNow(data) {
+  try {
+    writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('⚠️ Local DB write error:', err.message);
+  }
+}
+
+// ── Write database to disk (navbatga qo'yiladi) ──
 function writeDB(data) {
-  writeLock = writeLock.then(() => {
+  writeLock = writeLock.then(() => persistNow(data));
+  return writeLock;
+}
+
+/**
+ * Read-modify-write'ni to'liq serializatsiya qiladi.
+ * MUHIM: avval `set()` har chaqiruvda faylni qayta o'qib, faqat yozishni
+ * navbatga qo'yardi — parallel yozuvlar (bulk import, Promise.all) bir-birini
+ * o'chirib yuborardi (4 ta talabadan 1 tasi saqlanardi). Endi butun
+ * o'qish→o'zgartirish→yozish zanjiri bitta lock ichida bajariladi.
+ */
+function withWriteLock(fn) {
+  const prev = writeLock;
+  let release;
+  writeLock = new Promise((resolve) => { release = resolve; });
+  return prev.then(async () => {
     try {
-      writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
-    } catch (err) {
-      console.error('⚠️ Local DB write error:', err.message);
+      return await fn();
+    } finally {
+      release();
     }
   });
-  return writeLock;
 }
 
 // ── Navigate nested path (e.g., "users/john/tests/test123") ──
@@ -236,23 +259,25 @@ class LocalDB {
    * @param {*} value
    */
   async set(path, value) {
-    this._data = readDB();
-    const parts = path.split('/').filter(Boolean);
-    if (parts.length === 0) {
-      if (typeof value !== 'object' || value === null) return;
-      this._data = clone(value);
-    } else {
-      let current = this._data;
-      for (let i = 0; i < parts.length - 1; i++) {
-        const part = parts[i];
-        if (!(part in current) || typeof current[part] !== 'object') {
-          current[part] = {};
+    return withWriteLock(async () => {
+      this._data = readDB();
+      const parts = path.split('/').filter(Boolean);
+      if (parts.length === 0) {
+        if (typeof value !== 'object' || value === null) return;
+        this._data = clone(value);
+      } else {
+        let current = this._data;
+        for (let i = 0; i < parts.length - 1; i++) {
+          const part = parts[i];
+          if (!(part in current) || typeof current[part] !== 'object') {
+            current[part] = {};
+          }
+          current = current[part];
         }
-        current = current[part];
+        current[parts[parts.length - 1]] = clone(value);
       }
-      current[parts[parts.length - 1]] = clone(value);
-    }
-    await writeDB(this._data);
+      persistNow(this._data);
+    });
   }
 
   /**
@@ -261,18 +286,20 @@ class LocalDB {
    * @param {object} value — partial data to merge
    */
   async update(path, value) {
-    this._data = readDB();
-    const result = navigateWithParent(this._data, path);
-    if (result.parent !== null) {
-      result.parent[result.key] = {
-        ...(result.exists ? result.parent[result.key] : {}),
-        ...clone(value),
-      };
-    } else if (result.key === null) {
-      // Root level
-      Object.assign(this._data, clone(value));
-    }
-    await writeDB(this._data);
+    return withWriteLock(async () => {
+      this._data = readDB();
+      const result = navigateWithParent(this._data, path);
+      if (result.parent !== null) {
+        result.parent[result.key] = {
+          ...(result.exists ? result.parent[result.key] : {}),
+          ...clone(value),
+        };
+      } else if (result.key === null) {
+        // Root level
+        Object.assign(this._data, clone(value));
+      }
+      persistNow(this._data);
+    });
   }
 
   /**
@@ -280,14 +307,16 @@ class LocalDB {
    * @param {string} path — e.g., "game_sessions/ABC12"
    */
   async remove(path) {
-    this._data = readDB();
-    const result = navigateWithParent(this._data, path);
-    if (result.parent !== null) {
-      delete result.parent[result.key];
-    } else if (result.key === null) {
-      this._data = {};
-    }
-    await writeDB(this._data);
+    return withWriteLock(async () => {
+      this._data = readDB();
+      const result = navigateWithParent(this._data, path);
+      if (result.parent !== null) {
+        delete result.parent[result.key];
+      } else if (result.key === null) {
+        this._data = {};
+      }
+      persistNow(this._data);
+    });
   }
 
   /**

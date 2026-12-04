@@ -3,12 +3,11 @@
 <head>
   <%- include('../partials/head') %>
   <style>
-    .go-gold{color:var(--deborah-semantic-color-status-warning,var(--gold));}
     body{background:var(--deborah-semantic-color-surface-default);min-height:100vh;}
     .ov-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px;}
     .ov-stat{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:14px;padding:14px 16px;transition:color .25s,background-color .25s,border-color .25s,box-shadow .25s,transform .25s,opacity .25s;}
     .ov-stat:hover{transform:translateY(-2px);border-color:var(--deborah-semantic-color-action-primary);}
-    .ov-stat .n{font-family:''Manrope'',cursive;font-size:1.5rem;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+    .ov-stat .n{font-family:'Manrope',cursive;font-size:1.5rem;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
     .ov-stat .l{font-size:.72rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
     .quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;}
     /* S24 S37.05: inline visual style'lar → classlar (design-lint hard error fix) */
@@ -36,6 +35,27 @@
     .mfa-nudge__actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
     .mfa-nudge-cta{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:10px;background:var(--deborah-semantic-color-action-primary);color:#fff;font-size:.82rem;font-weight:700;text-decoration:none;}
     .mfa-nudge-dismiss{appearance:none;min-height:38px;padding:0 12px;border-radius:10px;background:transparent;color:var(--deborah-semantic-color-text-muted);border:1px solid var(--deborah-semantic-color-border-default);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;}
+
+    /* ── Talabalar ── */
+    .tp-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+    .tp-search{flex:1 1 280px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);color:var(--deborah-semantic-color-text-primary);font:inherit;font-size:.86rem;font-weight:600;}
+    .tp-search:focus{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:1px;}
+    .tp-groups{display:grid;gap:14px;}
+    .tp-group{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;overflow:hidden;}
+    .tp-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--deborah-semantic-color-border-default);background:linear-gradient(135deg,rgba(37,99,235,.06),transparent);}
+    .tp-group-title{font-family:'Manrope',cursive;font-size:1rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .tp-group-meta{font-size:.75rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin-top:2px;}
+    .tp-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:.74rem;font-weight:800;background:rgba(37,99,235,.12);color:var(--deborah-semantic-color-action-primary);white-space:nowrap;}
+    .tp-group-body{padding:6px 0 0;}
+    .tp-group .table-wrap{margin:0;}
+    .tp-empty{padding:18px;font-size:.82rem;font-weight:600;text-align:center;color:var(--deborah-semantic-color-text-muted);}
+    .tp-num{width:46px;color:var(--deborah-semantic-color-text-muted);font-variant-numeric:tabular-nums;}
+    .tp-frozen{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:26px 24px;border-radius:18px;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);}
+    .tp-frozen-ico{width:52px;height:52px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(245,158,11,.14);color:#b45309;}
+    .tp-frozen-body{flex:1 1 300px;min-width:0;}
+    .tp-frozen-title{font-family:'Manrope',cursive;font-size:1.1rem;font-weight:800;margin:0 0 6px;color:var(--deborah-semantic-color-text-primary);}
+    .tp-frozen-sub{margin:0;font-size:.86rem;line-height:1.6;color:var(--deborah-semantic-color-text-muted);}
+    .tp-frozen-tag{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:rgba(245,158,11,.16);color:#b45309;margin-bottom:8px;}
   </style>
 </head>
 <body>
@@ -77,69 +97,146 @@
     </script>
     <% } %>
 
-    <% /* 12/2026 (user qarori): faqat KUZATUV, IMTHON va CAST BOSHQARUV.
-          VIP / AI / slide / Gamma / Claude kartalari olib tashlandi —
-          ular "Muzlatilgan" bo'limida va o'chirilgan. */ %>
+    <% /* 12/2026 (user qarori): Kuzatuv va Imtihon MUZLATILDI (delete emas) —
+          tablar olib tashlandi, eski havolalar \"muzlatilgan\" ekranini ko'rsatadi.
+          O'rniga Talabalar va Testlarim bo'limlari qaytarildi. */ %>
     <div class="role-tabs" role="tablist" aria-label="Bo'limlar">
-      <a href="/teacher?tab=monitor" class="role-tab <%= tab === 'monitor' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'monitor' %>"><%- icon('monitor', 14) %> Kuzatuv</a>
-      <a href="/teacher?tab=exams" class="role-tab <%= tab === 'exams' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'exams' %>"><%- icon('target', 14) %> Imtihon</a>
+      <a href="/teacher?tab=students" class="role-tab <%= tab === 'students' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'students' %>"><%- icon('users', 14) %> Talabalar</a>
+      <a href="/teacher?tab=tests" class="role-tab <%= tab === 'tests' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'tests' %>"><%- icon('fileText', 14) %> Testlarim</a>
       <a href="/teacher?tab=cast" class="role-tab <%= tab === 'cast' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'cast' %>"><%- icon('play', 14) %> Cast boshqaruv</a>
     </div>
 
-    <% if (tab === 'monitor') { %>
+    <% if (tab === 'frozen') { %>
+      <section class="tp-frozen" aria-labelledby="tp-frozen-title">
+        <span class="tp-frozen-ico"><%- icon('lock', 24) %></span>
+        <div class="tp-frozen-body">
+          <span class="tp-frozen-tag">Muzlatilgan</span>
+          <h2 class="tp-frozen-title" id="tp-frozen-title"><%= frozenLabel || "Bu bo'lim" %> vaqtincha muzlatilgan</h2>
+          <p class="tp-frozen-sub">Bu bo'lim o'chirilmagan — ma'lumotlar saqlanib turibdi, faqat vaqtincha yopilgan. Hozircha <b>Talabalar</b>, <b>Testlarim</b> va <b>Cast boshqaruv</b> bo'limlaridan foydalanishingiz mumkin.</p>
+          <div class="role-card" style="margin-top:16px;">
+            <div class="rc-ico rc-ico--primary"><%- icon('users', 18) %></div>
+            <div class="rc-title">Talabalar va guruhlar</div>
+            <div class="rc-sub">Sizga biriktirilgan guruhlar va talabalar ro'yxati</div>
+            <a href="/teacher?tab=students" class="rc-link"><%- icon('arrowRight', 13) %> Talabalarga o'tish</a>
+          </div>
+        </div>
+      </section>
+    <% } else if (tab === 'students') { %>
       <div class="ov-stats">
-        <div class="ov-stat"><div class="n"><%= mySessions.filter(s => s.status === 'active').length %></div><div class="l">Aktiv sessiyalar</div></div>
-        <div class="ov-stat"><div class="n"><%= mySessions.filter(s => s.status === 'waiting').length %></div><div class="l">Kutayotgan sessiyalar</div></div>
-        <div class="ov-stat"><div class="n"><%= mySessions.reduce((a, s) => a + s.players, 0) %></div><div class="l">Jami ishtirokchilar</div></div>
-        <div class="ov-stat"><div class="n"><%= practiceCount %></div><div class="l">Yakka mashqlar</div></div>
+        <div class="ov-stat"><div class="n"><%= studentCount %></div><div class="l">Jami talabalar</div></div>
+        <div class="ov-stat"><div class="n"><%= teacherGroups.length %></div><div class="l">Guruhlar</div></div>
+        <div class="ov-stat"><div class="n"><%= myTests.length %></div><div class="l">Testlarim</div></div>
+        <div class="ov-stat"><div class="n"><%= mySessions.length %></div><div class="l">Cast sessiyalarim</div></div>
       </div>
-      <div class="quick-grid">
-        <div class="role-card">
-          <div class="rc-ico rc-ico--violet"><%- icon('monitor', 20) %></div>
-          <div class="rc-title">Jonli kuzatuv</div>
-          <div class="rc-sub">Faol Cast sessiyalari va ishtirokchilar ustidan nazorat</div>
-          <a href="/teacher?tab=cast" class="rc-link rc-link--violet"><%- icon('arrowRight', 13) %> Sessiyalarni ko'rish</a>
+
+      <% if (!teacherGroups.length) { %>
+        <%- include('../partials/states', { state: 'empty', iconName: 'users', title: "Guruh biriktirilmagan", sub: "Admin «Talabalar → Guruhlar» bo'limida guruhni sizga biriktirgach, talabalar shu yerda ko'rinadi" }) %>
+      <% } else { %>
+        <div class="tp-toolbar">
+          <input type="search" id="tp-student-q" class="tp-search" placeholder="Talaba yoki guruh bo'yicha qidirish…" autocomplete="off" aria-label="Talaba qidirish">
+          <span class="hi-sub" id="tp-shown"></span>
         </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--sky"><%- icon('clipboard', 20) %></div>
-          <div class="rc-title">Yakka mashqlar</div>
-          <div class="rc-sub">O'quvchilar mustaqil mashq natijalari — jami <%= practiceCount %> ta</div>
-          <a href="/teacher?tab=exams" class="rc-link rc-link--sky"><%- icon('arrowRight', 13) %> Imtihonlarga o'tish</a>
+        <div class="tp-groups" id="tp-groups">
+          <% teacherGroups.forEach(function (g) { %>
+          <section class="tp-group" data-search="<%= (g.title + ' ' + g.students.map(function (s) { return s.ism + ' ' + s.familiya; }).join(' ')).toLowerCase() %>">
+            <header class="tp-group-head">
+              <div>
+                <div class="tp-group-title"><%= g.title %></div>
+                <div class="tp-group-meta"><%= [g.kurs ? g.kurs + '-kurs' : '', g.yonalish || ''].filter(Boolean).join(' · ') || 'Guruh ma’lumotlari kiritilmagan' %></div>
+              </div>
+              <span class="tp-pill"><%- icon('users', 12) %> <%= g.students.length %> talaba</span>
+            </header>
+            <div class="tp-group-body">
+              <% if (!g.students.length) { %>
+                <div class="tp-empty">Bu guruhda hali talaba yo'q — admin ularni Excel yoki qo'lda qo'shadi.</div>
+              <% } else { %>
+              <div class="table-wrap dt-wrap is-reflow">
+                <table class="dt" data-density="default">
+                  <thead><tr>
+                    <th scope="col" class="tp-num">#</th>
+                    <th scope="col">F.I.Sh</th>
+                    <th scope="col">Kurs</th>
+                    <th scope="col">Yo'nalish</th>
+                  </tr></thead>
+                  <tbody>
+                    <% g.students.forEach(function (s, i) { %>
+                    <tr>
+                      <td data-label="#" class="tp-num"><%= i + 1 %></td>
+                      <td data-label="F.I.Sh" class="dt-cell-main"><b><%= s.familiya %> <%= s.ism %></b></td>
+                      <td data-label="Kurs"><%= s.kurs || '—' %></td>
+                      <td data-label="Yo'nalish"><%= s.yonalish || '—' %></td>
+                    </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+              <% } %>
+            </div>
+          </section>
+          <% }); %>
         </div>
-        <div class="role-card">
-          <div class="rc-ico rc-ico--mint"><%- icon('target', 20) %></div>
-          <div class="rc-title">Imtihonlar</div>
-          <div class="rc-sub">Sizning testlaringiz: <%= myTests.length %> ta</div>
-          <a href="/teacher?tab=exams" class="rc-link rc-link--mint"><%- icon('arrowRight', 13) %> O'tish</a>
-        </div>
-      </div>
-    <% } else if (tab === 'exams') { %>
+        <div class="tp-empty" id="tp-no-match" hidden>Qidiruvga mos talaba yoki guruh topilmadi.</div>
+        <script>
+          (function () {
+            var q = document.getElementById('tp-student-q');
+            var list = document.getElementById('tp-groups');
+            var shown = document.getElementById('tp-shown');
+            var noMatch = document.getElementById('tp-no-match');
+            if (!q || !list) return;
+            var groups = Array.prototype.slice.call(list.querySelectorAll('.tp-group'));
+            function apply() {
+              var term = q.value.trim().toLowerCase();
+              var visible = 0;
+              var students = 0;
+              groups.forEach(function (g) {
+                var ok = !term || (g.getAttribute('data-search') || '').indexOf(term) >= 0;
+                g.hidden = !ok;
+                if (ok) {
+                  visible += 1;
+                  students += g.querySelectorAll('tbody tr').length;
+                }
+              });
+              if (shown) shown.textContent = term ? (visible + ' guruh · ' + students + ' talaba') : '';
+              if (noMatch) noMatch.hidden = visible !== 0;
+            }
+            q.addEventListener('input', apply);
+            apply();
+          })();
+        </script>
+      <% } %>
+    <% } else if (tab === 'tests') { %>
       <div class="quick-grid">
         <div class="role-card">
           <div class="rc-ico rc-ico--primary"><%- icon('plus', 20) %></div>
-          <div class="rc-title">Yangi imtihon</div>
+          <div class="rc-title">Yangi test</div>
           <div class="rc-sub">Savollarni qo'lda kiriting yoki Excel'dan import qiling</div>
           <a href="/user/create-test" class="rc-link"><%- icon('arrowRight', 13) %> Boshlash</a>
         </div>
         <div class="role-card">
           <div class="rc-ico rc-ico--mint"><%- icon('book', 20) %></div>
           <div class="rc-title">Testlarim</div>
-          <div class="rc-sub">Barcha imtihonlar kutubxonasi: <%= myTests.length %> ta</div>
+          <div class="rc-sub">Barcha testlar kutubxonasi: <%= myTests.length %> ta</div>
           <a href="/user/tests" class="rc-link rc-link--mint"><%- icon('arrowRight', 13) %> Ochish</a>
         </div>
         <div class="role-card">
-          <div class="rc-ico rc-ico--sky"><%- icon('play', 20) %></div>
+          <div class="rc-ico rc-ico--amber"><%- icon('target', 20) %></div>
+          <div class="rc-title">Oraliq nazorat</div>
+          <div class="rc-sub">Guruh uchun kod va hudud (GPS) bilan himoyalangan nazorat</div>
+          <a href="/user/midterm" class="rc-link rc-link--amber"><%- icon('arrowRight', 13) %> Ochish</a>
+        </div>
+        <div class="role-card">
+          <div class="rc-ico rc-ico--violet"><%- icon('play', 20) %></div>
           <div class="rc-title">Cast qilish</div>
           <div class="rc-sub">Testni tanlab, jonli sessiya boshlang</div>
-          <a href="/user/tests" class="rc-link rc-link--sky"><%- icon('arrowRight', 13) %> Test tanlash</a>
+          <a href="/user/tests" class="rc-link rc-link--violet"><%- icon('arrowRight', 13) %> Test tanlash</a>
         </div>
       </div>
 
-      <div class="rc-list" aria-label="Imtihonlar ro'yxati">
+      <div class="rc-list" aria-label="Testlar ro'yxati">
         <% if (myTests.length === 0) { %>
-          <%- include('../partials/states', { state: 'empty', iconName: 'target', title: "Imtihonlar hali yo'q", sub: "Yangi imtihon yarating — savollar kiritilgach Cast ham ishlaydi" }) %>
+          <%- include('../partials/states', { state: 'empty', iconName: 'target', title: "Testlar hali yo'q", sub: "Yangi test yarating — savollar kiritilgach Cast ham ishlaydi" }) %>
         <% } else { %>
-          <% myTests.forEach(t => { %>
+          <% myTests.forEach(function (t) { %>
             <div class="rc-row">
               <span class="rc-ico rc-ico--primary"><%- icon('fileText', 16) %></span>
               <span class="rc-title"><%= t.name %></span>
@@ -152,14 +249,14 @@
     <% } else { %>
       <div class="ov-stats">
         <div class="ov-stat"><div class="n"><%= mySessions.length %></div><div class="l">Jami sessiyalarim</div></div>
-        <div class="ov-stat"><div class="n"><%= mySessions.reduce((a, s) => a + s.players, 0) %></div><div class="l">Jami ishtirokchilar</div></div>
+        <div class="ov-stat"><div class="n"><%= mySessions.reduce(function (a, s) { return a + s.players; }, 0) %></div><div class="l">Jami ishtirokchilar</div></div>
         <div class="ov-stat"><div class="n"><%= myTests.length %></div><div class="l">Testlarim</div></div>
       </div>
       <div class="quick-grid">
         <% if (mySessions.length === 0) { %>
-          <%- include('../partials/states', { state: 'empty', iconName: 'monitor', title: 'Hali sessiya yo\u2018q', sub: "Testlar bo'limidan test tanlab 'Cast' tugmasini bosing — sessiya shu yerda ko'rinadi" }) %>
+          <%- include('../partials/states', { state: 'empty', iconName: 'monitor', title: 'Hali sessiya yo‘q', sub: "Testlar bo'limidan test tanlab 'Cast' tugmasini bosing — sessiya shu yerda ko'rinadi" }) %>
         <% } else { %>
-          <% mySessions.forEach(s => { %>
+          <% mySessions.forEach(function (s) { %>
             <div class="role-card">
               <div class="rc-ico rc-ico--violet"><%- icon('gamepad', 18) %></div>
               <div class="rc-title"><%= s.testName %> <span class="rc-code">#<%= s.code %></span></div>

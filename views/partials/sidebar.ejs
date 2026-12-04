@@ -82,11 +82,13 @@ const _nT = (k, fb) => {
       <a href="/admin/users" class="shell-nav-link<%= _isActive('/admin/users') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('users', 16) %></span><span>Foydalanuvchilar</span></a>
       <a href="/admin/students" class="shell-nav-link<%= _isActive('/admin/students') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('user', 16) %></span><span>Talabalar</span></a>
     <% } else if (_role === 'teacher') { %>
-      <% /* 12/2026 (user qarori): faqat Kuzatuv, Imtihon, Cast boshqaruv */ %>
+      <% /* 12/2026 (user qarori): Kuzatuv va Imtihon muzlatilgan (delete emas).
+             Panelda Talabalar, Testlarim va Cast boshqaruv ko'rsatiladi. */ %>
       <div class="shell-nav-sec">O'qituvchi</div>
-      <a href="/teacher?tab=monitor" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span>Kuzatuv</span></a>
-      <a href="/teacher?tab=exams" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('target', 16) %></span><span>Imtihon</span></a>
+      <a href="/teacher?tab=students" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('users', 16) %></span><span>Talabalar</span></a>
+      <a href="/teacher?tab=tests" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('fileText', 16) %></span><span>Testlarim</span></a>
       <a href="/teacher?tab=cast" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('play', 16) %></span><span>Cast boshqaruv</span></a>
+      <a href="/user/midterm" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('target', 16) %></span><span>Oraliq nazorat</span></a>
     <% } else if (_role === 'student') { %>
       <% /* 09/2026: Portfolio bo'limi olib tashlandi (foydalanuvchi qarori).
              'Ish maydoni' bo'limi ichida workspace (Panelim) turadi; Xavfsizlik Akkaunt'ga o'tdi. */ %>

@@ -77,6 +77,7 @@
         <h2 class="mtq-title">Guruh uchun nazorat</h2>
         <p class="mtq-sub">Faqat biriktirilgan guruh talabalari kiradi — kod, ism-familiya va belgilangan hudud (GPS) tekshiriladi</p>
       </div>
+      <button type="button" class="mtq-btn" id="mtq-refresh"><%- icon('refresh', 14) %> Ro'yxatni yangilash</button>
     </div>
 
     <!-- Yaratish -->
@@ -171,7 +172,7 @@
                 <span><%= icon('users', 12) %> <%= m.groupTitle %></span>
                 <span><%= icon('target', 12) %> <%= m.radiusM %> m</span>
                 <span><%= icon('clock', 12) %> <%= new Date(m.closesAt || m.createdAt).toLocaleString('uz-UZ') %> gacha</span>
-                <span><%= icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
+                <span data-mtq-summary><%= icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
                 <% if ((m.disqualifiedCount || 0) > 0) { %><span><%= icon('alertTriangle', 12) %> <%= m.disqualifiedCount %> diskvalifikatsiya</span><% } %>
               </div>
             </div>
@@ -286,8 +287,7 @@
               document.getElementById('mtq-open').setAttribute('href', json.joinUrl);
               document.getElementById('mtq-code').classList.add('show');
               document.getElementById('mtq-code').setAttribute('data-url', url);
-              say('ok', 'Nazorat yaratildi. Kodni talabalarga bering — ular /midterm sahifasidan kiradi.');
-              setTimeout(function () { location.reload(); }, 6000);
+              say('ok', 'Nazorat yaratildi. Kodni talabalarga bering — ular /midterm sahifasidan kiradi. Ro\'yxatni yangilash tugmasi bilan ro\'yxatga qo\'shing.');
               return;
             }
             say('err', json.message || 'Yaratishda xatolik');
@@ -305,13 +305,43 @@
         copyBtn.addEventListener('click', function () {
           var box = document.getElementById('mtq-code');
           var text = (box && box.getAttribute('data-url')) || document.getElementById('mtq-link').textContent;
+          var old = copyBtn.innerHTML;
+          function done() {
+            copyBtn.textContent = 'Nusxalandi ✓';
+            setTimeout(function () { copyBtn.innerHTML = old; }, 1800);
+          }
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(function () {
-              copyBtn.textContent = 'Nusxalandi ✓';
-              setTimeout(function () { copyBtn.innerHTML = 'Havolani nusxalash'; }, 1800);
-            });
+            navigator.clipboard.writeText(text).then(done).catch(function () { legacyCopy(); });
+          } else {
+            legacyCopy();
+          }
+          function legacyCopy() {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.setAttribute('readonly', 'readonly');
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              done();
+            } catch (_) {
+              say('err', 'Havolani nusxalab bo\'lmadi — qo\'lda tanlab nusxalang.');
+            }
           }
         });
+      }
+
+      var refreshBtn = document.getElementById('mtq-refresh');
+      if (refreshBtn) refreshBtn.addEventListener('click', function () { location.reload(); });
+
+      // Foydalanuvchi kiritgan matnni HTML'ga xavfsiz qo'shish (XSS himoyasi)
+      function esc(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       }
 
       // Natijalar / yopish / o'chirish — CSP-safe delegate
@@ -333,7 +363,7 @@
               var pct = a.percent === null ? '—' : (a.percent + '%');
               var cls = a.percent === null ? '' : (a.percent >= 60 ? 'mtq-pct--ok' : 'mtq-pct--bad');
               var statusTxt = a.disqualified ? 'Diskvalifikatsiya' : (a.submitted ? 'Topshirgan' : 'Kirmoqda');
-              html += '<tr><td>' + a.name + '</td><td>' + statusTxt + '</td>' +
+              html += '<tr><td>' + esc(a.name) + '</td><td>' + statusTxt + '</td>' +
                 '<td class="mtq-pct ' + cls + '">' + pct + '</td>' +
                 '<td>' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +
                 '<td>' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td></tr>';
@@ -344,7 +374,7 @@
               html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">🏆 Shohsupa bonusi (top ' + j.bonus.length + ')</div>';
               html += '<table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th><th>Foiz</th><th>Bonus</th></tr></thead><tbody>';
               j.bonus.forEach(function (b) {
-                html += '<tr><td>' + b.rank + '</td><td>' + b.name + '</td><td>' + b.percent + '%</td><td class="mtq-pct mtq-pct--ok">+' + b.points + ' ball</td></tr>';
+                html += '<tr><td>' + esc(b.rank) + '</td><td>' + esc(b.name) + '</td><td>' + Number(b.percent) + '%</td><td class="mtq-pct mtq-pct--ok">+' + Number(b.points) + ' ball</td></tr>';
               });
               html += '</tbody></table>';
             }
@@ -353,8 +383,8 @@
               html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">Fikr-mulohaza (' + j.feedback.length + ')</div>';
               j.feedback.forEach(function (f) {
                 html += '<div style="border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
-                  '<div style="font-size:.8rem;font-weight:800">' + (f.name || 'Anonim') + ' · ' + '★'.repeat(Number(f.rating) || 0) + '</div>' +
-                  '<div style="font-size:.8rem;line-height:1.5;margin-top:4px">' + (f.comment || '—') + '</div></div>';
+                  '<div style="font-size:.8rem;font-weight:800">' + esc(f.name || 'Anonim') + ' · ' + '★'.repeat(Math.max(0, Math.min(5, Number(f.rating) || 0))) + '</div>' +
+                  '<div style="font-size:.8rem;line-height:1.5;margin-top:4px">' + esc(f.comment || '—') + '</div></div>';
               });
             }
 
@@ -399,11 +429,9 @@
             var r = await fetch('/user/api/midterm/' + encodeURIComponent(rows[i].getAttribute('data-mid')) + '/results');
             var j = await r.json().catch(function () { return {}; });
             if (!j.ok) continue;
-            var meta = rows[i].querySelector('.mtq-row-meta');
-            if (!meta) continue;
-            var spans = meta.querySelectorAll('span');
-            var last = spans[spans.length - 1];
-            if (last) last.textContent = '✓ ' + j.summary.submitted + '/' + j.summary.total + ' topshirgan' + (j.summary.avg !== null ? ' · o\'rtacha ' + j.summary.avg + '%' : '');
+            var target = rows[i].querySelector('[data-mtq-summary]');
+            if (!target) continue;
+            target.textContent = '✓ ' + j.summary.submitted + '/' + j.summary.total + ' topshirgan' + (j.summary.avg !== null ? ' · o\'rtacha ' + j.summary.avg + '%' : '');
           } catch (e) { /* tarmoq — keyingi urinish */ }
         }
       }, 12000);

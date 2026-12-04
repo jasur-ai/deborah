@@ -25,7 +25,14 @@ router.get('/students', async (req, res) => {
     const groups = groupsSnap.exists() ? groupsSnap.val() : {};
     const users = usersSnap.exists() ? usersSnap.val() : {};
 
-    const students = Object.entries(studentsObj).map(([key, s]) => ({ id: key, ...s }));
+    // Ro'yxat kiritilgan tartibda: import paytida sort_order beriladi;
+    // eski yozuvlarda created_at, undan keyin ism-familiya.
+    const numOr = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const students = Object.entries(studentsObj)
+      .map(([key, s]) => ({ id: key, ...s }))
+      .sort((a, b) => numOr(a.created_at) - numOr(b.created_at)
+        || numOr(a.sort_order) - numOr(b.sort_order)
+        || `${a.familiya || ''} ${a.ism || ''}`.localeCompare(`${b.familiya || ''} ${b.ism || ''}`, 'uz'));
 
     // Guruh bo'yicha talabalar soni — guruhlar jadvali uchun
     const perGroup = {};
@@ -93,10 +100,26 @@ router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
     const familiya = cleanField(body.familiya, BULK_FIELD_LIMITS.familiya);
     if (!ism || !familiya) return res.status(400).json({ error: 'Ism va familiya majburiy' });
 
-    const groupId = cleanField(body.group_id, 120);
+    let groupId = cleanField(body.group_id, 120);
     let guruh = cleanField(body.guruh, BULK_FIELD_LIMITS.guruh);
     let kurs = cleanField(body.kurs, BULK_FIELD_LIMITS.kurs);
     let yonalish = cleanField(body.yonalish, BULK_FIELD_LIMITS.yonalish);
+
+    // Guruh nomi kiritilgan, lekin ID tanlanmagan bo'lsa — mavjud guruhni
+    // normallashtirilgan nom bo'yicha topamiz yoki yangisini yaratamiz.
+    // Shu bilan "II-82", "II82", "82II" bitta guruhga tushadi.
+    if (!groupId && guruh) {
+      const gAlias = await findOrCreateGroup({
+        title: guruh,
+        kurs,
+        yonalish,
+        actor: req.session.admin?.username || 'admin',
+      });
+      groupId = gAlias.id;
+      guruh = gAlias.title;
+      kurs = kurs || gAlias.kurs || '';
+      yonalish = yonalish || gAlias.yonalish || '';
+    }
 
     // Guruh tanlangan bo'lsa — nomi/kurs/yo'nalish guruhdan olinadi (yagona manba)
     if (groupId) {
@@ -109,7 +132,8 @@ router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
       }
     }
 
-    const studentKey = safeKey(`${ism}_${familiya}_${Date.now()}`);
+    const now = Date.now();
+    const studentKey = safeKey(`${ism}_${familiya}_${now}`);
     await fb.set(`students/${studentKey}`, {
       ism,
       familiya,
@@ -117,7 +141,8 @@ router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
       guruh,
       yonalish,
       group_id: groupId,
-      created_at: Date.now(),
+      sort_order: now,
+      created_at: now,
       created_by: req.session.admin?.username || 'admin',
     });
 
@@ -162,6 +187,7 @@ router.post('/api/students/bulk', requireAdminMfaStepUp, async (req, res) => {
     const fallbackGuruh = cleanField(body.guruh, BULK_FIELD_LIMITS.guruh);
     const students = [];
     const skipped = [];
+    let sortOrder = 0;
     rawStudents.forEach((row, index) => {
       const ism = cleanField(row?.ism, BULK_FIELD_LIMITS.ism);
       const familiya = cleanField(row?.familiya, BULK_FIELD_LIMITS.familiya);
@@ -176,6 +202,7 @@ router.post('/api/students/bulk', requireAdminMfaStepUp, async (req, res) => {
         kurs: cleanField(row?.kurs, BULK_FIELD_LIMITS.kurs),
         yonalish: cleanField(row?.yonalish, BULK_FIELD_LIMITS.yonalish),
         guruh: cleanField(row?.guruh, BULK_FIELD_LIMITS.guruh) || fallbackGuruh,
+        sort_order: sortOrder++,
       });
     });
 
@@ -186,21 +213,24 @@ router.post('/api/students/bulk', requireAdminMfaStepUp, async (req, res) => {
     const actor = req.session.admin?.username || 'admin';
     const stamp = Date.now();
 
-    // Mavjud guruhlarni nom bo'yicha indekslaymiz (registrga sezgir emas)
+    // Mavjud guruhlarni NORMALLASHTIRILGAN nom bo'yicha indekslaymiz:
+    // "II-82", "II82" va "82II" — bitta guruh (raqam + harflar tartibi muhim emas).
     const groupsSnap = await fb.get('groups');
     const groups = groupsSnap.exists() ? groupsSnap.val() : {};
-    const byTitle = new Map(
-      Object.entries(groups).map(([id, g]) => [cleanField(g?.title || id, BULK_FIELD_LIMITS.guruh).toLowerCase(), id])
-    );
+    const byKey = new Map();
+    Object.entries(groups).forEach(([id, g]) => {
+      const key = normalizeGroupKey(g?.title || id);
+      if (key && !byKey.has(key)) byKey.set(key, { id, title: cleanField(g?.title || id, BULK_FIELD_LIMITS.guruh) });
+    });
     const createdGroups = [];
     let gi = 0;
 
     for (const s of students) {
       if (!s.guruh) { s.group_id = ''; continue; }
-      const key = s.guruh.toLowerCase();
-      let gid = byTitle.get(key);
-      if (!gid) {
-        gid = safeKey(`group_${s.guruh}_${stamp}_${gi++}`);
+      const key = normalizeGroupKey(s.guruh);
+      let hit = key ? byKey.get(key) : null;
+      if (!hit) {
+        const gid = safeKey(`group_${s.guruh}_${stamp}_${gi++}`);
         await fb.set(`groups/${gid}`, {
           title: s.guruh,
           kurs: s.kurs || '',
@@ -210,10 +240,13 @@ router.post('/api/students/bulk', requireAdminMfaStepUp, async (req, res) => {
           created_at: stamp,
           created_by: actor,
         });
-        byTitle.set(key, gid);
+        hit = { id: gid, title: s.guruh };
+        if (key) byKey.set(key, hit);
         createdGroups.push(s.guruh);
       }
-      s.group_id = gid;
+      s.group_id = hit.id;
+      // Bitta guruh ichida nom bir xil yozilishda saqlanadi (kanonik nom).
+      s.guruh = hit.title;
     }
 
     // Kichik partiyalarda yozamiz
@@ -229,6 +262,7 @@ router.post('/api/students/bulk', requireAdminMfaStepUp, async (req, res) => {
             guruh: s.guruh,
             yonalish: s.yonalish,
             group_id: s.group_id,
+            sort_order: s.sort_order,
             created_at: stamp,
             created_by: actor,
           });
@@ -291,26 +325,87 @@ router.get('/api/groups', async (req, res) => {
   }
 });
 
+// ── Guruh nomini normallashtirish ──
+// "II-82", "II82", "82II" → bir xil kalit ("82|ii"); "21-A" va "21-B" →
+// har xil. Guruhning o'zi va harflari tartibi muhim emas, ajratuvchilar ham.
+function normalizeGroupKey(name) {
+  const raw = cleanField(name, BULK_FIELD_LIMITS.guruh).toLowerCase();
+  if (!raw) return '';
+  const tokens = raw.match(/[0-9]+|[a-z\u0430-\u044f\u0451]+/g) || [];
+  if (!tokens.length) return '';
+  return [...new Set(tokens)].sort().join('|');
+}
+
+/**
+ * Guruhni normallashtirilgan nom bo'yicha topadi; topilmasa yaratadi.
+ * Bo'sh maydonlarni (kurs/yo'nalish/o'qituvchi) to'ldiradi, mavjudini buzmaydi.
+ */
+async function findOrCreateGroup({ title, kurs = '', yonalish = '', teacherId = '', actor = 'admin' }) {
+  const name = cleanField(title, BULK_FIELD_LIMITS.guruh);
+  if (!name) return { id: '', title: '', kurs: '', yonalish: '', created: false };
+  const snap = await fb.get('groups');
+  const groups = snap.exists() ? snap.val() : {};
+  const key = normalizeGroupKey(name);
+  const hit = key
+    ? Object.entries(groups).find(([id, g]) => normalizeGroupKey(g?.title || id) === key)
+    : null;
+
+  if (hit) {
+    const [id, g] = hit;
+    const patch = {};
+    if (!g.teacherId && teacherId) patch.teacherId = teacherId;
+    if (!g.kurs && kurs) patch.kurs = kurs;
+    if (!g.yonalish && yonalish) patch.yonalish = yonalish;
+    if (Object.keys(patch).length) {
+      await fb.update(`groups/${id}`, patch).catch(() => {});
+    }
+    return {
+      id,
+      title: g.title || id,
+      kurs: g.kurs || kurs,
+      yonalish: g.yonalish || yonalish,
+      created: false,
+    };
+  }
+
+  const groupKey = safeKey(`group_${name}_${Date.now()}`);
+  await fb.set(`groups/${groupKey}`, {
+    title: name,
+    kurs,
+    yonalish,
+    teacherId,
+    studentCount: 0,
+    created_at: Date.now(),
+    created_by: actor,
+  });
+  return { id: groupKey, title: name, kurs, yonalish, created: true };
+}
+
 // ── POST /admin/api/groups — Yangi guruh yaratish (o'qituvchi biriktirish bilan) ──
+// Takroriy nom (II-82 / II82 / 82II) — yangi guruh yaratmaydi, mavjudini qaytaradi.
 router.post('/api/groups', requireAdminMfaStepUp, async (req, res) => {
   try {
     const { title, teacherId, description } = req.body;
     if (!title) return res.status(400).json({ error: 'Guruh nomi majburiy' });
-    const groupKey = safeKey(`group_${title}_${Date.now()}`);
-    await fb.set(`groups/${groupKey}`, {
-      title,
-      teacherId: teacherId || '',
-      description: description || '',
-      created_at: Date.now(),
-      created_by: req.session.admin?.username || 'admin',
-    });
+    const actor = req.session.admin?.username || 'admin';
+    const g = await findOrCreateGroup({ title, teacherId: teacherId || '', actor });
+    if (!g.id) return res.status(400).json({ error: 'Guruh nomi majburiy' });
+    if (!g.created && description) {
+      await fb.update(`groups/${g.id}`, { description: cleanField(description, 500) }).catch(() => {});
+    }
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,
       outcome: 'success',
-      actorId: req.session.admin?.username || 'admin',
-      details: { action: 'group:create', groupId: groupKey, title, teacherId },
+      actorId: actor,
+      details: { action: g.created ? 'group:create' : 'group:reuse', groupId: g.id, title: g.title, teacherId },
     });
-    res.json({ success: true, groupId: groupKey });
+    res.json({
+      success: true,
+      groupId: g.id,
+      title: g.title,
+      existing: !g.created,
+      message: g.created ? undefined : `Bu guruh allaqachon mavjud: ${g.title}`,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -364,17 +459,18 @@ router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
     if (!title) return res.status(400).json({ error: 'Guruh nomi majburiy' });
 
     const actor = req.session.admin?.username || 'admin';
-    const groupKey = safeKey(`group_${title}_${Date.now()}`);
-    await fb.set(`groups/${groupKey}`, {
+    const g = await findOrCreateGroup({
       title,
       kurs: fallbackKurs || students[0].kurs || '',
       yonalish: fallbackYonalish || students[0].yonalish || '',
       teacherId: body.teacherId || '',
-      description: cleanField(body.description, 500),
-      studentCount: students.length,
-      created_at: Date.now(),
-      created_by: actor,
+      actor,
     });
+    if (!g.id) return res.status(400).json({ error: 'Guruh nomi majburiy' });
+    const groupKey = g.id;
+    if (cleanField(body.description, 500)) {
+      await fb.update(`groups/${groupKey}`, { description: cleanField(body.description, 500) }).catch(() => {});
+    }
 
     const stamp = Date.now();
     // Kichik partiyalarda yozamiz — 500 talabada ham ulanishni bo'g'maymiz
@@ -387,9 +483,10 @@ router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
             ism: s.ism,
             familiya: s.familiya,
             kurs: s.kurs,
-            guruh: s.guruh || title,
+            guruh: s.guruh || g.title || title,
             yonalish: s.yonalish,
             group_id: groupKey,
+            sort_order: s.sort_order,
             created_at: stamp,
             created_by: actor,
           });
@@ -397,14 +494,16 @@ router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
       );
     }
 
+    await syncGroupCount(groupKey);
+
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,
       outcome: 'success',
       actorId: actor,
-      details: { action: 'group:bulk_create', groupId: groupKey, title, count: students.length, skipped: skipped.length },
+      details: { action: g.created ? 'group:bulk_create' : 'group:bulk_append', groupId: groupKey, title: g.title || title, count: students.length, skipped: skipped.length },
     });
 
-    res.json({ success: true, groupId: groupKey, created: students.length, skipped });
+    res.json({ success: true, groupId: groupKey, title: g.title || title, existing: !g.created, created: students.length, skipped });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
