@@ -40,8 +40,10 @@
     .mtq-row-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.92rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
     .mtq-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:800;border:1px solid var(--deborah-semantic-color-border-default);color:var(--deborah-semantic-color-text-muted);}
     .mtq-badge--live{background:rgba(22,163,74,.1);border-color:rgba(22,163,74,.3);color:#15803d;}
+    .mtq-badge--draft{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.35);color:#b45309;}
     .mtq-badge--closed{background:rgba(127,127,127,.1);}
     html[data-theme="dark"] .mtq-badge--live{color:#4ade80;}
+    html[data-theme="dark"] .mtq-badge--draft{color:#fcd34d;}
     .mtq-row-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:.76rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
     .mtq-row-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
     .mtq-empty{padding:26px 18px;text-align:center;font-size:.84rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
@@ -141,15 +143,16 @@
 
           <div class="mtq-actions">
             <button type="button" class="mtq-btn" id="mtq-loc"><%- icon('target', 14) %> Joriy joylashuvimni olish</button>
-            <button type="submit" class="mtq-btn mtq-btn--primary" id="mtq-create"><%- icon('check', 14) %> Nazorat yaratish</button>
+            <button type="submit" class="mtq-btn mtq-btn--primary" id="mtq-create"><%- icon('check', 14) %> Nazoratni saqlash</button>
           </div>
           <div class="mtq-msg" id="mtq-msg" role="status" aria-live="polite"></div>
 
           <div class="mtq-code" id="mtq-code">
             <div class="mtq-code-row">
               <span class="mtq-code-val" id="mtq-code-val">------</span>
+              <button type="button" class="mtq-btn mtq-btn--primary" id="mtq-activate-saved"><%- icon('play', 14) %> Faollashtirish va Jonli Ekran (QR)</button>
               <button type="button" class="mtq-btn" id="mtq-copy"><%- icon('clipboard', 14) %> Havolani nusxalash</button>
-              <a class="mtq-btn" id="mtq-open" href="#" target="_blank" rel="noopener"><%- icon('arrowRight', 14) %> Ochish</a>
+              <a class="mtq-btn" id="mtq-open" href="#"><%- icon('monitor', 14) %> Ekran</a>
             </div>
             <div class="mtq-link" id="mtq-link"></div>
           </div>
@@ -166,27 +169,39 @@
           <div class="mtq-empty">Hali nazorat yaratilmagan.</div>
         <% } else { %>
         <div class="mtq-list">
-          <% midterms.forEach(function (m) { %>
+          <% midterms.forEach(function (m) {
+               const isLive = m.status === 'open' && (!m.closesAt || m.closesAt > now);
+               const isDraft = m.status === 'draft';
+          %>
           <div class="mtq-row" data-mid="<%= m.id %>">
             <div class="mtq-row-main">
               <div class="mtq-row-title">
                 <%= m.title || m.testName %>
-                <span class="mtq-badge <%= (m.status === 'open' && (!m.closesAt || m.closesAt > now)) ? 'mtq-badge--live' : 'mtq-badge--closed' %>">
-                  <% if (m.status === 'open' && (!m.closesAt || m.closesAt > now)) { %>Ochiq<% } else { %>Yopilgan<% } %>
+                <span class="mtq-badge <%= isLive ? 'mtq-badge--live' : (isDraft ? 'mtq-badge--draft' : 'mtq-badge--closed') %>">
+                  <% if (isLive) { %>Faol (ochiq)<% } else if (isDraft) { %>Saqlangan (qoralama)<% } else { %>Yopilgan<% } %>
                 </span>
                 <span class="mtq-badge"><%= m.code %></span>
               </div>
               <div class="mtq-row-meta">
                 <span><%- icon('users', 12) %> <%= m.groupTitle %></span>
                 <span><%- icon('target', 12) %> <%= m.radiusM %> m</span>
-                <span><%- icon('clock', 12) %> <%= new Date(m.closesAt || m.createdAt).toLocaleString('uz-UZ') %> gacha</span>
+                <% if (isDraft) { %>
+                  <span><%- icon('clock', 12) %> Oyna: <%= m.durationMin || 60 %> daqiqa (faollashtirilganda boshlanadi)</span>
+                <% } else { %>
+                  <span><%- icon('clock', 12) %> <%= new Date(m.closesAt || m.createdAt).toLocaleString('uz-UZ') %> gacha</span>
+                <% } %>
                 <span data-mtq-summary><%- icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
                 <% if ((m.disqualifiedCount || 0) > 0) { %><span><%- icon('alertTriangle', 12) %> <%= m.disqualifiedCount %> diskvalifikatsiya</span><% } %>
               </div>
             </div>
             <div class="mtq-row-actions">
+              <% if (!isLive) { %>
+                <button type="button" class="mtq-btn mtq-btn--primary" data-activate="<%= m.id %>"><%- icon('play', 13) %> Faollashtirish</button>
+              <% } else { %>
+                <a class="mtq-btn mtq-btn--primary" href="/user/midterm/<%= encodeURIComponent(m.id) %>/live"><%- icon('monitor', 13) %> Jonli ekran (QR)</a>
+              <% } %>
               <button type="button" class="mtq-btn" data-results="<%= m.id %>"><%- icon('list', 13) %> Natijalar</button>
-              <% if (m.status === 'open' && (!m.closesAt || m.closesAt > now)) { %>
+              <% if (isLive) { %>
               <button type="button" class="mtq-btn" data-close="<%= m.id %>"><%- icon('lock', 13) %> Yopish</button>
               <% } %>
               <button type="button" class="mtq-btn mtq-btn--danger" data-del="<%= m.id %>"><%- icon('trash', 13) %></button>
@@ -294,10 +309,12 @@
               var url = location.origin + json.joinUrl;
               document.getElementById('mtq-code-val').textContent = json.code;
               document.getElementById('mtq-link').textContent = url;
-              document.getElementById('mtq-open').setAttribute('href', json.joinUrl);
+              document.getElementById('mtq-open').setAttribute('href', json.liveUrl || ('/user/midterm/' + encodeURIComponent(json.id) + '/live'));
+              var actSaved = document.getElementById('mtq-activate-saved');
+              if (actSaved) actSaved.setAttribute('data-activate', json.id);
               document.getElementById('mtq-code').classList.add('show');
               document.getElementById('mtq-code').setAttribute('data-url', url);
-              say('ok', 'Nazorat yaratildi. Kodni talabalarga bering — ular /midterm sahifasidan kiradi. Ro\'yxatni yangilash tugmasi bilan ro\'yxatga qo\'shing.');
+              say('ok', 'Nazorat saqlandi! Boshlash uchun «Faollashtirish va Jonli Ekran (QR)» tugmasini bosing.');
               return;
             }
             say('err', json.message || 'Yaratishda xatolik');
@@ -354,8 +371,32 @@
           .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       }
 
-      // Natijalar / yopish / o'chirish — CSP-safe delegate
+      // Faollashtirish / Natijalar / yopish / o'chirish — CSP-safe delegate
       document.addEventListener('click', async function (e) {
+        var actBtn = e.target.closest('[data-activate]');
+        if (actBtn) {
+          var aid = actBtn.getAttribute('data-activate');
+          if (!aid) return;
+          actBtn.disabled = true;
+          try {
+            var ra = await fetch('/user/api/midterm/' + encodeURIComponent(aid) + '/activate', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }
+            });
+            var ja = await ra.json().catch(function () { return {}; });
+            if (ra.ok && ja.ok) {
+              window.location.href = ja.liveUrl || ('/user/midterm/' + encodeURIComponent(aid) + '/live');
+              return;
+            }
+            alert((ja && ja.message) || 'Faollashtirishda xatolik');
+          } catch (_) {
+            alert('Tarmoq xatosi');
+          } finally {
+            actBtn.disabled = false;
+          }
+          return;
+        }
         var el = e.target.closest('[data-results]');
         if (el) {
           var id = el.getAttribute('data-results');

@@ -81,6 +81,8 @@ import telegramBotRoutes from './routes/telegram-bot.js';
 import { createRedisService } from './src/modules/auth/redis-service.js';
 import { prometheusText } from './src/telemetry/metrics.js';
 import { mergeDuplicateGroups } from './src/modules/groups/dedupe.js';
+import { provisionStudentAccounts } from './src/modules/students/credentials.js';
+import studentSetupRoutes from './routes/student-setup.js';
 import { createAuthRateLimiter } from './middleware/rate-limit.js';
 import { setRedisService } from './src/modules/auth/session-manager.js';
 import opendataRoutes from './routes/opendata.js';
@@ -498,6 +500,7 @@ app.get('/health', (req, res) => {
   // Oraliq nazorat: /midterm, /api/midterm/*, /user/midterm* — userRoutes'dan
   // OLDIN mount (o'z requireAuth'iga ega; /user prefiksidagi catch-all'ga tushmasin).
   app.use('/', midtermRoutes);
+  app.use('/', studentSetupRoutes);
   app.use('/', feedbackRoutes);
   app.use('/user', userRoutes);
   // 09/2026: Taqdimotlar (Presentations) — user-scoped; /user/presentations
@@ -725,7 +728,11 @@ if (isMainModule) {
     // guruhlar bir marta avtomatik birlashtiriladi (idempotent).
     mergeDuplicateGroups('system')
       .then((r) => {
-        if (r.removed) log.info({ event: 'groups:dedupe', ...r }, 'Takror guruhlar birlashtirildi');
+        if (r.removed || r.created) log.info({ event: 'groups:dedupe', ...r }, 'Guruhlar sinxronlandi');
+        return provisionStudentAccounts({ actor: 'system' });
+      })
+      .then((p) => {
+        if (p && p.provisioned) log.info({ event: 'students:provision', ...p }, 'Talabalarga avto login-parol biriktirildi');
       })
       .catch(() => { /* fail-soft — server ishga tushishiga xalal bermaydi */ });
   });

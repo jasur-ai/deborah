@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <style>
+    :root{
+      --ml-bg:#070b14; --ml-panel:#0f1626; --ml-card:#151f34; --ml-line:rgba(148,163,184,.18);
+      --ml-text:#f4f7ff; --ml-muted:#94a3b8; --ml-accent:#0284c7; --ml-cyan:#38bdf8;
+      --ml-ok:#22c55e; --ml-warn:#f59e0b; --ml-err:#ef4444; --ml-gold:#d8b36a;
+    }
+    *{box-sizing:border-box;}
+    body.ml-page{margin:0;min-height:100dvh;background:radial-gradient(120% 80% at 50% -10%,#172544 0%,var(--ml-bg) 58%,#04070d 100%);color:var(--ml-text);font-family:'Source Sans 3',system-ui,sans-serif;display:flex;flex-direction:column;}
+    .ml-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px clamp(16px,3vw,32px);border-bottom:1px solid var(--ml-line);background:rgba(7,11,20,.78);backdrop-filter:blur(14px);}
+    .ml-brand{display:inline-flex;align-items:center;gap:9px;color:var(--ml-text);text-decoration:none;font-family:'Manrope',cursive;font-weight:800;font-size:1rem;}
+    .ml-brand img{height:28px;width:auto;}
+    .ml-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--ml-line);background:rgba(148,163,184,.1);color:var(--ml-muted);}
+    .ml-badge i{width:8px;height:8px;border-radius:50%;background:currentColor;}
+    .ml-badge--open{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.4);color:#4ade80;}
+    .ml-badge--draft{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.4);color:#fcd34d;}
+    .ml-badge--closed{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.35);color:#fca5a5;}
+    .ml-top-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+    .ml-clock{padding:8px 14px;border-radius:12px;border:1px solid var(--ml-line);background:var(--ml-panel);font-family:'Manrope',cursive;font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;}
+    .ml-clock small{font-family:'Source Sans 3',sans-serif;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ml-muted);margin-left:6px;}
+    .ml-btn{min-height:42px;padding:0 16px;border-radius:11px;border:1px solid var(--ml-line);background:var(--ml-card);color:var(--ml-text);font:inherit;font-size:.86rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:transform .12s,background .15s;}
+    .ml-btn:hover{background:#1d2b47;}
+    .ml-btn--primary{background:var(--ml-accent);border-color:transparent;color:#fff;}
+    .ml-btn--primary:hover{background:#0369a1;}
+    .ml-btn--ok{background:#16a34a;border-color:transparent;color:#fff;font-size:.98rem;min-height:50px;padding:0 22px;}
+    .ml-btn--ok:hover{background:#15803d;}
+    .ml-btn--danger{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.4);color:#fca5a5;}
+    .ml-btn[disabled]{opacity:.55;cursor:progress;}
+
+    .ml-main{flex:1;display:grid;grid-template-columns:minmax(310px,420px) 1fr;gap:22px;padding:clamp(18px,3vw,32px);max-width:1440px;width:100%;margin:0 auto;}
+    @media(max-width:980px){.ml-main{grid-template-columns:1fr;}}
+
+    .ml-card{background:linear-gradient(165deg,rgba(21,31,52,.96),rgba(11,17,30,.98));border:1px solid var(--ml-line);border-radius:24px;padding:clamp(20px,2.5vw,28px);box-shadow:0 28px 80px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;}
+    .ml-title{font-family:'Manrope',cursive;font-size:clamp(1.3rem,2.2vw,1.75rem);font-weight:800;margin:0;}
+    .ml-meta{display:flex;flex-wrap:wrap;gap:8px;}
+    .ml-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(148,163,184,.09);border:1px solid var(--ml-line);font-size:.8rem;font-weight:700;color:var(--ml-text);}
+
+    .ml-qr-stage{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;border-radius:20px;background:rgba(7,11,20,.55);border:1px solid var(--ml-line);text-align:center;}
+    .ml-qr-frame{background:#ffffff;padding:14px;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.35);display:inline-flex;}
+    .ml-qr-frame img{width:236px;height:236px;display:block;}
+    .ml-code-lbl{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ml-cyan);}
+    .ml-code-big{font-family:ui-monospace,'Cascadia Mono',monospace;font-size:clamp(2.3rem,4vw,3.1rem);font-weight:800;letter-spacing:.22em;padding-left:.22em;color:#fff;line-height:1.05;}
+    .ml-url{font-size:.82rem;font-weight:600;color:var(--ml-muted);word-break:break-all;}
+
+    .ml-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+    @media(max-width:640px){.ml-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
+    .ml-kpi{padding:14px 16px;border-radius:16px;background:rgba(148,163,184,.06);border:1px solid var(--ml-line);}
+    .ml-kpi b{display:block;font-family:'Manrope',cursive;font-size:1.75rem;font-weight:800;line-height:1.1;}
+    .ml-kpi span{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ml-muted);}
+
+    .ml-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+    .ml-sec-title{font-family:'Manrope',cursive;font-size:1.05rem;font-weight:800;margin:0;}
+    .ml-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;}
+    .ml-player{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(148,163,184,.06);border:1px solid var(--ml-line);}
+    .ml-player--done{border-color:rgba(34,197,94,.38);background:rgba(34,197,94,.08);}
+    .ml-player-name{font-weight:800;font-size:.92rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .ml-player-sub{font-size:.74rem;color:var(--ml-muted);font-weight:600;}
+    .ml-player-score{font-family:'Manrope',cursive;font-weight:800;font-size:.95rem;color:#4ade80;flex-shrink:0;}
+    .ml-empty{padding:38px 20px;text-align:center;border-radius:16px;border:1px dashed var(--ml-line);color:var(--ml-muted);font-weight:700;}
+  </style>
+</head>
+<%
+  const _m = typeof mid !== 'undefined' && mid ? mid : {};
+  const _status = _m.status || 'draft';
+  const _isOpen = _status === 'open' && (!_m.closesAt || _m.closesAt > Date.now());
+  const _isDraft = _status === 'draft';
+%>
+<body class="ml-page">
+  <header class="ml-top">
+    <a class="ml-brand" href="/user/midterm"><img src="/images/logo-vintage.png" alt="Deborah"> Deborah · Cast Nazorat</a>
+    <span id="ml-status-badge" class="ml-badge <%= _isOpen ? 'ml-badge--open' : (_isDraft ? 'ml-badge--draft' : 'ml-badge--closed') %>">
+      <i></i>
+      <span id="ml-status-txt"><%= _isOpen ? 'Faol (ochiq)' : (_isDraft ? 'Saqlangan — faollashtirilmagan' : 'Yopilgan') %></span>
+    </span>
+
+    <div class="ml-top-right">
+      <div class="ml-clock" id="ml-clock" data-closes="<%= Number(_m.closesAt) || 0 %>">--:--<small>oyna</small></div>
+      <button type="button" class="ml-btn" id="ml-toggle-scores">Ballarni yashirish</button>
+      <button type="button" class="ml-btn" id="ml-fullscreen">To'liq ekran</button>
+      <a class="ml-btn" href="/user/midterm">← Ro'yxatga qaytish</a>
+    </div>
+  </header>
+
+  <main class="ml-main">
+    <!-- CHAP: QR KOD + KIRISH KODI (HUDDI CAST EKRANI) -->
+    <section class="ml-card">
+      <div>
+        <h1 class="ml-title"><%= _m.title || _m.testName || 'Oraliq nazorat' %></h1>
+        <div class="ml-meta" style="margin-top:10px">
+          <span class="ml-chip"><%- icon('users', 14) %> <%= _m.groupTitle || 'Guruh' %></span>
+          <span class="ml-chip"><%- icon('fileText', 14) %> <%= _m.questionCount || 0 %> savol · <%= Math.round((Number(_m.secondsPerQuestion) || 60) / 6) / 10 %> daq/savol</span>
+          <span class="ml-chip"><%- icon('target', 14) %> GPS <%= _m.radiusM || 150 %> m</span>
+        </div>
+      </div>
+
+      <div class="ml-qr-stage">
+        <% if (typeof qr !== 'undefined' && qr) { %>
+          <div class="ml-qr-frame">
+            <img src="<%= qr %>" alt="Nazoratga ulanish QR kodi" width="236" height="236">
+          </div>
+        <% } %>
+        <div class="ml-code-lbl">QR skanerlang yoki kodni kiriting</div>
+        <div class="ml-code-big" id="ml-code"><%= _m.code || '------' %></div>
+        <div class="ml-url" id="ml-url"><%= typeof fullJoinUrl !== 'undefined' ? fullJoinUrl : '' %></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <button type="button" class="ml-btn" id="ml-copy"><%- icon('clipboard', 14) %> Havolani nusxalash</button>
+          <a class="ml-btn" href="<%= typeof joinUrl !== 'undefined' ? joinUrl : '/midterm' %>" target="_blank" rel="noopener">Talaba oynasi ↗</a>
+        </div>
+      </div>
+
+      <div id="ml-controls" style="display:flex;flex-direction:column;gap:10px">
+        <% if (!_isOpen) { %>
+          <button type="button" class="ml-btn ml-btn--ok" id="ml-activate">▶ Faollashtirish (Boshlash)</button>
+        <% } else { %>
+          <button type="button" class="ml-btn ml-btn--danger" id="ml-close">⏹ Nazoratni yakunlash (Yopish)</button>
+        <% } %>
+      </div>
+    </section>
+
+    <!-- O'NG: JONLI ISHTIROKCHILAR VA NATIJALAR -->
+    <section class="ml-card">
+      <div class="ml-kpis">
+        <div class="ml-kpi"><b id="kpi-joined">0</b><span>Kirganlar</span></div>
+        <div class="ml-kpi"><b id="kpi-working">0</b><span>Ishlayotganlar</span></div>
+        <div class="ml-kpi"><b id="kpi-done">0</b><span>Topshirganlar</span></div>
+        <div class="ml-kpi"><b id="kpi-avg">—</b><span>O'rtacha</span></div>
+      </div>
+
+      <div class="ml-sec-head">
+        <h2 class="ml-sec-title">Jonli ishtirokchilar</h2>
+        <span style="font-size:.78rem;color:var(--ml-muted);font-weight:700" id="ml-sync-note">Har 3 soniyada yangilanadi</span>
+      </div>
+
+      <div id="ml-players-wrap">
+        <div class="ml-empty">QR kodni ekranda qoldiring — talabalar telefon kamerasi orqali ulanishi bilan shu yerda ko'rinadi.</div>
+      </div>
+
+      <div id="ml-bonus-wrap" hidden>
+        <h2 class="ml-sec-title" style="margin-bottom:10px">🏆 Shohsupa (Top 7 bonus)</h2>
+        <div class="ml-players" id="ml-bonus-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var midId = <%- JSON.stringify(typeof midtermId !== 'undefined' ? midtermId : (_m.id || '')) %>;
+      var csrf = window.__CSRF_TOKEN || <%- JSON.stringify(typeof csrfToken !== 'undefined' ? csrfToken : '') %>;
+      var closesAt = Number((document.getElementById('ml-clock') || {}).getAttribute('data-closes')) || 0;
+      var hideScores = false;
+
+      var clockEl = document.getElementById('ml-clock');
+      var badgeEl = document.getElementById('ml-status-badge');
+      var badgeTxt = document.getElementById('ml-status-txt');
+      var playersWrap = document.getElementById('ml-players-wrap');
+      var bonusWrap = document.getElementById('ml-bonus-wrap');
+      var bonusList = document.getElementById('ml-bonus-list');
+
+      function tickClock() {
+        if (!clockEl) return;
+        if (!closesAt || closesAt <= 0) {
+          clockEl.textContent = '--:--';
+          return;
+        }
+        var left = Math.max(0, closesAt - Date.now());
+        var s = Math.ceil(left / 1000);
+        var mm = Math.floor(s / 60);
+        var ss = s % 60;
+        clockEl.textContent = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + ' qoldi';
+      }
+      tickClock();
+      setInterval(tickClock, 1000);
+
+      async function postAction(url, retried) {
+        var r = await fetch(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }
+        });
+        var j = await r.json().catch(function () { return {}; });
+        if (r.status === 403 && !retried) {
+          var cr = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+          var cd = await cr.json().catch(function () { return {}; });
+          if (cd && cd.csrfToken) {
+            csrf = cd.csrfToken;
+            window.__CSRF_TOKEN = cd.csrfToken;
+            return postAction(url, true);
+          }
+        }
+        return { ok: r.ok, json: j };
+      }
+
+      var actBtn = document.getElementById('ml-activate');
+      if (actBtn) {
+        actBtn.addEventListener('click', async function () {
+          actBtn.disabled = true;
+          actBtn.textContent = 'Faollashtirilmoqda…';
+          var out = await postAction('/user/api/midterm/' + encodeURIComponent(midId) + '/activate', false);
+          if (out.ok && out.json.ok) {
+            location.reload();
+            return;
+          }
+          actBtn.disabled = false;
+          actBtn.textContent = '▶ Faollashtirish (Boshlash)';
+          alert((out.json && out.json.message) || 'Faollashtirishda xatolik');
+        });
+      }
+
+      var clsBtn = document.getElementById('ml-close');
+      if (clsBtn) {
+        clsBtn.addEventListener('click', async function () {
+          if (!confirm('Nazoratni yakunlaysizmi? Yangi kirishlar to\'xtatiladi.')) return;
+          clsBtn.disabled = true;
+          var out = await postAction('/user/api/midterm/' + encodeURIComponent(midId) + '/close', false);
+          if (out.ok) location.reload();
+          else clsBtn.disabled = false;
+        });
+      }
+
+      var copyBtn = document.getElementById('ml-copy');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var url = (document.getElementById('ml-url') || {}).textContent || location.href;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(function () {
+              copyBtn.textContent = 'Nusxalandi ✓';
+              setTimeout(function () { copyBtn.textContent = 'Havolani nusxalash'; }, 1600);
+            });
+          }
+        });
+      }
+
+      var fsBtn = document.getElementById('ml-fullscreen');
+      if (fsBtn) {
+        fsBtn.addEventListener('click', function () {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(function () {});
+          } else if (document.exitFullscreen) {
+            document.exitFullscreen().catch(function () {});
+          }
+        });
+      }
+
+      var toggleBtn = document.getElementById('ml-toggle-scores');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          hideScores = !hideScores;
+          toggleBtn.textContent = hideScores ? 'Ballarni ko\'rsatish' : 'Ballarni yashirish';
+          pollResults();
+        });
+      }
+
+      async function pollResults() {
+        try {
+          var r = await fetch('/user/api/midterm/' + encodeURIComponent(midId) + '/results', { credentials: 'same-origin', cache: 'no-store' });
+          var j = await r.json().catch(function () { return {}; });
+          if (!j || !j.ok) return;
+
+          if (j.closesAt) closesAt = Number(j.closesAt) || 0;
+          var openNow = j.status === 'open' && (!closesAt || closesAt > Date.now());
+          if (badgeEl && badgeTxt) {
+            badgeEl.className = 'ml-badge ' + (openNow ? 'ml-badge--open' : (j.status === 'draft' ? 'ml-badge--draft' : 'ml-badge--closed'));
+            badgeTxt.textContent = openNow ? 'Faol (ochiq)' : (j.status === 'draft' ? 'Saqlangan — faollashtirilmagan' : 'Yopilgan');
+          }
+
+          var list = Array.isArray(j.attempts) ? j.attempts : [];
+          var doneCount = list.filter(function (a) { return a.submitted; }).length;
+          var workingCount = Math.max(0, list.length - doneCount);
+          document.getElementById('kpi-joined').textContent = String(list.length);
+          document.getElementById('kpi-working').textContent = String(workingCount);
+          document.getElementById('kpi-done').textContent = String(doneCount);
+          document.getElementById('kpi-avg').textContent = (hideScores || j.summary.avg === null) ? '•••' : (j.summary.avg + '%');
+
+          playersWrap.textContent = '';
+          if (!list.length) {
+            var emp = document.createElement('div');
+            emp.className = 'ml-empty';
+            emp.textContent = 'QR kodni ekranda qoldiring — talabalar telefon kamerasi orqali ulanishi bilan shu yerda ko\'rinadi.';
+            playersWrap.appendChild(emp);
+          } else {
+            var grid = document.createElement('div');
+            grid.className = 'ml-players';
+            list.forEach(function (a) {
+              var card = document.createElement('div');
+              card.className = 'ml-player' + (a.submitted ? ' ml-player--done' : '');
+              var left = document.createElement('div');
+              left.style.minWidth = '0';
+              var nm = document.createElement('div');
+              nm.className = 'ml-player-name';
+              nm.textContent = a.name || 'Talaba';
+              var sb = document.createElement('div');
+              sb.className = 'ml-player-sub';
+              sb.textContent = (a.submitted ? '✓ Topshirdi' : '● Ishlamoqda') + (a.distance != null ? (' · ' + a.distance + ' m') : '');
+              left.appendChild(nm);
+              left.appendChild(sb);
+              card.appendChild(left);
+
+              if (a.submitted) {
+                var sc = document.createElement('div');
+                sc.className = 'ml-player-score';
+                sc.textContent = hideScores ? '✓' : ((a.percent ?? 0) + '%');
+                card.appendChild(sc);
+              }
+              grid.appendChild(card);
+            });
+            playersWrap.appendChild(grid);
+          }
+
+          if (!hideScores && Array.isArray(j.bonus) && j.bonus.length) {
+            bonusWrap.hidden = false;
+            bonusList.textContent = '';
+            j.bonus.forEach(function (b) {
+              var bc = document.createElement('div');
+              bc.className = 'ml-player ml-player--done';
+              var bl = document.createElement('div');
+              var bn = document.createElement('div');
+              bn.className = 'ml-player-name';
+              bn.textContent = '#' + b.rank + ' ' + b.name;
+              var bs = document.createElement('div');
+              bs.className = 'ml-player-sub';
+              bs.textContent = b.percent + '% natija';
+              bl.appendChild(bn);
+              bl.appendChild(bs);
+              var bp = document.createElement('div');
+              bp.className = 'ml-player-score';
+              bp.textContent = '+' + b.points + ' ball';
+              bc.appendChild(bl);
+              bc.appendChild(bp);
+              bonusList.appendChild(bc);
+            });
+          } else {
+            bonusWrap.hidden = true;
+          }
+        } catch (_) {}
+      }
+
+      pollResults();
+      setInterval(pollResults, 3000);
+    })();
+  </script>
+</body>
+</html>

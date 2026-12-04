@@ -8,6 +8,7 @@ import { snapshotDb, restoreDb } from '../helpers/setup.js';
 import { fb } from '../../firebase/admin.js';
 import { hashPassword, safeKey } from '../../utils/helpers.js';
 import { normalizeGroupKey, mergeDuplicateGroups } from '../../src/modules/groups/dedupe.js';
+import { studentInitialPassword, provisionStudentAccounts } from '../../src/modules/students/credentials.js';
 
 let app;
 let httpServer;
@@ -117,15 +118,35 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
       });
     expect(createRes.status).toBe(200);
     expect(createRes.body.ok).toBe(true);
+    expect(createRes.body.status).toBe('draft');
     const { id: midtermId, code } = createRes.body;
 
-    const midSnap = await fb.get(`midterms/${midtermId}`);
-    expect(midSnap.val().closesAt - midSnap.val().opensAt).toBeGreaterThanOrEqual(60 * 60 * 1000);
-
-    // Student 1 joins inside geofence
+    // Student 1 tries to join BEFORE activate -> 403 not_active
     const sAgent = supertest.agent(app);
     const joinPage = await sAgent.get(`/midterm?code=${code}`).set('x-forwarded-for', nextIp());
     const sCsrf = csrfFrom(joinPage.text);
+
+    const preJoin = await sAgent.post('/api/midterm/join')
+      .set('x-forwarded-for', nextIp())
+      .set('x-csrf-token', sCsrf)
+      .send({ code, name: 'Ali Valiyev', lat: 41.3111, lng: 69.2406, accuracy: 8 });
+    expect(preJoin.status).toBe(403);
+    expect(preJoin.body.error).toBe('not_active');
+
+    // Teacher clicks "Faollashtirish" -> opens Cast-style QR Live screen
+    const actRes = await tAgent.post(`/user/api/midterm/${midtermId}/activate`)
+      .set('x-csrf-token', tCsrf);
+    expect(actRes.status).toBe(200);
+    expect(actRes.body.ok).toBe(true);
+    expect(actRes.body.status).toBe('open');
+
+    const livePage = await tAgent.get(`/user/midterm/${midtermId}/live`);
+    expect(livePage.status).toBe(200);
+    expect(livePage.text).toContain('data:image/png;base64,');
+    expect(livePage.text).toContain(code);
+
+    const midSnap = await fb.get(`midterms/${midtermId}`);
+    expect(midSnap.val().closesAt - midSnap.val().opensAt).toBeGreaterThanOrEqual(60 * 60 * 1000);
 
     // Geofence tashqarisidan rad etiladi
     const outRes = await sAgent.post('/api/midterm/join')
@@ -335,5 +356,76 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     const titlesFinal = Object.values(groupsFinal).map((g) => g.title);
     expect(titlesFinal).toContain('91-A');
     expect(titlesFinal).toContain('92-A');
+  });
+
+  it('Auto-generates student logins by order & Uzbek alphabet x8 passwords (1->aaaaaaaa, 2->bbbbbbbb, 3->dddddddd) and completes email+password on first login', async () => {
+    expect(studentInitialPassword(1)).toBe('aaaaaaaa');
+    expect(studentInitialPassword(2)).toBe('bbbbbbbb');
+    expect(studentInitialPassword(3)).toBe('dddddddd'); // o'zbek alifbosi: a, b, d -> d*8
+
+    const gId = 'grp_uzb_77';
+    await fb.set(`groups/${gId}`, { title: '77-II', kurs: '1', yonalish: 'KI', created_at: Date.now() });
+    await fb.set('students/uzb_1', { ism: 'Aziz', familiya: 'Aliyev', group_id: gId, guruh: '77-II', sort_order: 0, created_at: 1000 });
+    await fb.set('students/uzb_2', { ism: 'Bekzod', familiya: 'Boboqulov', group_id: gId, guruh: '77-II', sort_order: 1, created_at: 1000 });
+    await fb.set('students/uzb_3', { ism: 'Davron', familiya: 'Daminov', group_id: gId, guruh: '77-II', sort_order: 2, created_at: 1000 });
+
+    await provisionStudentAccounts({ actor: 'test' });
+
+    const s1 = (await fb.get('students/uzb_1')).val();
+    const s2 = (await fb.get('students/uzb_2')).val();
+    const s3 = (await fb.get('students/uzb_3')).val();
+    expect(s1.login).toBe('s77ii_01');
+    expect(s1.initial_password).toBe('aaaaaaaa');
+    expect(s2.login).toBe('s77ii_02');
+    expect(s2.initial_password).toBe('bbbbbbbb');
+    expect(s3.login).toBe('s77ii_03');
+    expect(s3.initial_password).toBe('dddddddd');
+
+    // 3-talaba login + dddddddd bilan kiradi -> /user/complete-account sahifasiga yo'naladi
+    const stuAgent = supertest.agent(app);
+    const home = await stuAgent.get('/').set('x-forwarded-for', nextIp());
+    const loginRes = await stuAgent.post('/user/login')
+      .set('x-forwarded-for', nextIp())
+      .type('form')
+      .send({
+        _csrf: csrfFrom(home.text),
+        mode: 'login',
+        username: 's77ii_03',
+        password: 'dddddddd',
+        lang: 'uz',
+      });
+    expect(loginRes.status).toBe(302);
+    expect(loginRes.headers.location).toBe('/user/complete-account');
+
+    // /user/panel ham email+parol kiritilmaguncha /user/complete-account ga yo'naltiradi
+    const blockedPanel = await stuAgent.get('/user/panel');
+    expect(blockedPanel.status).toBe(302);
+    expect(blockedPanel.headers.location).toBe('/user/complete-account');
+
+    const compPage = await stuAgent.get('/user/complete-account');
+    expect(compPage.status).toBe(200);
+    expect(compPage.text).toContain('Davron Daminov');
+    const compCsrf = csrfFrom(compPage.text);
+
+    // Shaxsiy email va yangi parolni saqlaydi
+    const saveRes = await stuAgent.post('/user/api/complete-account')
+      .set('x-csrf-token', compCsrf)
+      .send({
+        email: 'davron.77ii@test.uz',
+        newPassword: 'MyNewPass2026',
+        confirmPassword: 'MyNewPass2026',
+      });
+    expect(saveRes.status).toBe(200);
+    expect(saveRes.body.ok).toBe(true);
+    expect(saveRes.body.redirect).toBe('/user/panel');
+
+    const s3After = (await fb.get('students/uzb_3')).val();
+    expect(s3After.credentials_claimed).toBe(true);
+    expect(s3After.initial_password).toBe('');
+    expect(s3After.email).toBe('davron.77ii@test.uz');
+
+    // Endi panel to'g'ridan-to'g'ri ochiladi
+    const panelOk = await stuAgent.get('/user/panel');
+    expect(panelOk.status).toBe(200);
   });
 });

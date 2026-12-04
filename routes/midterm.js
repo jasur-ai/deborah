@@ -32,6 +32,7 @@ import { AUTH_COPY } from '../data/auth-i18n.js';
 import { practiceOptionMeta } from './user.js';
 import { listFeedback } from '../services/feedback.js';
 import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
+import { generateQrDataUrl } from '../src/modules/auth/mfa-totp.js';
 
 const router = Router();
 
@@ -275,6 +276,7 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
     const id = newId();
     const now = Date.now();
     const title = clean(body.title, 120) || String(test.name || 'Oraliq nazorat');
+    const activateNow = body.activateNow === true;
     const doc = {
       id,
       title,
@@ -293,20 +295,96 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
       groupTitle: group.title || groupId,
       center: { lat, lng },
       radiusM,
-      opensAt: now,
-      closesAt: now + durationMin * 60 * 1000,
+      opensAt: activateNow ? now : 0,
+      closesAt: activateNow ? (now + durationMin * 60 * 1000) : 0,
       durationMin,
-      status: 'open',
+      status: activateNow ? 'open' : 'draft',
       createdAt: now,
     };
 
     await fb.set(`midterms/${id}`, doc);
     await fb.set(`midterm_codes/${code}`, id);
 
-    return res.json({ ok: true, id, code, joinUrl: `/midterm?code=${code}` });
+    return res.json({
+      ok: true,
+      id,
+      code,
+      status: doc.status,
+      liveUrl: `/user/midterm/${encodeURIComponent(id)}/live`,
+      joinUrl: `/midterm?code=${code}`,
+    });
   } catch (err) {
     console.error('[MIDTERM] create error:', err);
     return res.status(500).json({ ok: false, error: 'server', message: 'Server xatosi' });
+  }
+});
+
+// ── POST /user/api/midterm/:id/activate — Saqlangan nazoratni faollashtirish (Active qilish) ──
+router.post('/user/api/midterm/:id/activate', requireAuth, async (req, res) => {
+  try {
+    const user = req.session.user;
+    const id = clean(req.params.id, 120);
+    const snap = await fb.get(`midterms/${id}`);
+    if (!snap.exists()) return res.status(404).json({ ok: false, error: 'not_found', message: 'Nazorat topilmadi' });
+    const mid = snap.val() || {};
+    if (!teacherCanManage(user, mid)) return res.status(403).json({ ok: false, error: 'forbidden' });
+
+    const now = Date.now();
+    const openWindowMin = Math.max(15, Math.min(1440, Number(mid.durationMin) || 60));
+    const closesAt = now + openWindowMin * 60 * 1000;
+    await fb.update(`midterms/${id}`, {
+      status: 'open',
+      opensAt: now,
+      closesAt,
+      activatedAt: now,
+    });
+    return res.json({
+      ok: true,
+      id,
+      code: mid.code,
+      status: 'open',
+      opensAt: now,
+      closesAt,
+      liveUrl: `/user/midterm/${encodeURIComponent(id)}/live`,
+      joinUrl: `/midterm?code=${mid.code}`,
+    });
+  } catch (err) {
+    console.error('[MIDTERM] activate error:', err);
+    return res.status(500).json({ ok: false, error: 'server', message: 'Server xatosi' });
+  }
+});
+
+// ── GET /user/midterm/:id/live — Cast uslubidagi jonli proyektor sahifasi + QR kod ──
+router.get('/user/midterm/:id/live', requireAuth, async (req, res) => {
+  try {
+    const user = req.session.user;
+    const id = clean(req.params.id, 120);
+    const snap = await fb.get(`midterms/${id}`);
+    if (!snap.exists()) {
+      return res.status(404).render('error', { title: '404', message: 'Nazorat topilmadi', status: 404 });
+    }
+    const mid = snap.val() || {};
+    if (!teacherCanManage(user, mid)) {
+      return res.status(403).render('error', { title: '403', message: 'Ruxsat yo\'q', status: 403 });
+    }
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const host = req.get('host') || 'localhost:3000';
+    const joinPath = `/midterm?code=${encodeURIComponent(mid.code || '')}`;
+    const fullJoinUrl = `${proto}://${host}${joinPath}`;
+    const qr = await generateQrDataUrl(fullJoinUrl);
+
+    return res.render('midterm/live', {
+      title: `${mid.title || 'Oraliq nazorat'} — Jonli ekran`,
+      mid: { id, ...mid },
+      midtermId: id,
+      qr,
+      joinUrl: joinPath,
+      fullJoinUrl,
+      csrfToken: res.locals.csrfToken || req.session.csrfToken || '',
+    });
+  } catch (err) {
+    console.error('[MIDTERM] live page error:', err);
+    return res.status(500).render('error', { title: '500', message: 'Server xatosi', status: 500 });
   }
 });
 
@@ -381,6 +459,10 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
     const bonus = bonusSnap && bonusSnap.exists() ? (bonusSnap.val() || {}).awards || [] : [];
     return res.json({
       ok: true,
+      status: mid.status || 'draft',
+      opensAt: mid.opensAt || 0,
+      closesAt: mid.closesAt || 0,
+      code: mid.code || '',
       attempts: list,
       summary: attemptSummary(attemptsSnap.exists() ? attemptsSnap.val() : {}),
       bonus,
@@ -439,6 +521,9 @@ router.post('/api/midterm/join', async (req, res) => {
     const mid = midSnap.val() || {};
     const now = Date.now();
 
+    if (mid.status === 'draft') {
+      return res.status(403).json({ ok: false, error: 'not_active', message: 'Nazorat hali faollashtirilmagan — o\'qituvchi boshlashini kuting' });
+    }
     if (mid.status !== 'open') {
       return res.status(403).json({ ok: false, error: 'closed', message: 'Bu nazorat yopilgan' });
     }

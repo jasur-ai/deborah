@@ -155,16 +155,26 @@
                   <thead><tr>
                     <th scope="col" class="tp-num">#</th>
                     <th scope="col">F.I.Sh</th>
-                    <th scope="col">Kurs</th>
-                    <th scope="col">Yo'nalish</th>
+                    <th scope="col">Login</th>
+                    <th scope="col">Parol / Holat</th>
+                    <th scope="col">Kurs · Yo'nalish</th>
                   </tr></thead>
                   <tbody>
                     <% g.students.forEach(function (s, i) { %>
                     <tr>
-                      <td data-label="#" class="tp-num"><%= i + 1 %></td>
+                      <td data-label="#" class="tp-num"><%= s.order_no || (i + 1) %></td>
                       <td data-label="F.I.Sh" class="dt-cell-main"><b><%= s.familiya %> <%= s.ism %></b></td>
-                      <td data-label="Kurs"><%= s.kurs || '—' %></td>
-                      <td data-label="Yo'nalish"><%= s.yonalish || '—' %></td>
+                      <td data-label="Login"><% if (s.login) { %><code><%= s.login %></code><% } else { %>—<% } %></td>
+                      <td data-label="Parol / Holat">
+                        <% if (s.credentials_claimed) { %>
+                          <span class="tp-pill">✓ Faol<%= s.email ? (' · ' + s.email) : '' %></span>
+                        <% } else if (s.initial_password) { %>
+                          <code><%= s.initial_password %></code>
+                        <% } else { %>
+                          —
+                        <% } %>
+                      </td>
+                      <td data-label="Kurs · Yo'nalish"><%= [s.kurs ? (s.kurs + '-kurs') : '', s.yonalish || ''].filter(Boolean).join(' · ') || '—' %></td>
                     </tr>
                     <% }); %>
                   </tbody>

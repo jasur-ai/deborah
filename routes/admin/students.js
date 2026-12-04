@@ -10,6 +10,7 @@ import { safeKey } from '../../utils/helpers.js';
 import { DB_PATHS } from '../../utils/constants.js';
 import { AUDIT_ACTIONS, logAuthEvent } from '../../src/modules/auth/audit.js';
 import { normalizeGroupKey, mergeDuplicateGroups } from '../../src/modules/groups/dedupe.js';
+import { provisionStudentAccounts, compareStudentsInGroup } from '../../src/modules/students/credentials.js';
 
 const router = Router();
 router.use(requireAdmin);
@@ -17,9 +18,9 @@ router.use(requireAdmin);
 // ── GET /admin/students — Talabalar va guruhlar (ikki alohida bo'lim) ──
 router.get('/students', async (req, res) => {
   try {
-    // Avval eski (normallashtirishdan oldin yaratilgan) takroriy guruhlarni
-    // birlashtiramiz: II-82 / II82 / 82II — bitta guruh bo'lib qoladi.
-    await mergeDuplicateGroups(req.session.admin?.username || 'admin').catch(() => ({}));
+    const actorName = req.session.admin?.username || 'admin';
+    await mergeDuplicateGroups(actorName).catch(() => ({}));
+    await provisionStudentAccounts({ actor: actorName }).catch(() => ({}));
     const [studentsSnap, groupsSnap, usersSnap] = await Promise.all([
       fb.get('students'),
       fb.get('groups'),
@@ -29,14 +30,11 @@ router.get('/students', async (req, res) => {
     const groups = groupsSnap.exists() ? groupsSnap.val() : {};
     const users = usersSnap.exists() ? usersSnap.val() : {};
 
-    // Ro'yxat kiritilgan tartibda: import paytida sort_order beriladi;
-    // eski yozuvlarda created_at, undan keyin ism-familiya.
-    const numOr = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    // Guruh bo'yicha va guruh ichidagi tartib raqami (1, 2, 3...) bo'yicha saralash
     const students = Object.entries(studentsObj)
       .map(([key, s]) => ({ id: key, ...s }))
-      .sort((a, b) => numOr(a.created_at) - numOr(b.created_at)
-        || numOr(a.sort_order) - numOr(b.sort_order)
-        || `${a.familiya || ''} ${a.ism || ''}`.localeCompare(`${b.familiya || ''} ${b.ism || ''}`, 'uz'));
+      .sort((a, b) => String(a.guruh || '').localeCompare(String(b.guruh || ''), 'uz')
+        || compareStudentsInGroup(a, b));
 
     // Guruh bo'yicha talabalar soni — guruhlar jadvali uchun
     const perGroup = {};
@@ -151,15 +149,23 @@ router.post('/api/students', requireAdminMfaStepUp, async (req, res) => {
     });
 
     if (groupId) await syncGroupCount(groupId);
+    await provisionStudentAccounts({ actor: req.session.admin?.username || 'admin' }).catch(() => ({}));
+    const savedStuSnap = await fb.get(`students/${studentKey}`).catch(() => null);
+    const savedStu = savedStuSnap && savedStuSnap.exists() ? (savedStuSnap.val() || {}) : {};
 
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,
       outcome: 'success',
       actorId: req.session.admin?.username || 'admin',
-      details: { studentId: studentKey, ism, familiya, kurs, guruh, yonalish, group_id: groupId },
+      details: { studentId: studentKey, ism, familiya, kurs, guruh, yonalish, group_id: groupId, login: savedStu.login || '' },
     });
 
-    res.json({ success: true, studentId: studentKey });
+    res.json({
+      success: true,
+      studentId: studentKey,
+      login: savedStu.login || '',
+      initialPassword: savedStu.initial_password || '',
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -274,9 +280,10 @@ router.post('/api/students/bulk', requireAdminMfaStepUp, async (req, res) => {
       );
     }
 
-    // Tegilgan guruhlarda talabalar sonini yangilaymiz
+    // Tegilgan guruhlarda talabalar sonini yangilaymiz va avto login-parol biriktiramiz
     const touched = [...new Set(students.map((s) => s.group_id).filter(Boolean))];
     await Promise.all(touched.map((gid) => syncGroupCount(gid)));
+    await provisionStudentAccounts({ actor }).catch(() => ({}));
 
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,
@@ -296,12 +303,40 @@ router.delete('/api/students/:id', requireAdminMfaStepUp, async (req, res) => {
   try {
     const { id } = req.params;
     const snap = await fb.get(`students/${id}`).catch(() => null);
-    const groupId = snap && snap.exists() ? (snap.val() || {}).group_id : '';
+    const prev = snap && snap.exists() ? (snap.val() || {}) : {};
+    const groupId = prev.group_id || '';
+    if (prev.user_key) {
+      const uSnap = await fb.get(`users/${prev.user_key}`).catch(() => null);
+      if (uSnap && uSnap.exists() && uSnap.val()?.student_id === id) {
+        await fb.remove(`users/${prev.user_key}`).catch(() => {});
+      }
+    }
     await fb.remove(`students/${id}`);
     if (groupId) await syncGroupCount(groupId);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /admin/api/students/:id/reset-credentials — Talaba boshlang'ich parolini qayta tiklash ──
+router.post('/api/students/:id/reset-credentials', requireAdminMfaStepUp, async (req, res) => {
+  try {
+    const id = cleanField(req.params.id, 120);
+    const snap = await fb.get(`students/${id}`);
+    if (!snap.exists()) return res.status(404).json({ error: 'Talaba topilmadi' });
+    await provisionStudentAccounts({
+      actor: req.session.admin?.username || 'admin',
+      forceResetStudentId: id,
+    });
+    const after = (await fb.get(`students/${id}`)).val() || {};
+    return res.json({
+      success: true,
+      login: after.login || '',
+      initialPassword: after.initial_password || '',
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 });
 
@@ -326,6 +361,7 @@ router.post('/api/students/:id/move', requireAdminMfaStepUp, async (req, res) =>
     await fb.update(`students/${id}`, { group_id: targetGroupId, guruh: newGuruh });
     if (oldGroupId && oldGroupId !== targetGroupId) await syncGroupCount(oldGroupId);
     if (targetGroupId) await syncGroupCount(targetGroupId);
+    await provisionStudentAccounts({ actor: req.session.admin?.username || 'admin' }).catch(() => ({}));
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -525,6 +561,7 @@ router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
 
     const touchedIds = [...new Set(students.map((s) => s._groupId).filter(Boolean))];
     await Promise.all(touchedIds.map((gid) => syncGroupCount(gid)));
+    await provisionStudentAccounts({ actor }).catch(() => ({}));
 
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,

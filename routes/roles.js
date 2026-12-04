@@ -19,6 +19,7 @@ import { htmlLangOf } from '../data/panel-i18n.js';
 import { USER_PAGES, pageLangResolve, PAGE_HTML_LANG } from '../data/user-pages-i18n.js';
 import { hasActiveMfa } from '../src/modules/auth/mfa-totp.js';
 import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
+import { provisionStudentAccounts, compareStudentsInGroup } from '../src/modules/students/credentials.js';
 
 const router = Router();
 
@@ -101,6 +102,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
   let studentCount = 0;
   try {
     await mergeDuplicateGroups(username || 'teacher').catch(() => ({}));
+    await provisionStudentAccounts({ actor: username || 'teacher' }).catch(() => ({}));
     const [testsSnap, sessionsSnap, histSnap, groupsSnap, studentsSnap] = await Promise.all([
       fb.get(`users/${safeKey}/tests`),
       fb.get('game_sessions'),
@@ -122,14 +124,15 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         kurs: s.kurs || '',
         yonalish: s.yonalish || '',
         group_id: s.group_id || '',
+        order_no: s.order_no || 0,
+        login: s.login || '',
+        initial_password: s.credentials_claimed ? '' : (s.initial_password || ''),
+        credentials_claimed: !!s.credentials_claimed,
+        email: s.email || '',
+        sort_order: s.sort_order,
+        created_at: s.created_at,
       }))
-      // Import tartibini saqlaymiz: sort_order bo'lsa shu, aks holda ism-familiya.
-      .sort((a, b) => {
-        const ao = studentsObj[a.id]?.sort_order;
-        const bo = studentsObj[b.id]?.sort_order;
-        if (Number.isFinite(ao) && Number.isFinite(bo) && ao !== bo) return ao - bo;
-        return `${a.familiya} ${a.ism}`.localeCompare(`${b.familiya} ${b.ism}`, 'uz');
-      });
+      .sort(compareStudentsInGroup);
 
     teacherGroups = owned
       .map(([id, g]) => ({

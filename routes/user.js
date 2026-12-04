@@ -274,6 +274,9 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
 
 // ── Workspace sahifalari (C4-10): /user/panel = umumiy ko'rinish, /user/tests = testlar kutubxonasi ──
 router.get('/panel', async (req, res) => {
+  if (req.session?.user?.mustSetupCredentials === true) {
+    return res.redirect('/user/complete-account');
+  }
   await renderWorkspace(req, res, 'panel', 'user/panel', 'Ish maydonim');
 });
 router.get('/tests', async (req, res) => {

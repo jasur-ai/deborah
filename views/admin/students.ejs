@@ -277,6 +277,7 @@
                 <option value="<%= g.id %>"><%= g.title %> (<%= g.studentCount %>)</option>
                 <% }); %>
               </select>
+              <button type="button" class="btn" id="st-export-creds" title="Talabalar login va boshlang'ich parollarini yuklab olish"><%- icon('download', 14) %> Login-parollar</button>
               <span class="st-muted" id="st-shown"></span>
             </div>
 
@@ -287,20 +288,39 @@
               <thead><tr>
                 <th scope="col">#</th>
                 <th scope="col">F.I.Sh</th>
-                <th scope="col">Kurs</th>
-                <th scope="col">Yo'nalish</th>
                 <th scope="col">Guruh</th>
+                <th scope="col">Login</th>
+                <th scope="col">Parol / Email</th>
+                <th scope="col">Kurs · Yo'nalish</th>
                 <th scope="col" class="dt-actions">Amallar</th>
               </tr></thead>
               <tbody id="students-tbody">
                 <% let idx = 1; students.forEach((s) => { %>
-                <tr data-gid="<%= s.group_id || '__none' %>" data-search="<%= ((s.ism || '') + ' ' + (s.familiya || '') + ' ' + (s.guruh || '') + ' ' + (s.yonalish || '')).toLowerCase() %>">
-                  <td data-label="#"><%= idx++ %></td>
+                <tr data-gid="<%= s.group_id || '__none' %>"
+                    data-order="<%= s.order_no || idx %>"
+                    data-name="<%= ((s.ism || '') + ' ' + (s.familiya || '')).trim() %>"
+                    data-guruh="<%= s.guruh || '' %>"
+                    data-login="<%= s.login || '' %>"
+                    data-initpw="<%= s.credentials_claimed ? '' : (s.initial_password || '') %>"
+                    data-email="<%= s.email || '' %>"
+                    data-search="<%= ((s.ism || '') + ' ' + (s.familiya || '') + ' ' + (s.guruh || '') + ' ' + (s.login || '') + ' ' + (s.email || '') + ' ' + (s.yonalish || '')).toLowerCase() %>">
+                  <td data-label="#"><%= s.order_no || idx %><% idx++; %></td>
                   <td data-label="F.I.Sh" class="dt-cell-main"><b><%= s.ism || '-' %> <%= s.familiya || '' %></b></td>
-                  <td data-label="Kurs"><%= s.kurs || '—' %></td>
-                  <td data-label="Yo'nalish"><%= s.yonalish || '—' %></td>
                   <td data-label="Guruh"><% if (s.guruh) { %><span class="badge badge-secondary"><%= s.guruh %></span><% } else { %><span class="st-muted">Guruhsiz</span><% } %></td>
+                  <td data-label="Login"><% if (s.login) { %><code><%= s.login %></code><% } else { %>—<% } %></td>
+                  <td data-label="Parol / Email">
+                    <% if (s.credentials_claimed) { %>
+                      <span class="badge badge-accent">✓ Faol</span>
+                      <% if (s.email) { %><div class="st-muted" style="font-size:.74rem"><%= s.email %></div><% } %>
+                    <% } else if (s.initial_password) { %>
+                      <code><%= s.initial_password %></code>
+                    <% } else { %>
+                      —
+                    <% } %>
+                  </td>
+                  <td data-label="Kurs · Yo'nalish"><%= [s.kurs ? (s.kurs + '-kurs') : '', s.yonalish || ''].filter(Boolean).join(' · ') || '—' %></td>
                   <td data-label="Amallar" class="dt-actions">
+                    <button type="button" class="btn btn-sm" data-reset-cred="<%= s.id %>" data-student-name="<%= ((s.ism || '') + ' ' + (s.familiya || '')).trim() %>" title="Boshlang'ich avto-parolni qayta tiklash" aria-label="Parolni tiklash">↺</button>
                     <button type="button" class="btn btn-sm btn-danger" data-del-student="<%= s.id %>" data-student-name="<%= ((s.ism || '') + ' ' + (s.familiya || '')).trim() %>" title="O'chirish" aria-label="Talabani o'chirish"><%- icon('trash', 12) %></button>
                   </td>
                 </tr>
@@ -850,12 +870,72 @@
       }
     }
 
+    /* ── Talaba boshlang'ich parolini tiklash va ro'yxatni yuklab olish ── */
+    async function resetStudentCredentials(studentId, name) {
+      if (!confirm('«' + name + '» uchun boshlang\'ich avto-parolni qayta tiklaysizmi?')) return;
+      try {
+        var res = await fetch('/admin/api/students/' + encodeURIComponent(studentId) + '/reset-credentials', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': __csrf() },
+        });
+        var j = await res.json().catch(function () { return {}; });
+        if (res.ok && j.success) {
+          alert('Tiklandi!\nLogin: ' + j.login + '\nBoshlang\'ich parol: ' + j.initialPassword);
+          location.reload();
+        } else {
+          alert(j.error || 'Tiklashda xatolik yuz berdi');
+        }
+      } catch (e) {
+        alert('Xatolik: ' + e.message);
+      }
+    }
+
+    var exportCredsBtn = document.getElementById('st-export-creds');
+    if (exportCredsBtn) {
+      exportCredsBtn.addEventListener('click', function () {
+        var trs = Array.prototype.slice.call(document.querySelectorAll('#students-tbody tr')).filter(function (tr) { return !tr.hidden; });
+        if (!trs.length) { alert('Yuklab olish uchun talabalar yo\'q'); return; }
+        var data = [['Guruh', 'Tartib #', 'F.I.Sh', 'Login', 'Boshlang\'ich parol', 'Email / Holat']];
+        trs.forEach(function (tr) {
+          var initPw = tr.getAttribute('data-initpw') || '';
+          var email = tr.getAttribute('data-email') || '';
+          data.push([
+            tr.getAttribute('data-guruh') || 'Guruhsiz',
+            tr.getAttribute('data-order') || '',
+            tr.getAttribute('data-name') || '',
+            tr.getAttribute('data-login') || '',
+            initPw || '(shaxsiy parol o\'rnatilgan)',
+            email || (initPw ? 'Kutilmoqda' : 'Faol')
+          ]);
+        });
+        if (window.XLSX) {
+          var ws = XLSX.utils.aoa_to_sheet(data);
+          var wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Login-Parollar');
+          XLSX.writeFile(wb, 'deborah-talabalar-login-parol.xlsx');
+          return;
+        }
+        var csv = '\uFEFF' + data.map(function (row) {
+          return row.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+        }).join('\n');
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'deborah-talabalar-login-parol.csv';
+        a.click();
+      });
+    }
+
     /* ── CSP-safe kliklar ──────────────────────────────────────────────
        Admin sahifalarida CSP `script-src-attr 'none'` — inline onclick
        ishlamaydi. Shuning uchun barcha amallar data-atribut + delegate. */
     document.addEventListener('click', function (e) {
       var el;
       if ((el = e.target.closest('[data-reload]'))) { location.reload(); return; }
+      if ((el = e.target.closest('[data-reset-cred]'))) {
+        resetStudentCredentials(el.getAttribute('data-reset-cred'), el.getAttribute('data-student-name') || '');
+        return;
+      }
       if ((el = e.target.closest('[data-del-student]'))) {
         deleteStudent(el.getAttribute('data-del-student'), el.getAttribute('data-student-name') || '');
         return;

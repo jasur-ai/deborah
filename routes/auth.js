@@ -1868,6 +1868,7 @@ router.post('/user/login',
           // DB'dagi email_verified faktik holati sessiyaga tushadi.
           email: userData.email || null,
           emailVerified: userData.email_verified === true,
+          mustSetupCredentials: userData.must_setup_credentials === true,
         };
 
         // regenerate() yangi bo'sh sessiya yaratadi — CSRF token'ni qayta
@@ -2009,6 +2010,9 @@ router.post('/user/login',
         // rejected → sabab bilan rad etilgan ekran. Hech qachon panel/workspace emas.
         if (role === 'teacher_pending' || role === 'teacher_rejected') {
           return res.redirect('/user/teacher-approval');
+        }
+        if (userData.must_setup_credentials === true) {
+          return res.redirect('/user/complete-account');
         }
         if (role === 'teacher') return res.redirect('/teacher');
         if (role === 'admin') return res.redirect('/admin/dashboard');

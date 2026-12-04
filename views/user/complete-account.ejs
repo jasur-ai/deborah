@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="uz" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <style>
+    body{margin:0;min-height:100vh;background:var(--deborah-semantic-color-surface-default);color:var(--deborah-semantic-color-text-primary);font-family:'Source Sans 3',system-ui,sans-serif;display:flex;flex-direction:column;}
+    .ca-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);}
+    .ca-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-family:'Manrope',cursive;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
+    .ca-brand img{height:30px;width:auto;}
+    .ca-logout{font-size:.82rem;font-weight:700;color:var(--deborah-semantic-color-text-muted);text-decoration:none;padding:8px 12px;border-radius:10px;border:1px solid var(--deborah-semantic-color-border-default);}
+    .ca-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:28px 16px 60px;}
+    .ca-card{width:100%;max-width:460px;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:20px;padding:28px 24px;box-shadow:0 16px 48px rgba(0,0,0,.16);}
+    .ca-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:rgba(2,132,199,.14);color:var(--deborah-semantic-color-action-primary);font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px;}
+    .ca-title{font-family:'Manrope',cursive;font-size:1.45rem;font-weight:800;margin:0 0 6px;}
+    .ca-sub{font-size:.88rem;line-height:1.5;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin:0 0 18px;}
+    .ca-info{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:var(--deborah-semantic-color-surface-input);border:1px solid var(--deborah-semantic-color-border-default);margin-bottom:18px;font-size:.84rem;font-weight:600;}
+    .ca-info div{display:flex;justify-content:space-between;gap:10px;}
+    .ca-info span{color:var(--deborah-semantic-color-text-muted);}
+    .ca-info code{font-family:ui-monospace,'Cascadia Mono',monospace;font-weight:800;}
+    .ca-fld{margin-bottom:14px;}
+    .ca-lbl{display:block;font-size:.76rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--deborah-semantic-color-text-muted);margin-bottom:6px;}
+    .ca-inp{width:100%;min-height:48px;box-sizing:border-box;border-radius:12px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);font:inherit;font-size:.95rem;font-weight:600;padding:0 14px;}
+    .ca-inp:focus{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:1px;}
+    .ca-pw-wrap{position:relative;}
+    .ca-pw-wrap .ca-inp{padding-right:48px;}
+    .ca-pw-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-width:40px;min-height:40px;border:0;background:transparent;color:var(--deborah-semantic-color-text-muted);cursor:pointer;font-size:1rem;border-radius:8px;}
+    .ca-hint{font-size:.76rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin-top:5px;}
+    .ca-submit{width:100%;min-height:50px;margin-top:8px;border:0;border-radius:12px;background:var(--deborah-semantic-color-action-primary);color:#fff;font:inherit;font-size:.96rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
+    .ca-submit[disabled]{opacity:.6;cursor:progress;}
+    .ca-msg{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:.84rem;font-weight:700;}
+    .ca-msg.show{display:block;}
+    .ca-msg.err{background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.35);color:#ef4444;}
+    .ca-msg.ok{background:rgba(22,163,74,.12);border:1px solid rgba(22,163,74,.35);color:#22c55e;}
+  </style>
+</head>
+<body>
+  <nav class="ca-nav">
+    <a class="ca-brand" href="/"><img src="/images/logo-vintage.png" alt="Deborah"> Deborah</a>
+    <a class="ca-logout" href="/user/logout">Chiqish</a>
+  </nav>
+
+  <main class="ca-wrap">
+    <section class="ca-card">
+      <span class="ca-tag"><%- icon('shieldCheck', 13) %> Birinchi kirish</span>
+      <h1 class="ca-title">Hisobingizni faollashtiring</h1>
+      <p class="ca-sub">Xavfsizlik va parolni tiklash imkoniyati uchun shaxsiy <b>email</b> manzilingizni hamda <b>yangi parolingizni</b> kiriting.</p>
+
+      <div class="ca-info">
+        <div><span>Talaba:</span><b><%= fullName %></b></div>
+        <% if (guruh) { %><div><span>Guruh:</span><b><%= guruh %></b></div><% } %>
+        <div><span>Login:</span><code><%= login %></code></div>
+      </div>
+
+      <form id="ca-form" novalidate>
+        <div class="ca-fld">
+          <label class="ca-lbl" for="ca-email">Email manzilingiz</label>
+          <input class="ca-inp" id="ca-email" type="email" autocomplete="email" placeholder="ism.familiya@gmail.com" value="<%= currentEmail || '' %>" required>
+        </div>
+
+        <div class="ca-fld">
+          <label class="ca-lbl" for="ca-pw">Yangi parol</label>
+          <div class="ca-pw-wrap">
+            <input class="ca-inp" id="ca-pw" type="password" autocomplete="new-password" placeholder="Kamida 8 belgi (harf + raqam)" required>
+            <button type="button" class="ca-pw-btn" data-toggle="ca-pw" aria-label="Parolni ko'rsatish">👁</button>
+          </div>
+          <div class="ca-hint">Kamida 8 ta belgi, ichida kamida 1 ta harf va 1 ta raqam bo'lsin.</div>
+        </div>
+
+        <div class="ca-fld">
+          <label class="ca-lbl" for="ca-pw2">Yangi parolni tasdiqlang</label>
+          <div class="ca-pw-wrap">
+            <input class="ca-inp" id="ca-pw2" type="password" autocomplete="new-password" placeholder="Parolni qayta kiriting" required>
+            <button type="button" class="ca-pw-btn" data-toggle="ca-pw2" aria-label="Parolni ko'rsatish">👁</button>
+          </div>
+        </div>
+
+        <button class="ca-submit" id="ca-btn" type="submit"><%- icon('check', 16) %> Saqlash va davom etish</button>
+        <div class="ca-msg" id="ca-msg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var csrf = window.__CSRF_TOKEN || '<%= csrfToken %>';
+      var form = document.getElementById('ca-form');
+      var emailEl = document.getElementById('ca-email');
+      var pwEl = document.getElementById('ca-pw');
+      var pw2El = document.getElementById('ca-pw2');
+      var btn = document.getElementById('ca-btn');
+      var msgEl = document.getElementById('ca-msg');
+
+      document.querySelectorAll('[data-toggle]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var inp = document.getElementById(b.getAttribute('data-toggle'));
+          if (!inp) return;
+          var show = inp.type === 'password';
+          inp.type = show ? 'text' : 'password';
+          b.textContent = show ? '🙈' : '👁';
+        });
+      });
+
+      function say(kind, text) {
+        msgEl.className = 'ca-msg show ' + kind;
+        msgEl.textContent = text;
+      }
+
+      async function postSetup(payload, retried) {
+        var res = await fetch('/user/api/complete-account', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          body: JSON.stringify(payload)
+        });
+        var json = await res.json().catch(function () { return {}; });
+        if (res.status === 403 && !retried) {
+          try {
+            var cr = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+            var cd = await cr.json().catch(function () { return {}; });
+            if (cd && cd.csrfToken) {
+              csrf = cd.csrfToken;
+              window.__CSRF_TOKEN = cd.csrfToken;
+              return postSetup(payload, true);
+            }
+          } catch (_) {}
+        }
+        return { res: res, json: json };
+      }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var email = (emailEl.value || '').trim();
+        var pw = pwEl.value || '';
+        var pw2 = pw2El.value || '';
+        if (!email) { say('err', 'Email manzilingizni kiriting'); emailEl.focus(); return; }
+        if (pw.length < 8) { say('err', 'Parol kamida 8 ta belgidan iborat bo\'lsin'); pwEl.focus(); return; }
+        if (pw !== pw2) { say('err', 'Parollar bir-biriga mos emas'); pw2El.focus(); return; }
+
+        btn.disabled = true;
+        btn.textContent = 'Saqlanmoqda…';
+        try {
+          var out = await postSetup({ email: email, newPassword: pw, confirmPassword: pw2 }, false);
+          if (out.res.ok && out.json.ok) {
+            say('ok', out.json.message || 'Saqlandi! Yo\'naltirilmoqda…');
+            setTimeout(function () { window.location.href = out.json.redirect || '/user/panel'; }, 500);
+            return;
+          }
+          say('err', (out.json && out.json.message) || 'Saqlashda xatolik');
+        } catch (err) {
+          say('err', 'Tarmoq xatosi: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Saqlash va davom etish';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
