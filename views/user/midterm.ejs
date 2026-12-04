@@ -112,8 +112,16 @@
               </select>
             </div>
             <div>
-              <label class="mtq-lbl" for="mtq-duration">Davomiylik (daqiqa)</label>
-              <input class="mtq-inp" id="mtq-duration" type="number" min="5" max="240" step="1" value="45">
+              <label class="mtq-lbl" for="mtq-count">Nechta savol beriladi</label>
+              <input class="mtq-inp" id="mtq-count" type="number" min="1" max="100" step="1" value="10">
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-perq">Har savolga (daqiqa)</label>
+              <input class="mtq-inp" id="mtq-perq" type="number" min="0.5" max="30" step="0.5" value="1">
+            </div>
+            <div>
+              <label class="mtq-lbl" for="mtq-open-min">Kirish oynasi (daqiqa)</label>
+              <input class="mtq-inp" id="mtq-open-min" type="number" min="15" max="1440" step="5" value="60">
             </div>
             <div>
               <label class="mtq-lbl" for="mtq-radius">Hudud radiusi (metr)</label>
@@ -273,7 +281,9 @@
                 title: document.getElementById('mtq-title').value.trim(),
                 testKey: document.getElementById('mtq-test').value,
                 groupId: document.getElementById('mtq-group').value,
-                durationMin: Number(document.getElementById('mtq-duration').value) || 45,
+                questionCount: Number(document.getElementById('mtq-count').value) || 10,
+                minutesPerQuestion: Number(document.getElementById('mtq-perq').value) || 1,
+                openMinutes: Number(document.getElementById('mtq-open-min').value) || 60,
                 radiusM: Number(document.getElementById('mtq-radius').value) || 150,
                 lat: lat,
                 lng: lng
@@ -362,7 +372,13 @@
             j.attempts.forEach(function (a) {
               var pct = a.percent === null ? '—' : (a.percent + '%');
               var cls = a.percent === null ? '' : (a.percent >= 60 ? 'mtq-pct--ok' : 'mtq-pct--bad');
-              var statusTxt = a.disqualified ? 'Diskvalifikatsiya' : (a.submitted ? 'Topshirgan' : 'Kirmoqda');
+              var statusTxt = a.disqualified
+                ? 'Diskvalifikatsiya'
+                : (a.zeroed
+                  ? 'Chiqib ketgan (0%)'
+                  : (a.submitted
+                    ? ('Topshirgan (' + (a.correct ?? 0) + '/' + (a.total ?? 0) + ')')
+                    : 'Ishlamoqda'));
               html += '<tr><td>' + esc(a.name) + '</td><td>' + statusTxt + '</td>' +
                 '<td class="mtq-pct ' + cls + '">' + pct + '</td>' +
                 '<td>' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +

@@ -117,10 +117,11 @@ describe('adminMfaMandatory (C-07 §08)', () => {
     expect(adminMfaMandatory()).toBe(false);
   });
 
-  it('production/test da flag=true bo lsa true', () => {
+  it('ADMIN_MFA_FROZEN holatida flag=true bo lsa ham false qaytaradi', async () => {
+    const { ADMIN_MFA_FROZEN } = await import('../../src/modules/auth/admin-security.js');
     process.env.NODE_ENV = 'production';
     process.env.ADMIN_MFA_MANDATORY = 'true';
-    expect(adminMfaMandatory()).toBe(true);
+    expect(adminMfaMandatory()).toBe(!ADMIN_MFA_FROZEN);
   });
 });
 

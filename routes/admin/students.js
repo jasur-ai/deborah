@@ -308,9 +308,24 @@ router.delete('/api/students/:id', requireAdminMfaStepUp, async (req, res) => {
 // ── POST /admin/api/students/:id/move — Talabani boshqa guruhga o'tqizish ──
 router.post('/api/students/:id/move', requireAdminMfaStepUp, async (req, res) => {
   try {
-    const { id } = req.params;
-    const { group_id } = req.body;
-    await fb.update(`students/${id}`, { group_id });
+    const id = cleanField(req.params.id, 120);
+    const targetGroupId = cleanField(req.body?.group_id, 120);
+    const prevSnap = await fb.get(`students/${id}`);
+    if (!prevSnap.exists()) return res.status(404).json({ error: 'Talaba topilmadi' });
+    const prev = prevSnap.val() || {};
+    const oldGroupId = prev.group_id || '';
+
+    let newGuruh = '';
+    if (targetGroupId) {
+      const gSnap = await fb.get(`groups/${targetGroupId}`);
+      if (!gSnap.exists()) return res.status(404).json({ error: 'Guruh topilmadi' });
+      const g = gSnap.val() || {};
+      newGuruh = g.title || targetGroupId;
+    }
+
+    await fb.update(`students/${id}`, { group_id: targetGroupId, guruh: newGuruh });
+    if (oldGroupId && oldGroupId !== targetGroupId) await syncGroupCount(oldGroupId);
+    if (targetGroupId) await syncGroupCount(targetGroupId);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

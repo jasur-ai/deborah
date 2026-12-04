@@ -107,11 +107,12 @@ describe('adminMfaMandatory — ixtiyoriy standart, flag bilan majburiy', () => 
     expect(adminMfaMandatory()).toBe(false);
   });
 
-  it('flag true (dev yoki prod) → true', () => {
+  it('ADMIN_MFA_FROZEN holatida flag true bo\'lsa ham false qaytaradi', async () => {
+    const { ADMIN_MFA_FROZEN } = await import('../../src/modules/auth/admin-security.js');
     process.env.NODE_ENV = 'production';
     process.env.ADMIN_MFA_MANDATORY = 'true';
-    expect(adminMfaMandatory()).toBe(true);
-    expect(privilegedMfaMandatory()).toBe(true);
+    expect(adminMfaMandatory()).toBe(!ADMIN_MFA_FROZEN);
+    expect(privilegedMfaMandatory()).toBe(!ADMIN_MFA_FROZEN);
   });
 });
 

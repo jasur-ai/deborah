@@ -112,12 +112,30 @@
         try {
           var pos = await askLocation();
           say('info', 'Tekshirilmoqda…');
-          var res = await fetch('/api/midterm/join', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-            body: JSON.stringify({ code: code, name: name, lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy })
-          });
-          var json = await res.json().catch(function () { return {}; });
+          async function doJoin(retried) {
+            var res = await fetch('/api/midterm/join', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+              body: JSON.stringify({ code: code, name: name, lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy })
+            });
+            var json = await res.json().catch(function () { return {}; });
+            if (res.status === 403 && !retried && (!json || /csrf/i.test(String(json.error || '')))) {
+              try {
+                var cr = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+                var cd = await cr.json().catch(function () { return {}; });
+                if (cd && cd.csrfToken) {
+                  csrf = cd.csrfToken;
+                  window.__CSRF_TOKEN = cd.csrfToken;
+                  return doJoin(true);
+                }
+              } catch (_) {}
+            }
+            return { res: res, json: json };
+          }
+          var out = await doJoin(false);
+          var res = out.res;
+          var json = out.json;
           if (res.ok && json.ok) {
             say('ok', 'Tasdiqlandi (' + json.distance + ' m). Imtihon ochilmoqda…');
             window.location.href = json.url;

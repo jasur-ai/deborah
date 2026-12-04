@@ -15,13 +15,13 @@ function cleanName(value) {
   return String(value == null ? '' : value).trim().replace(/\s+/g, ' ').slice(0, GURUH_MAX);
 }
 
-/** "II-82" | "II82" | "82II" → "82|ii" */
+/** "II-82" | "II82" | "82II" → "82|ii" (takror tokenlar saqlanadi: "2-2-A" → "2|2|a" !== "2|a") */
 export function normalizeGroupKey(name) {
   const raw = cleanName(name).toLowerCase();
   if (!raw) return '';
   const tokens = raw.match(/[0-9]+|[a-z\u0430-\u044f\u0451]+/g) || [];
   if (!tokens.length) return '';
-  return [...new Set(tokens)].sort().join('|');
+  return tokens.slice().sort().join('|');
 }
 
 async function syncGroupCount(groupId) {
@@ -42,10 +42,17 @@ async function syncGroupCount(groupId) {
  * Idempotent: takroriy chaqiruv hech narsani o'zgartirmaydi.
  */
 export async function mergeDuplicateGroups(actor = 'system') {
-  const [groupsSnap, studentsSnap] = await Promise.all([fb.get('groups'), fb.get('students')]);
+  const [groupsSnap, studentsSnap, midtermsSnap, attemptsSnap] = await Promise.all([
+    fb.get('groups'),
+    fb.get('students'),
+    fb.get('midterms').catch(() => null),
+    fb.get('midterm_attempts').catch(() => null),
+  ]);
   if (!groupsSnap.exists()) return { merged: 0, removed: 0 };
   const groups = groupsSnap.val() || {};
   const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};
+  const midterms = midtermsSnap && midtermsSnap.exists() ? midtermsSnap.val() || {} : {};
+  const attempts = attemptsSnap && attemptsSnap.exists() ? attemptsSnap.val() || {} : {};
 
   const buckets = new Map();
   Object.entries(groups).forEach(([id, g]) => {
@@ -72,6 +79,21 @@ export async function mergeDuplicateGroups(actor = 'system') {
           await fb.update(`students/${sid}`, { group_id: canonId, guruh: canon.title || canonId });
           s.group_id = canonId;
           s.guruh = canon.title || canonId;
+        }
+      }
+      // Shu takror guruhga biriktirilgan oraliq nazorat va urinishlar kanonikka ko'chiriladi
+      for (const [midId, m] of Object.entries(midterms)) {
+        if (m && m.groupId === dupId) {
+          await fb.update(`midterms/${midId}`, { groupId: canonId, groupTitle: canon.title || canonId }).catch(() => {});
+          m.groupId = canonId;
+        }
+      }
+      for (const [midId, attMap] of Object.entries(attempts)) {
+        for (const [tok, att] of Object.entries(attMap || {})) {
+          if (att && att.groupId === dupId) {
+            await fb.update(`midterm_attempts/${midId}/${tok}`, { groupId: canonId }).catch(() => {});
+            att.groupId = canonId;
+          }
         }
       }
       await fb.remove(`groups/${dupId}`);

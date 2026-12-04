@@ -3,418 +3,464 @@
 <head>
   <%- include('../partials/head') %>
   <style>
-    body{background:var(--deborah-semantic-color-surface-default);min-height:100vh;}
-    .mt-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--deborah-semantic-color-border-default);background:var(--bg-overlay);backdrop-filter:blur(14px);position:sticky;top:0;z-index:20;}
-    .mt-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-family:'Manrope',cursive;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
-    .mt-brand img{height:28px;width:auto;}
-    .mt-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);font-size:.76rem;font-weight:800;color:var(--deborah-semantic-color-text-muted);}
-    .mt-chip--timer{color:var(--deborah-semantic-color-text-primary);font-variant-numeric:tabular-nums;}
-    .mt-chip--warn{color:#b45309;border-color:rgba(217,119,6,.4);background:rgba(217,119,6,.1);}
-    .mt-wrap{max-width:760px;margin:0 auto;padding:22px 16px 90px;}
-    .mt-title{font-family:'Manrope',cursive;font-size:1.45rem;font-weight:800;margin:0 0 6px;color:var(--deborah-semantic-color-text-primary);}
-    .mt-meta{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px;}
-    .mt-card{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:18px;padding:20px;}
-    .mt-card-h{font-family:'Manrope',cursive;font-size:1.05rem;font-weight:800;margin:0 0 6px;color:var(--deborah-semantic-color-text-primary);}
-    .mt-card-p{margin:0;font-size:.86rem;font-weight:600;line-height:1.55;color:var(--deborah-semantic-color-text-muted);}
-    .mt-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0;}
-    .mt-fact{border:1px solid var(--deborah-semantic-color-border-default);border-radius:12px;padding:10px 12px;}
-    .mt-fact-v{font-family:'Manrope',cursive;font-size:1.1rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
-    .mt-fact-k{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--deborah-semantic-color-text-muted);}
-    .mt-rules{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.28);font-size:.8rem;line-height:1.5;font-weight:700;color:#92400e;}
-    html[data-theme="dark"] .mt-rules{color:#fbbf24;}
-    .mt-start{width:100%;min-height:52px;margin-top:16px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;font:inherit;font-size:.95rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
-    .mt-start[disabled]{opacity:.6;cursor:progress;}
-    .mt-warn{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.35);font-size:.82rem;line-height:1.5;font-weight:700;color:#92400e;}
-    html[data-theme="dark"] .mt-warn{color:#fbbf24;}
-    .mt-q{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;padding:16px 18px;margin-bottom:12px;}
-    .mt-q-text{display:flex;gap:10px;font-size:.95rem;font-weight:700;line-height:1.45;color:var(--deborah-semantic-color-text-primary);margin-bottom:12px;}
-    .mt-q-num{flex:0 0 auto;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:rgba(37,99,235,.12);color:var(--deborah-semantic-color-action-primary);font-size:.76rem;font-weight:800;}
-    .mt-opt{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:11px;margin-top:8px;cursor:pointer;font-size:.88rem;font-weight:600;line-height:1.4;color:var(--deborah-semantic-color-text-primary);}
-    .mt-opt:hover{border-color:var(--deborah-semantic-color-action-primary);}
-    .mt-opt input{margin:2px 0 0;flex:0 0 auto;width:18px;height:18px;accent-color:var(--deborah-semantic-color-action-primary);}
-    .mt-answer{width:100%;box-sizing:border-box;min-height:48px;border-radius:11px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-input);color:var(--deborah-semantic-color-text-primary);font:inherit;font-size:.92rem;font-weight:600;padding:0 12px;}
-    .mt-answer:focus{outline:2px solid var(--deborah-semantic-color-action-primary);outline-offset:1px;}
-    .mt-actions{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:14px 0;background:linear-gradient(180deg,transparent,var(--deborah-semantic-color-surface-default) 40%);}
-    .mt-submit{flex:1;min-height:52px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;font:inherit;font-size:.95rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
-    .mt-submit[disabled]{opacity:.6;cursor:progress;}
-    .mt-status{margin:12px 0;padding:12px 14px;border-radius:12px;font-size:.85rem;font-weight:700;line-height:1.45;display:none;}
+    :root{
+      --mt-stage-bg:#070b14; --mt-stage-panel:#0f1626; --mt-stage-line:rgba(148,163,184,.18);
+      --mt-stage-text:#f2f6ff; --mt-stage-muted:#93a3bd; --mt-stage-gold:#d8b36a; --mt-stage-blue:#5b8cff;
+    }
+    html,body{height:100%;}
+    body.mt-stage-page{margin:0;background:radial-gradient(120% 80% at 50% -10%,#15213a 0%,var(--mt-stage-bg) 55%,#04070d 100%);color:var(--mt-stage-text);font-family:'Source Sans 3',system-ui,sans-serif;min-height:100dvh;overflow-x:hidden;}
+    .mt-stage{min-height:100dvh;display:flex;flex-direction:column;}
+    .mt-top{display:flex;align-items:center;gap:14px;padding:14px clamp(16px,3vw,34px);border-bottom:1px solid var(--mt-stage-line);background:rgba(7,11,20,.72);backdrop-filter:blur(12px);position:sticky;top:0;z-index:10;}
+    .mt-brand{display:inline-flex;align-items:center;gap:9px;font-family:'Manrope',cursive;font-weight:800;letter-spacing:.04em;color:var(--mt-stage-text);text-decoration:none;font-size:.95rem;}
+    .mt-brand img{height:26px;width:auto;filter:brightness(1.15);}
+    .mt-kicker{display:inline-flex;align-items:center;gap:8px;font-size:.66rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--mt-stage-gold);}
+    .mt-kicker i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.15);}
+    .mt-progress{margin-left:auto;display:flex;align-items:center;gap:12px;}
+    .mt-progress-txt{font-size:.78rem;font-weight:800;color:var(--mt-stage-muted);font-variant-numeric:tabular-nums;}
+    .mt-progress-track{width:min(22vw,180px);height:6px;border-radius:99px;background:rgba(148,163,184,.18);overflow:hidden;}
+    .mt-progress-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--mt-stage-blue),#8b5cf6);transition:width .3s ease;}
+    .mt-timer{display:inline-flex;align-items:baseline;gap:6px;padding:8px 14px;border-radius:12px;border:1px solid var(--mt-stage-line);background:rgba(15,22,38,.9);font-family:'Manrope',cursive;font-size:1.5rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;min-width:110px;justify-content:center;}
+    .mt-timer small{font-family:'Source Sans 3',sans-serif;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mt-stage-muted);}
+    .mt-timer.warn{color:#fbbf24;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08);}
+    .mt-timer.danger{color:#f87171;border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.1);}
+
+    .mt-body{flex:1;display:flex;justify-content:center;padding:clamp(16px,3vw,34px);}
+    .mt-panel{width:100%;max-width:1120px;display:flex;flex-direction:column;gap:18px;}
+
+    .mt-warnbar{display:none;align-items:center;gap:10px;padding:11px 16px;border-radius:12px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.09);color:#fcd34d;font-size:.84rem;font-weight:700;}
+    .mt-warnbar.show{display:flex;}
+    .mt-warnbar.danger{border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.1);color:#fca5a5;}
+
+    /* Intro */
+    .mt-intro{padding:clamp(22px,4vw,40px);border:1px solid var(--mt-stage-line);border-radius:22px;background:linear-gradient(160deg,rgba(23,33,54,.95),rgba(10,15,26,.95));box-shadow:0 30px 80px rgba(0,0,0,.45);}
+    .mt-intro h1{font-family:'Manrope',cursive;font-size:clamp(1.5rem,3vw,2.2rem);margin:8px 0 8px;font-weight:800;}
+    .mt-intro p{margin:0 0 22px;color:var(--mt-stage-muted);font-size:.96rem;line-height:1.6;font-weight:600;}
+    .mt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px;}
+    .mt-stat{padding:14px 16px;border:1px solid var(--mt-stage-line);border-radius:14px;background:rgba(148,163,184,.05);}
+    .mt-stat b{display:block;font-family:'Manrope',cursive;font-size:1.4rem;font-weight:800;}
+    .mt-stat span{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mt-stage-muted);}
+    .mt-rules{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:12px;border:1px solid rgba(248,113,113,.35);background:rgba(248,113,113,.07);color:#fca5a5;font-size:.84rem;font-weight:700;line-height:1.5;margin-bottom:20px;}
+    .mt-btn{min-height:54px;padding:0 26px;border:0;border-radius:14px;background:linear-gradient(135deg,#3b6df6,#7c4dff);color:#fff;font:inherit;font-size:1rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:transform .15s ease,opacity .2s;}
+    .mt-btn:active{transform:scale(.99);}
+    .mt-btn[disabled]{opacity:.55;cursor:progress;}
+    .mt-btn--ghost{background:transparent;border:1px solid var(--mt-stage-line);color:var(--mt-stage-text);}
+
+    /* Question stage */
+    .mt-qwrap{display:none;flex-direction:column;gap:18px;animation:mtIn .35s ease;}
+    .mt-qwrap.show{display:flex;}
+    @keyframes mtIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+    .mt-qcard{border:1px solid var(--mt-stage-line);border-radius:24px;background:linear-gradient(165deg,rgba(21,31,50,.96),rgba(9,14,24,.97));box-shadow:0 34px 90px rgba(0,0,0,.5);padding:clamp(20px,3.4vw,38px);}
+    .mt-qnum{display:inline-flex;align-items:center;gap:8px;font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--mt-stage-gold);margin-bottom:14px;}
+    .mt-qtext{font-family:'Manrope',cursive;font-size:clamp(1.3rem,2.4vw,2rem);line-height:1.35;font-weight:800;margin:0 0 24px;letter-spacing:.005em;}
+    .mt-opts{display:grid;gap:12px;}
+    .mt-opt{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:14px;border:1px solid var(--mt-stage-line);background:rgba(148,163,184,.045);color:var(--mt-stage-text);font:inherit;font-size:1.02rem;font-weight:700;line-height:1.4;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .12s;}
+    .mt-opt:hover{border-color:rgba(91,140,255,.6);background:rgba(91,140,255,.08);}
+    .mt-opt:active{transform:scale(.995);}
+    .mt-opt .k{flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--mt-stage-line);font-family:'Manrope',cursive;font-size:.95rem;font-weight:800;color:var(--mt-stage-muted);}
+    .mt-opt.sel{border-color:var(--mt-stage-blue);background:rgba(91,140,255,.14);box-shadow:0 0 0 1px rgba(91,140,255,.5) inset;}
+    .mt-opt.sel .k{background:var(--mt-stage-blue);border-color:var(--mt-stage-blue);color:#fff;}
+    .mt-opt.locked{opacity:.6;cursor:not-allowed;}
+    .mt-short{width:100%;box-sizing:border-box;min-height:58px;border-radius:14px;border:1px solid var(--mt-stage-line);background:rgba(148,163,184,.06);color:var(--mt-stage-text);font:inherit;font-size:1.05rem;font-weight:600;padding:0 18px;}
+    .mt-short:focus{outline:2px solid var(--mt-stage-blue);outline-offset:1px;}
+    .mt-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+    .mt-hint{margin:0;font-size:.78rem;font-weight:600;color:var(--mt-stage-muted);}
+    .mt-foot .mt-btn{margin-left:auto;}
+    .mt-status{margin-top:6px;padding:11px 14px;border-radius:12px;font-size:.84rem;font-weight:700;display:none;}
     .mt-status.show{display:block;}
-    .mt-status.err{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#b91c1c;}
-    .mt-status.info{background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.28);color:var(--deborah-semantic-color-text-primary);}
-    .mt-status.ok{background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.3);color:#15803d;}
-    html[data-theme="dark"] .mt-status.ok{color:#4ade80;}
-    html[data-theme="dark"] .mt-status.err{color:#f87171;}
-    .mt-result{background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:20px;padding:26px;text-align:center;}
-    .mt-result-num{font-family:'Manrope',cursive;font-size:3rem;font-weight:800;line-height:1;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),var(--gold,#c9a55c));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
-    .mt-result-lbl{margin-top:6px;font-size:.82rem;font-weight:700;color:var(--deborah-semantic-color-text-muted);}
-    .mt-result-sub{margin-top:14px;font-size:.86rem;font-weight:600;color:var(--deborah-semantic-color-text-primary);line-height:1.5;}
-    .mt-fb{margin-top:16px;}
+    .mt-status.err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:#fca5a5;}
+    .mt-status.info{background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.4);color:#bfd0ff;}
+
+    /* Result */
+    .mt-result{max-width:640px;margin:0 auto;width:100%;padding:clamp(24px,4vw,40px);border-radius:24px;border:1px solid var(--mt-stage-line);background:linear-gradient(165deg,rgba(21,31,50,.97),rgba(9,14,24,.98));text-align:center;box-shadow:0 34px 90px rgba(0,0,0,.5);}
+    .mt-result-num{font-family:'Manrope',cursive;font-size:clamp(3rem,7vw,4.6rem);font-weight:800;line-height:1;background:linear-gradient(135deg,#7aa2ff,var(--mt-stage-gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+    .mt-result-lbl{margin-top:8px;font-size:.86rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mt-stage-muted);}
+    .mt-result-sub{margin-top:16px;font-size:.92rem;font-weight:600;color:var(--mt-stage-text);line-height:1.6;}
+    .mt-result.mt-dq{border-color:rgba(248,113,113,.45);}
+    .mt-result.mt-dq .mt-result-num{background:none;-webkit-text-fill-color:#f87171;color:#f87171;font-size:clamp(1.5rem,3vw,2.1rem);}
+    .mt-fb{margin-top:22px;text-align:left;border-top:1px solid var(--mt-stage-line);padding-top:20px;}
+    .mt-fb h2{font-family:'Manrope',cursive;font-size:1.05rem;margin:0 0 6px;}
+    .mt-fb p{margin:0 0 12px;color:var(--mt-stage-muted);font-size:.84rem;font-weight:600;}
     .mt-fb-rates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0 12px;}
     .mt-fb-rates label{position:relative;}
     .mt-fb-rates input{position:absolute;opacity:0;pointer-events:none;}
-    .mt-fb-rates span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;font-weight:800;font-size:.86rem;color:var(--deborah-semantic-color-text-muted);cursor:pointer;}
-    .mt-fb-rates input:checked + span{border-color:var(--deborah-semantic-color-action-primary);background:rgba(37,99,235,.1);color:var(--deborah-semantic-color-action-primary);}
-    .mt-dq{background:rgba(220,38,38,.07);border:1px solid rgba(220,38,38,.35);}
-    .mt-dq .mt-result-num{background:none;-webkit-text-fill-color:#b91c1c;color:#b91c1c;font-size:1.35rem;}
-    html[data-theme="dark"] .mt-dq .mt-result-num{color:#f87171;}
-    @media(max-width:560px){.mt-wrap{padding:16px 12px 90px;}.mt-q{padding:14px;}.mt-facts{grid-template-columns:1fr 1fr;}.mt-result-num{font-size:2.4rem;}}
+    .mt-fb-rates span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--mt-stage-line);border-radius:10px;font-weight:800;color:var(--mt-stage-muted);cursor:pointer;}
+    .mt-fb-rates input:checked + span{border-color:var(--mt-stage-blue);background:rgba(91,140,255,.16);color:#bfd0ff;}
+    .mt-fb textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--mt-stage-line);background:rgba(148,163,184,.06);color:var(--mt-stage-text);font:inherit;padding:12px;min-height:86px;}
+
+    @media(max-width:640px){
+      .mt-top{flex-wrap:wrap;gap:10px;}
+      .mt-progress{margin-left:0;order:4;width:100%;}
+      .mt-progress-track{flex:1;width:auto;}
+      .mt-timer{font-size:1.25rem;padding:7px 11px;min-width:96px;}
+      .mt-stats{grid-template-columns:1fr 1fr;}
+      .mt-foot .mt-btn{width:100%;margin-left:0;}
+    }
   </style>
 </head>
-<body>
-  <nav class="mt-nav">
-    <a class="mt-brand" href="/"><img src="/images/logo-vintage.png" alt="Deborah"> Deborah</a>
-    <% if (!done) { %>
-    <span class="mt-chip mt-chip--timer" id="mt-timer" style="display:none" data-deadline="<%= Number(deadline) || 0 %>">--:--</span>
-    <% } %>
-  </nav>
-
-  <main class="mt-wrap">
-    <h1 class="mt-title"><%= mid.title || 'Oraliq nazorat' %></h1>
-    <div class="mt-meta">
-      <span class="mt-chip"><%- icon('users', 13) %> <%= mid.groupTitle || '—' %></span>
-      <span class="mt-chip"><%- icon('user', 13) %> <%= attempt.name || '—' %></span>
-      <span class="mt-chip"><%- icon('target', 13) %> <%= mid.radiusM || 150 %> m hudud</span>
-    </div>
-
-    <% if (done) { %>
-      <% if (disqualified) { %>
-        <div class="mt-result mt-dq">
-          <div class="mt-result-num">Diskvalifikatsiya</div>
-          <div class="mt-result-lbl">Urinish bekor qilindi</div>
-          <div class="mt-result-sub">Imtihon davomida <%= maxExits || 3 %> marta ilova/oynadan chiqib ketdingiz. Saqlangan javoblar: <%= result.correct %> / <%= result.total %>. Bu natija hisobga olinmaydi — o'qituvchiga murojaat qiling.</div>
-        </div>
-      <% } else { %>
-        <div class="mt-result">
-          <div class="mt-result-num"><%= result.percent %>%</div>
-          <div class="mt-result-lbl">Natija: <%= result.correct %> / <%= result.total %> to'g'ri javob</div>
-          <div class="mt-result-sub">Javoblaringiz o'qituvchiga yuborildi. Bu sahifani yopishingiz mumkin.</div>
-        </div>
-      <% } %>
-      <!-- Fikr-mulohaza — FAQAT yakunda (o'yin davomida so'ralmaydi) -->
-      <section class="mt-card mt-fb" id="mt-fb">
-        <h2 class="mt-card-h">Fikr-mulohaza</h2>
-        <p class="mt-card-p">Nazorat yakunlandi. Bir daqiqangizni ajratib, taassurotingizni qoldiring — o'qituvchi va administrator ko'radi.</p>
-        <div class="mt-fb-rates" role="radiogroup" aria-label="Baho">
-          <% [1,2,3,4,5].forEach(function (r) { %>
-            <label><input type="radio" name="mt-fb-rating" value="<%= r %>"<%= r === 5 ? ' checked' : '' %>><span><%= r %></span></label>
-          <% }); %>
-        </div>
-        <textarea class="mt-answer" id="mt-fb-comment" rows="3" maxlength="1000" style="min-height:88px;padding:10px 12px" placeholder="Izoh (ixtiyoriy)"></textarea>
-        <button class="mt-start" id="mt-fb-submit" type="button"><%- icon('check', 15) %> Fikrni yuborish</button>
-        <div class="mt-status" id="mt-fb-msg" role="status" aria-live="polite"></div>
-      </section>
-    <% } else { %>
-
-      <!-- Boshlash darvozasi -->
-      <section class="mt-card" id="mt-intro" <%= started ? 'hidden' : '' %>>
-        <h2 class="mt-card-h">Boshlashga tayyormisiz?</h2>
-        <p class="mt-card-p">«Boshlash»ni bosgandan keyin taymer ishga tushadi. Sahifadan chiqib ketmang — javoblaringiz avtomatik saqlanadi va qaytib kirsangiz tiklanadi.</p>
-        <div class="mt-facts">
-          <div class="mt-fact"><div class="mt-fact-v"><%= questions.length %></div><div class="mt-fact-k">savol</div></div>
-          <div class="mt-fact"><div class="mt-fact-v"><%= durationMin || 45 %> daq</div><div class="mt-fact-k">davomiylik</div></div>
-          <div class="mt-fact"><div class="mt-fact-v"><%= maxExits || 3 %>×</div><div class="mt-fact-k">chiqish limiti</div></div>
-        </div>
-        <div class="mt-rules"><%- icon('alertTriangle', 13) %> Diqqat: ilova yoki brauzer oynasidan <%= maxExits || 3 %> marta chiqib ketsangiz urinish diskvalifikatsiya qilinadi.</div>
-        <button class="mt-start" id="mt-start" type="button"><%- icon('play', 15) %> Boshlash</button>
-        <div class="mt-status" id="mt-start-status" role="status" aria-live="polite"></div>
-      </section>
-
-      <!-- Imtihon -->
-      <div id="mt-exam-block" <%= started ? '' : 'hidden' %>>
-        <div class="mt-warn" id="mt-warn" <%= (exits || 0) > 0 ? '' : 'hidden' %>></div>
-        <form id="mt-form">
-          <% questions.forEach(function (q, i) { %>
-            <div class="mt-q">
-              <div class="mt-q-text"><span class="mt-q-num"><%= i + 1 %></span><span><%= q.text %></span></div>
-              <% if (q.type === 'short_answer') { %>
-                <input class="mt-answer" type="text" data-q="<%= q.index %>" data-type="short_answer" placeholder="Javobingizni yozing" autocomplete="off">
-              <% } else if (q.type === 'multiple_select') { %>
-                <% q.options.forEach(function (opt, oi) { %>
-                  <label class="mt-opt"><input type="checkbox" data-q="<%= q.index %>" data-type="multiple_select" data-opt="<%= oi %>" value="<%= oi %>"><span><%= opt %></span></label>
-                <% }); %>
-              <% } else { %>
-                <% q.options.forEach(function (opt, oi) { %>
-                  <label class="mt-opt"><input type="radio" name="q_<%= q.index %>" data-q="<%= q.index %>" data-type="single" value="<%= oi %>"><span><%= opt %></span></label>
-                <% }); %>
-              <% } %>
-            </div>
-          <% }); %>
-
-          <div class="mt-status" id="mt-status" role="status" aria-live="polite"></div>
-          <div class="mt-actions">
-            <button class="mt-submit" id="mt-submit" type="submit"><%- icon('check', 16) %> Topshirish</button>
-          </div>
-        </form>
+<body class="mt-stage-page">
+  <div class="mt-stage">
+    <header class="mt-top">
+      <a class="mt-brand" href="/"><img src="/images/logo-vintage.png" alt="Deborah"> Deborah</a>
+      <span class="mt-kicker"><i></i> Oraliq nazorat</span>
+      <% if (!done && started) { %>
+      <div class="mt-progress">
+        <span class="mt-progress-txt" id="mt-progress-txt"><%= (qIndex || 0) + 1 %> / <%= qTotal || 1 %></span>
+        <div class="mt-progress-track"><div class="mt-progress-bar" id="mt-progress-bar" style="width:<%= Math.round((((qIndex || 0) + 1) / (qTotal || 1)) * 100) %>%"></div></div>
       </div>
-    <% } %>
-  </main>
+      <div class="mt-timer" id="mt-timer" data-deadline="<%= Number(qDeadline) || 0 %>" data-server-now="<%= Date.now() %>">--:--<small>qoldi</small></div>
+      <% } %>
+    </header>
 
+    <main class="mt-body">
+      <div class="mt-panel">
+        <% if (done) { %>
+          <section class="mt-result <%= disqualified ? 'mt-dq' : '' %>">
+            <% if (disqualified) { %>
+              <div class="mt-result-num">Diskvalifikatsiya</div>
+              <div class="mt-result-lbl">Urinish bekor qilindi</div>
+              <div class="mt-result-sub">Imtihon davomida <%= maxExits || 3 %> marta sayt/oynadan chiqib ketdingiz. Natija <b>0</b> — hisobga olinmaydi. O'qituvchingizga murojaat qiling.</div>
+            <% } else if (zeroed) { %>
+              <div class="mt-result-num">0%</div>
+              <div class="mt-result-lbl">Hisob saqlanmadi</div>
+              <div class="mt-result-sub">Nazorat davomida saytdan chiqib ketgansiz — bu urinish natijasi <b>0</b> va hisobga olinmaydi.</div>
+            <% } else { %>
+              <div class="mt-result-num"><%= Number(result && result.percent) || 0 %>%</div>
+              <div class="mt-result-lbl">Natija: <%= Number(result && result.correct) || 0 %> / <%= Number(result && result.total) || 0 %> to'g'ri javob</div>
+              <div class="mt-result-sub">Javoblaringiz o'qituvchiga yuborildi. Bu sahifani yopishingiz mumkin.</div>
+            <% } %>
+          </section>
+
+          <section class="mt-result mt-fb" id="mt-fb">
+            <h2>Fikr-mulohaza</h2>
+            <p>Nazorat yakunlandi. Bir daqiqangizni ajratib, taassurotingizni qoldiring.</p>
+            <div class="mt-fb-rates" role="radiogroup" aria-label="Baho">
+              <% [1,2,3,4,5].forEach(function (r) { %>
+                <label><input type="radio" name="mt-fb-rating" value="<%= r %>"<%= r === 5 ? ' checked' : '' %>><span><%= r %></span></label>
+              <% }); %>
+            </div>
+            <textarea id="mt-fb-comment" maxlength="1000" placeholder="Izoh (ixtiyoriy)"></textarea>
+            <div style="margin-top:12px"><button class="mt-btn" id="mt-fb-submit" type="button">Fikrni yuborish</button></div>
+            <div class="mt-status" id="mt-fb-msg" role="status" aria-live="polite"></div>
+          </section>
+        <% } else if (!started) { %>
+          <section class="mt-intro">
+            <div class="mt-kicker"><i></i> Oraliq nazorat</div>
+            <h1><%= mid.title || 'Oraliq nazorat' %></h1>
+            <p><b><%= mid.groupTitle || '—' %></b> guruhi uchun. Savollar test bankidan <b>har bir talabaga alohida random</b> tanlanadi. Har savolga alohida vaqt beriladi — vaqt tugasa savol yopiladi va keyingisiga o'tadi, orqaga qaytish yo'q.</p>
+            <div class="mt-stats">
+              <div class="mt-stat"><b><%= questionCount || qTotal || 0 %></b><span>savol</span></div>
+              <div class="mt-stat"><b><%= (Number(secondsPerQuestion) || 60) >= 60 ? ((Number(secondsPerQuestion) || 60) / 60) : (Number(secondsPerQuestion) || 60) %></b><span><%= (Number(secondsPerQuestion) || 60) >= 60 ? 'daqiqa / savol' : 'soniya / savol' %></span></div>
+              <div class="mt-stat"><b><%= Math.max(1, Math.ceil(((questionCount || qTotal || 1) * (Number(secondsPerQuestion) || 60)) / 60)) %></b><span>daqiqa jami</span></div>
+            </div>
+            <div class="mt-rules"><%- icon('alertTriangle', 16) %> <span>Savollar har bir talabaga alohida tasodifiy tartibda beriladi va orqaga qaytish yo'q. Ilova yoki brauzer oynasidan chiqilsa sahifa qayta yuklanadi, vaqt esa to'xtamay davom etadi.</span></div>
+            <button class="mt-btn" id="mt-start" type="button"><%- icon('play', 16) %> Boshlash</button>
+            <div class="mt-status" id="mt-start-status" role="status" aria-live="polite"></div>
+          </section>
+        <% } else { %>
+          <div class="mt-warnbar <%= zeroed ? 'danger' : '' %>" id="mt-warnbar">
+            <%- icon('alertTriangle', 15) %>
+            <span id="mt-warn-text"><%= zeroed ? 'Saytdan chiqib ketgansiz — bu urinish natijasi 0 bo\'ladi.' : '' %></span>
+          </div>
+
+          <section class="mt-qwrap show" id="mt-qwrap">
+            <div class="mt-qcard">
+              <div class="mt-qnum" id="mt-qnum">Savol <%= (qIndex || 0) + 1 %> / <%= qTotal || 1 %></div>
+              <h2 class="mt-qtext" id="mt-qtext"><%= current ? current.text : '' %></h2>
+              <div class="mt-opts" id="mt-opts"></div>
+              <div class="mt-status" id="mt-status" role="status" aria-live="polite"></div>
+            </div>
+            <div class="mt-foot">
+              <p class="mt-hint">Vaqt tugasa avtomatik keyingi savolga o'tadi. Orqaga qaytish yo'q.</p>
+              <button class="mt-btn" id="mt-next" type="button">Keyingi savol →</button>
+            </div>
+          </section>
+        <% } %>
+      </div>
+    </main>
+  </div>
+
+  <% if (!done) { %>
   <script>
     window.__MT = <%- JSON.stringify({
-      id: (typeof midtermId !== 'undefined' && midtermId) || mid.id || '',
-      token: attempt.token || '',
-      started: typeof started !== 'undefined' && !!started,
-      deadline: typeof deadline !== 'undefined' ? (Number(deadline) || 0) : 0,
-      exits: typeof exits !== 'undefined' ? (Number(exits) || 0) : 0,
-      maxExits: typeof maxExits !== 'undefined' ? (Number(maxExits) || 3) : 3,
+      id: midtermId || (mid && mid.id) || '',
+      token: (attempt && attempt.token) || '',
+      started: !!started,
       done: !!done,
-      disqualified: !!disqualified,
-      saved: (typeof savedAnswers !== 'undefined' && savedAnswers) ? savedAnswers : {},
+      zeroed: !!zeroed,
+      maxExits: Number(maxExits) || 3,
+      exits: Number(exits) || 0,
+      qIndex: Number(qIndex) || 0,
+      qTotal: Number(qTotal) || 0,
+      secondsPerQuestion: Number(secondsPerQuestion) || 60,
+      current: current || null,
+      savedAnswer: (current && attempt && attempt.answers) ? (attempt.answers[current.index] !== undefined ? attempt.answers[current.index] : null) : null,
+      serverNow: Number(Date.now())
     }).replace(/</g, '\\u003c') %>;
   </script>
   <script>
     (function () {
       var MT = window.__MT || {};
       var csrf = window.__CSRF_TOKEN || '';
-      var done = !!MT.done;
-      if (done) return;
-
-      var started = !!MT.started;
-      var submitted = !!MT.disqualified;
-      var deadline = Number(MT.deadline) || 0;
-      var exits = Number(MT.exits) || 0;
-      var MAX_EXITS = Number(MT.maxExits) || 3;
-      var saveTimer = null;
-      var lastExitAt = 0;
-      var exitWatching = false;
-      var startAt = Date.now();
-      var inFlightExit = false;
-
-      var introEl = document.getElementById('mt-intro');
-      var examBlock = document.getElementById('mt-exam-block');
       var startBtn = document.getElementById('mt-start');
-      var startStatus = document.getElementById('mt-start-status');
+      var nextBtn = document.getElementById('mt-next');
+      var optsEl = document.getElementById('mt-opts');
+      var qtextEl = document.getElementById('mt-qtext');
+      var qnumEl = document.getElementById('mt-qnum');
       var timerEl = document.getElementById('mt-timer');
-      var warnEl = document.getElementById('mt-warn');
-      var form = document.getElementById('mt-form');
-      var btn = document.getElementById('mt-submit');
+      var progTxt = document.getElementById('mt-progress-txt');
+      var progBar = document.getElementById('mt-progress-bar');
+      var warnBar = document.getElementById('mt-warnbar');
+      var warnText = document.getElementById('mt-warn-text');
       var statusEl = document.getElementById('mt-status');
 
-      function say(kind, text, el) {
-        var node = el || statusEl;
-        if (!node) return;
-        node.className = 'mt-status show ' + kind;
-        node.textContent = text;
+      var state = {
+        index: Number(MT.qIndex) || 0,
+        total: Number(MT.qTotal) || 0,
+        deadline: Number((timerEl && timerEl.getAttribute('data-deadline')) || 0),
+        skew: Number(MT.serverNow) ? (Number(MT.serverNow) - Date.now()) : 0,
+        seconds: Number(MT.secondsPerQuestion) || 60,
+        answer: MT.savedAnswer,
+        busy: false,
+        done: !!MT.done
+      };
+      var tickIv = null;
+
+      function now() { return Date.now() + state.skew; }
+
+      function say(kind, text) {
+        if (!statusEl) return;
+        if (!text) { statusEl.className = 'mt-status'; statusEl.textContent = ''; return; }
+        statusEl.className = 'mt-status show ' + kind;
+        statusEl.textContent = text;
       }
 
-      function postJson(url, payload, keepalive) {
+      function postJson(url, payload, keepalive, _retried) {
         return fetch(url, {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
           body: JSON.stringify(payload),
           keepalive: !!keepalive
-        }).then(function (r) { return r.json().catch(function () { return {}; }); });
-      }
-
-      function collect() {
-        var out = {};
-        if (!form) return out;
-        form.querySelectorAll('input[type="radio"]:checked').forEach(function (el) {
-          out[el.getAttribute('data-q')] = Number(el.value);
-        });
-        form.querySelectorAll('input[type="checkbox"]').forEach(function (el) {
-          var q = el.getAttribute('data-q');
-          if (!Array.isArray(out[q])) out[q] = [];
-          if (el.checked) out[q].push(Number(el.value));
-        });
-        form.querySelectorAll('input[data-type="short_answer"]').forEach(function (el) {
-          out[el.getAttribute('data-q')] = el.value;
-        });
-        return out;
-      }
-
-      function applySaved() {
-        var saved = MT.saved || {};
-        if (!form) return;
-        Object.keys(saved).forEach(function (key) {
-          var value = saved[key];
-          if (Array.isArray(value)) {
-            value.forEach(function (oi) {
-              var el = form.querySelector('input[type="checkbox"][data-q="' + key + '"][data-opt="' + oi + '"]');
-              if (el) el.checked = true;
-            });
-          } else if (typeof value === 'number') {
-            var radio = form.querySelector('input[type="radio"][data-q="' + key + '"][value="' + value + '"]');
-            if (radio) radio.checked = true;
-          } else if (typeof value === 'string') {
-            var inp = form.querySelector('input[data-type="short_answer"][data-q="' + key + '"]');
-            if (inp) inp.value = value;
-          }
-        });
-      }
-
-      function saveAnswers(keepalive) {
-        if (!started || submitted) return Promise.resolve({});
-        return postJson('/api/midterm/answer', { id: MT.id, token: MT.token, answers: collect() }, keepalive)
-          .then(function (j) {
-            if (j && j.error === 'disqualified') showDisqualified();
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (r.status === 403 && !_retried && (!j || /csrf/i.test(String(j.error || '')))) {
+              return fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' })
+                .then(function (cr) { return cr.json().catch(function () { return {}; }); })
+                .then(function (cd) {
+                  if (cd && cd.csrfToken) {
+                    csrf = cd.csrfToken;
+                    window.__CSRF_TOKEN = cd.csrfToken;
+                    return postJson(url, payload, keepalive, true);
+                  }
+                  return j;
+                });
+            }
             return j;
-          })
-          .catch(function () { return {}; });
+          });
+        });
       }
 
-      function scheduleSave() {
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(function () { saveAnswers(false); }, 700);
+      function setProgress(index, total) {
+        if (progTxt) progTxt.textContent = (index + 1) + ' / ' + total;
+        if (progBar) progBar.style.width = Math.round(((index + 1) / Math.max(1, total)) * 100) + '%';
+        if (qnumEl) qnumEl.textContent = 'Savol ' + (index + 1) + ' / ' + total;
       }
 
-      function updateWarn() {
-        if (!warnEl) return;
-        if (exits <= 0) { warnEl.hidden = true; return; }
-        warnEl.hidden = false;
-        var left = Math.max(0, MAX_EXITS - exits);
-        warnEl.textContent = 'Diqqat: imtihondan ' + exits + ' marta chiqib ketdingiz. ' +
-          (left > 0 ? 'Yana ' + left + ' marta chiqsangiz urinish diskvalifikatsiya qilinadi.' : 'Limit tugadi.');
-      }
-
-      function showDisqualified() {
-        submitted = true;
-        if (timerEl) timerEl.style.display = 'none';
-        var wrap = examBlock;
-        if (!wrap) return;
-        wrap.innerHTML = '<div class="mt-result mt-dq"><div class="mt-result-num">Diskvalifikatsiya</div>' +
-          '<div class="mt-result-lbl">Urinish bekor qilindi</div>' +
-          '<div class="mt-result-sub">Imtihondan ' + MAX_EXITS + ' marta chiqib ketganingiz uchun urinish yopildi. Saqlangan javoblar o\'qituvchiga yuborildi. O\'qituvchiga murojaat qiling.</div></div>';
-      }
-
-      function showResult(correct, total, percent) {
-        submitted = true;
-        if (timerEl) timerEl.style.display = 'none';
-        if (!form) return;
-        var box = document.createElement('div');
-        box.className = 'mt-result';
-        box.innerHTML = '<div class="mt-result-num">' + Number(percent) + '%</div>' +
-          '<div class="mt-result-lbl">Natija: ' + Number(correct) + ' / ' + Number(total) + ' to\'g\'ri javob</div>' +
-          '<div class="mt-result-sub">Javoblaringiz o\'qituvchiga yuborildi.</div>';
-        examBlock.insertBefore(box, form);
-        form.style.display = 'none';
-        if (warnEl) warnEl.hidden = true;
-        // Server-rendered yakuniy holat: natija + fikr-mulohaza formasi
-        setTimeout(function () { location.reload(); }, 1200);
-      }
-
-      async function doSubmit(auto) {
-        if (submitted) return;
-        submitted = true;
-        if (btn) { btn.disabled = true; btn.textContent = 'Yuborilmoqda…'; }
-        say('info', auto ? 'Vaqt tugadi — javoblar yuborilmoqda…' : 'Javoblar yuborilmoqda…');
-        try {
-          var j = await postJson('/api/midterm/submit', { id: MT.id, token: MT.token, answers: collect() });
-          if (j && j.ok) { showResult(j.correct, j.total, j.percent); return; }
-          if (j && j.error === 'disqualified') { showDisqualified(); return; }
-          submitted = false;
-          if (btn) { btn.disabled = false; btn.textContent = 'Topshirish'; }
-          say('err', (j && j.message) || 'Yuborishda xatolik');
-        } catch (err) {
-          submitted = false;
-          if (btn) { btn.disabled = false; btn.textContent = 'Topshirish'; }
-          say('err', 'Tarmoq xatosi: ' + err.message);
+      function tick() {
+        if (!timerEl || !state.deadline) return;
+        var left = Math.max(0, state.deadline - now());
+        var s = Math.ceil(left / 1000);
+        var mm = Math.floor(s / 60);
+        var ss = s % 60;
+        timerEl.innerHTML = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + '<small>qoldi</small>';
+        timerEl.classList.toggle('warn', left <= 15000 && left > 5000);
+        timerEl.classList.toggle('danger', left <= 5000);
+        if (left <= 0) {
+          clearInterval(tickIv);
+          autoAdvance();
         }
       }
 
-      // ── Taymer ──
-      var iv = null;
       function startTimer() {
-        if (!timerEl || !deadline) return;
-        timerEl.style.display = '';
-        var tick = function () {
-          var left = Math.max(0, deadline - Date.now());
-          var m = Math.floor(left / 60000);
-          var s = Math.floor((left % 60000) / 1000);
-          timerEl.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-          if (left <= 5 * 60000) timerEl.classList.add('mt-chip--warn');
-          if (left <= 0) {
-            clearInterval(iv);
-            timerEl.textContent = '00:00';
-            doSubmit(true);
-          }
-        };
-        if (iv) clearInterval(iv);
-        iv = setInterval(tick, 1000);
+        clearInterval(tickIv);
         tick();
-        // Har 20 soniyada javoblarni zaxiralash
-        setInterval(function () { if (!submitted) saveAnswers(false); }, 20000);
+        tickIv = setInterval(tick, 250);
       }
 
-      // ── Chiqib ketishni kuzatish ──
-      function sendExit(keepalive) {
-        if (!started || submitted) return;
-        if (Date.now() - startAt < 2000) return; // sahifa yuklanib ulgurmasin
-        if (Date.now() - lastExitAt < 2000) return; // takroriy eventlar
-        if (inFlightExit) return;
-        lastExitAt = Date.now();
-        inFlightExit = true;
-        saveAnswers(true);
-        postJson('/api/midterm/exit', { id: MT.id, token: MT.token }, keepalive)
-          .then(function (j) {
-            inFlightExit = false;
-            if (!j || !j.ok) return;
-            if (j.disqualified) { showDisqualified(); return; }
-            exits = Number(j.exits) || exits;
-            updateWarn();
-          })
-          .catch(function () { inFlightExit = false; });
-      }
+      function optionLetter(i) { return String.fromCharCode(65 + i); }
 
-      function watchExits() {
-        if (exitWatching) return;
-        exitWatching = true;
-        document.addEventListener('visibilitychange', function () {
-          if (document.visibilityState === 'hidden') sendExit(true);
-        });
-        window.addEventListener('pagehide', function () { sendExit(true); });
-      }
-      // Kuzatuv faqat imtihon boshlangandan keyin samarali
-
-      // ── Boshlash ──
-      if (startBtn) {
-        startBtn.addEventListener('click', async function () {
-          startBtn.disabled = true;
-          say('info', 'Boshlanmoqda…', startStatus);
-          try {
-            var j = await postJson('/api/midterm/start', { id: MT.id, token: MT.token });
-            if (!j || !j.ok) {
-              say('err', (j && j.message) || 'Boshlash imkoni yo\'q', startStatus);
-              startBtn.disabled = false;
-              return;
-            }
-            started = true;
-            deadline = Number(j.deadline) || deadline;
-            exits = Number(j.exits) || 0;
-            startAt = Date.now();
-            if (introEl) introEl.hidden = true;
-            if (examBlock) examBlock.hidden = false;
-            applySaved();
-            updateWarn();
-            startTimer();
-            watchExits();
-          } catch (err) {
-            say('err', 'Tarmoq xatosi: ' + err.message, startStatus);
-            startBtn.disabled = false;
+      function renderQuestion(q) {
+        if (!q) return;
+        state.answer = (MT.savedAnswer !== null && MT.savedAnswer !== undefined) ? MT.savedAnswer : state.answer;
+        if (qtextEl) qtextEl.textContent = q.text || '';
+        if (!optsEl) return;
+        optsEl.innerHTML = '';
+        if (q.type === 'short_answer') {
+          var inp = document.createElement('input');
+          inp.className = 'mt-short';
+          inp.type = 'text';
+          inp.maxLength = 200;
+          inp.placeholder = 'Javobingizni yozing';
+          inp.value = typeof state.answer === 'string' ? state.answer : '';
+          inp.addEventListener('input', function () {
+            state.answer = inp.value;
+            scheduleSave();
+          });
+          optsEl.appendChild(inp);
+          return;
+        }
+        (q.options || []).forEach(function (text, i) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mt-opt';
+          btn.setAttribute('data-i', String(i));
+          if (q.type === 'multiple_select') {
+            if (Array.isArray(state.answer) && state.answer.indexOf(i) !== -1) btn.classList.add('sel');
+          } else if (state.answer === i) {
+            btn.classList.add('sel');
           }
+          btn.innerHTML = '<span class="k">' + optionLetter(i) + '</span><span></span>';
+          btn.querySelector('span:last-child').textContent = text;
+          btn.addEventListener('click', function () {
+            if (state.busy) return;
+            if (q.type === 'multiple_select') {
+              var arr = Array.isArray(state.answer) ? state.answer.slice() : [];
+              var pos = arr.indexOf(i);
+              if (pos === -1) arr.push(i); else arr.splice(pos, 1);
+              state.answer = arr;
+              btn.classList.toggle('sel');
+            } else {
+              state.answer = i;
+              optsEl.querySelectorAll('.mt-opt').forEach(function (b) { b.classList.remove('sel'); });
+              btn.classList.add('sel');
+            }
+            scheduleSave();
+          });
+          optsEl.appendChild(btn);
         });
       }
 
-      if (form) {
-        applySaved();
-        form.addEventListener('change', scheduleSave);
-        form.addEventListener('input', function (e) {
-          if (e.target && e.target.getAttribute && e.target.getAttribute('data-type') === 'short_answer') scheduleSave();
-        });
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-          if (submitted) return;
-          if (!confirm('Javoblarni topshirishni tasdiqlaysizmi? Qayta o\'zgartirish mumkin bo\'lmaydi.')) return;
-          doSubmit(false);
-        });
+      var saveT = null;
+      function scheduleSave() {
+        clearTimeout(saveT);
+        saveT = setTimeout(function () {
+          if (state.busy || !MT.started) return;
+          postJson('/api/midterm/answer', { id: MT.id, token: MT.token, qIndex: state.index, answer: state.answer }).catch(function () {});
+        }, 350);
       }
 
-      if (started) {
+      function showResult(j) {
+        state.done = true;
+        clearInterval(tickIv);
+        location.reload();
+      }
+
+      function handlePayload(j) {
+        if (!j) { say('err', 'Tarmoq xatosi — qayta urinib ko\'ring'); return null; }
+        if (j.done) { showResult(j); return null; }
+        if (!j.question) { say('err', 'Savol yuklanmadi'); return null; }
+        state.index = Number(j.qIndex) || 0;
+        state.total = Number(j.qTotal) || state.total;
+        state.deadline = Number(j.qDeadline) || 0;
+        state.seconds = Number(j.secondsPerQuestion) || state.seconds;
+        if (j.serverNow) state.skew = Number(j.serverNow) - Date.now();
+        state.answer = null;
+        MT.savedAnswer = null;
+        setProgress(state.index, state.total);
+        renderQuestion(j.question);
         startTimer();
-        watchExits();
+        return j;
+      }
+
+      function advance(withAnswer) {
+        if (state.busy) return;
+        clearTimeout(saveT);
+        state.busy = true;
+        if (nextBtn) nextBtn.disabled = true;
+        say('info', 'Keyingi savol…');
+        postJson('/api/midterm/advance', {
+          id: MT.id, token: MT.token, qIndex: state.index,
+          answer: withAnswer ? state.answer : undefined
+        }).then(function (j) {
+          state.busy = false;
+          if (nextBtn) nextBtn.disabled = false;
+          if (!j || (!j.ok && !j.done)) { say('err', (j && j.message) || 'Xatolik'); return; }
+          say('', '');
+          handlePayload(j);
+        }).catch(function (e) {
+          state.busy = false;
+          if (nextBtn) nextBtn.disabled = false;
+          say('err', 'Tarmoq xatosi: ' + e.message);
+        });
+      }
+
+      function autoAdvance() {
+        if (state.busy || state.done) return;
+        if (nextBtn) nextBtn.disabled = true;
+        var hasAns = state.answer !== null && state.answer !== undefined && state.answer !== '' && (!Array.isArray(state.answer) || state.answer.length > 0);
+        advance(hasAns);
+      }
+
+      function start() {
+        if (!startBtn || state.busy) return;
+        state.busy = true;
+        startBtn.disabled = true;
+        say('info', 'Boshlanmoqda…');
+        postJson('/api/midterm/start', { id: MT.id, token: MT.token }).then(function (j) {
+          if (!j || !j.ok) {
+            state.busy = false;
+            startBtn.disabled = false;
+            say('err', (j && j.message) || 'Boshlash imkoni yo\'q');
+            return;
+          }
+          // Server rejasini (random savollar) olish uchun sahifani yangilaymiz.
+          location.reload();
+        }).catch(function (e) {
+          state.busy = false;
+          startBtn.disabled = false;
+          say('err', 'Tarmoq xatosi: ' + e.message);
+        });
+      }
+
+      // ── Ilovadan / brauzer oynasidan chiqilsa, qaytganda shunchaki sahifa qayta yuklanadi ──
+      var leftApp = false;
+      document.addEventListener('visibilitychange', function () {
+        if (!MT.started || state.done) return;
+        if (document.visibilityState === 'hidden') {
+          leftApp = true;
+        } else if (document.visibilityState === 'visible' && leftApp) {
+          location.reload();
+        }
+      });
+      window.addEventListener('pageshow', function (e) {
+        if (e && e.persisted && MT.started && !state.done) {
+          location.reload();
+        }
+      });
+
+      if (startBtn) startBtn.addEventListener('click', start);
+      if (nextBtn) nextBtn.addEventListener('click', function () { advance(true); });
+
+      if (MT.started) {
+        if (state.index > 0 || state.total > 0) setProgress(state.index, state.total);
+        if (MT.current) {
+          renderQuestion(MT.current);
+          setProgress(state.index, state.total);
+          startTimer();
+        } else {
+          fetch('/api/midterm/question?id=' + encodeURIComponent(MT.id) + '&token=' + encodeURIComponent(MT.token), { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (j && j.done) { location.reload(); return; }
+              if (j && j.ok) handlePayload(j);
+            })
+            .catch(function () { say('err', 'Savol yuklanmadi — sahifani yangilang'); });
+        }
       }
     })();
   </script>
+  <% } %>
+
   <% if (done) { %>
   <script>
     (function () {
@@ -422,6 +468,28 @@
       if (!btn) return;
       var msg = document.getElementById('mt-fb-msg');
       var csrf = window.__CSRF_TOKEN || '';
+      async function postFeedback(payload, retried) {
+        var res = await fetch('/api/feedback', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          body: JSON.stringify(payload)
+        });
+        var json = await res.json().catch(function () { return {}; });
+        if (res.status === 403 && !retried) {
+          try {
+            var cr = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+            var cd = await cr.json().catch(function () { return {}; });
+            if (cd && cd.csrfToken) {
+              csrf = cd.csrfToken;
+              window.__CSRF_TOKEN = cd.csrfToken;
+              return postFeedback(payload, true);
+            }
+          } catch (_) {}
+        }
+        return { res: res, json: json };
+      }
+
       btn.addEventListener('click', async function () {
         var rating = Number((document.querySelector('input[name="mt-fb-rating"]:checked') || {}).value || 0);
         var comment = (document.getElementById('mt-fb-comment').value || '').trim();
@@ -429,18 +497,12 @@
         msg.className = 'mt-status show info';
         msg.textContent = 'Yuborilmoqda…';
         try {
-          var res = await fetch('/api/feedback', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-            body: JSON.stringify({ scope: 'midterm', refId: window.__MT.id, token: window.__MT.token, rating: rating, comment: comment })
-          });
-          var json = await res.json().catch(function () { return {}; });
+          var out = await postFeedback({ scope: 'midterm', refId: '<%= midtermId %>', token: '<%= (attempt && attempt.token) || '' %>', rating: rating, comment: comment }, false);
+          var res = out.res;
+          var json = out.json;
           if (res.ok && json.ok) {
-            msg.className = 'mt-status show ok';
+            msg.className = 'mt-status show info';
             msg.textContent = json.message || 'Fikringiz uchun rahmat!';
-            document.getElementById('mt-fb').querySelector('.mt-fb-rates').style.display = 'none';
-            document.getElementById('mt-fb-comment').style.display = 'none';
-            btn.style.display = 'none';
             return;
           }
           msg.className = 'mt-status show err';

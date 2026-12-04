@@ -39,6 +39,10 @@ const MAX_RADIUS_M = 5000;
 const MIN_RADIUS_M = 30;
 const MAX_DURATION_MIN = 240;
 const MIN_DURATION_MIN = 5;
+// Har savolga beriladigan vaqt (soniya) — o'qituvchi daqiqada kiritadi.
+const MIN_SEC_PER_Q = 20;
+const MAX_SEC_PER_Q = 1800;
+const MAX_QUESTIONS_PER_ATTEMPT = 100;
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX = 12;
 // 3 marta ilova/oynadan chiqib ketish → diskvalifikatsiya (user qarori)
@@ -135,7 +139,8 @@ function attemptSummary(attempts) {
   const list = Object.values(attempts || {}).filter(Boolean);
   const closed = list.filter((a) => a.submitted);
   // Diskvalifikatsiya qilingan urinishlar o'rtachaga kirmaydi (natija hisobga olinmaydi)
-  const counted = closed.filter((a) => !a.disqualified);
+  // Diskvalifikatsiya va "chiqib ketgan" (0) urinishlar o'rtachaga kirmaydi.
+  const counted = closed.filter((a) => !a.disqualified && !a.zeroed);
   const avg = counted.length ? Math.round(counted.reduce((s, a) => s + (Number(a.percent) || 0), 0) / counted.length) : null;
   return { total: list.length, submitted: closed.length, avg };
 }
@@ -241,7 +246,20 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
     }
 
     const radiusM = Math.max(MIN_RADIUS_M, Math.min(MAX_RADIUS_M, Math.round(Number(body.radiusM) || 150)));
-    const durationMin = Math.max(MIN_DURATION_MIN, Math.min(MAX_DURATION_MIN, Math.round(Number(body.durationMin) || 45)));
+
+    // O'qituvchi belgilaydi: nechta savol beriladi, har savolga necha daqiqa va kirish oynasi.
+    const bankQuestions = Array.isArray(test.questions) ? test.questions.length : 0;
+    const perQuestionSec = Math.max(
+      MIN_SEC_PER_Q,
+      Math.min(MAX_SEC_PER_Q, Math.round((Number(body.minutesPerQuestion) || 1) * 60))
+    );
+    const questionCount = Math.max(
+      1,
+      Math.min(MAX_QUESTIONS_PER_ATTEMPT, bankQuestions, Math.round(Number(body.questionCount) || bankQuestions || 1))
+    );
+    const examDurationMin = Math.max(1, Math.ceil((questionCount * perQuestionSec) / 60));
+    const rawOpenMin = Math.round(Number(body.openMinutes) || 60);
+    const durationMin = Math.max(Math.max(15, examDurationMin + 15), Math.min(1440, rawOpenMin));
 
     // Kod unikalligi
     let code = '';
@@ -261,7 +279,12 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
       code,
       testKey,
       testName: String(test.name || 'Test'),
-      questionCount: Array.isArray(test.questions) ? test.questions.length : 0,
+      bankQuestionCount: bankQuestions,
+      // Har bir talabaga shu sondagi random savollar beriladi.
+      questionCount,
+      secondsPerQuestion: perQuestionSec,
+      minutesPerQuestion: +(perQuestionSec / 60).toFixed(2),
+      examDurationMin,
       ownerId: user.safeKey,
       ownerName: user.username,
       groupId,
@@ -314,6 +337,8 @@ router.post('/user/api/midterm/:id/delete', requireAuth, async (req, res) => {
     if (mid.code) await fb.remove(`midterm_codes/${mid.code}`).catch(() => {});
     await fb.remove(`midterms/${id}`).catch(() => {});
     await fb.remove(`midterm_attempts/${id}`).catch(() => {});
+    await fb.remove(`midterm_bonus/${id}`).catch(() => {});
+    await syncAllStudentBonuses().catch(() => {});
     return res.json({ ok: true });
   } catch (err) {
     return res.status(500).json({ ok: false, error: 'server' });
@@ -336,6 +361,9 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
         name: a.name || '—',
         submitted: !!a.submitted,
         disqualified: !!a.disqualified,
+        zeroed: !!a.zeroed,
+        reason: a.reason || (a.zeroed ? 'left_app' : ''),
+        exits: Number(a.exits) || 0,
         percent: a.submitted ? (Number(a.percent) || 0) : null,
         correct: a.correct ?? null,
         total: a.total ?? null,
@@ -453,30 +481,43 @@ router.post('/api/midterm/join', async (req, res) => {
     const attemptsSnap = await fb.get(`midterm_attempts/${midtermId}`);
     const attempts = attemptsSnap.exists() ? attemptsSnap.val() || {} : {};
     const existing = Object.entries(attempts).find(([, a]) => a && a.studentId === student.id);
-    if (existing && existing[1].submitted) {
+    if (existing && (existing[1].submitted || existing[1].disqualified)) {
       return res.status(409).json({ ok: false, error: 'already_submitted', message: 'Siz bu nazoratni allaqachon topshirgansiz' });
     }
 
     const token = existing ? existing[0] : crypto.randomBytes(16).toString('hex');
-    const attempt = {
-      token,
-      studentId: student.id,
-      name: `${student.ism || ''} ${student.familiya || ''}`.trim(),
-      groupId: mid.groupId,
-      joinedAt: existing ? (existing[1].joinedAt || now) : now,
-      lat,
-      lng,
-      accuracy,
-      distance,
-      ip: req.ip || '',
-      submitted: false,
-      startedAt: existing ? (existing[1].startedAt || 0) : 0,
-      deadline: existing ? (existing[1].deadline || 0) : 0,
-      exits: existing ? (existing[1].exits || 0) : 0,
-      answers: existing ? (existing[1].answers || {}) : {},
-      disqualified: false,
-    };
-    await fb.set(`midterm_attempts/${midtermId}/${token}`, attempt);
+    if (existing) {
+      // Mavjud urinish ustidan yozmaymiz — qOrder, qIndex, qDeadline va javoblar saqlanadi!
+      await fb.update(`midterm_attempts/${midtermId}/${token}`, {
+        lastJoinAt: now,
+        lat,
+        lng,
+        accuracy,
+        distance,
+        ip: req.ip || '',
+      });
+    } else {
+      const attempt = {
+        token,
+        studentId: student.id,
+        name: `${student.ism || ''} ${student.familiya || ''}`.trim(),
+        groupId: mid.groupId,
+        joinedAt: now,
+        lat,
+        lng,
+        accuracy,
+        distance,
+        ip: req.ip || '',
+        submitted: false,
+        startedAt: 0,
+        deadline: 0,
+        exits: 0,
+        answers: {},
+        disqualified: false,
+        zeroed: false,
+      };
+      await fb.set(`midterm_attempts/${midtermId}/${token}`, attempt);
+    }
 
     return res.json({
       ok: true,
@@ -595,6 +636,25 @@ async function loadExam(mid) {
 const BONUS_TOP = 7;
 const BONUS_POINTS = [7, 6, 5, 4, 3, 2, 1]; // 1-o'rin → 7 ball ... 7-o'rin → 1 ball
 
+async function syncAllStudentBonuses(preloadedBonuses = null, preloadedStudents = null) {
+  const [bonusSnap, studentsSnap] = await Promise.all([
+    preloadedBonuses ? Promise.resolve(null) : fb.get('midterm_bonus'),
+    preloadedStudents ? Promise.resolve(null) : fb.get('students'),
+  ]);
+  const allBonuses = preloadedBonuses || (bonusSnap && bonusSnap.exists() ? bonusSnap.val() || {} : {});
+  const students = preloadedStudents || (studentsSnap && studentsSnap.exists() ? studentsSnap.val() || {} : {});
+  const totals = {};
+  Object.values(allBonuses).forEach((b) => {
+    (b && b.awards ? b.awards : []).forEach((a) => {
+      if (!a || !a.studentId) return;
+      totals[a.studentId] = (totals[a.studentId] || 0) + (Number(a.points) || 0);
+    });
+  });
+  await Promise.all(Object.keys(students).map((sid) => fb.update(`students/${sid}`, {
+    bonus_points: totals[sid] || 0,
+  }).catch(() => {})));
+}
+
 async function recomputeBonus(midtermId) {
   const [attSnap, bonusSnap, studentsSnap] = await Promise.all([
     fb.get(`midterm_attempts/${midtermId}`),
@@ -603,7 +663,7 @@ async function recomputeBonus(midtermId) {
   ]);
   const attempts = attSnap.exists() ? attSnap.val() || {} : {};
   const ranked = Object.values(attempts)
-    .filter((a) => a && a.submitted && !a.disqualified)
+    .filter((a) => a && a.submitted && !a.disqualified && !a.zeroed && (Number(a.percent) || 0) > 0)
     .sort((a, b) => (Number(b.percent) || 0) - (Number(a.percent) || 0)
       || (Number(a.submittedAt) || 0) - (Number(b.submittedAt) || 0))
     .slice(0, BONUS_TOP);
@@ -620,17 +680,8 @@ async function recomputeBonus(midtermId) {
   // Barcha nazoratlar bo'yicha jami bonusni qayta hisoblash
   const allBonuses = bonusSnap.exists() ? bonusSnap.val() || {} : {};
   allBonuses[midtermId] = { awards };
-  const totals = {};
-  Object.values(allBonuses).forEach((b) => {
-    (b && b.awards ? b.awards : []).forEach((a) => {
-      if (!a || !a.studentId) return;
-      totals[a.studentId] = (totals[a.studentId] || 0) + (Number(a.points) || 0);
-    });
-  });
   const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};
-  await Promise.all(Object.keys(students).map((sid) => fb.update(`students/${sid}`, {
-    bonus_points: totals[sid] || 0,
-  }).catch(() => {})));
+  await syncAllStudentBonuses(allBonuses, students);
   return awards;
 }
 
@@ -638,6 +689,99 @@ function attemptDeadline(mid, attempt) {
   const fromAttempt = Number(attempt && attempt.deadline) || 0;
   if (fromAttempt) return fromAttempt;
   return Number(mid && mid.closesAt) || 0;
+}
+
+function clampSecPerQ(value) {
+  const n = Math.round(Number(value) || 60);
+  return Math.max(MIN_SEC_PER_Q, Math.min(MAX_SEC_PER_Q, n));
+}
+
+/** Fisher–Yates — crypto bilan aralashtirish (har talabaga har xil tartib). */
+function shuffleCopy(arr) {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomBytes(2).readUInt16BE(0) % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Talabaga ko'rsatiladigan savol — to'g'ri javob belgilarisiz. */
+function publicQuestion(exam, originalIndex) {
+  const eq = (exam || []).find((e) => Number(e.index) === Number(originalIndex));
+  if (!eq) return null;
+  return { index: eq.index, text: eq.text, type: eq.type, options: Array.isArray(eq.options) ? eq.options : [] };
+}
+
+/**
+ * Har savolga alohida vaqt: qIndex/qStartedAt/qDeadline ni server vaqti
+ * bo'yicha yurgizadi. Vaqti o'tgan savollar o'tkazib yuboriladi (orqaga yo'q).
+ */
+function reconcilePlan(attempt, exam, secs, now) {
+  const order = Array.isArray(attempt.qOrder) && attempt.qOrder.length
+    ? attempt.qOrder.map(Number)
+    : (exam || []).map((e) => Number(e.index));
+  let qIndex = Number(attempt.qIndex) || 0;
+  let qStartedAt = Number(attempt.qStartedAt) || Number(attempt.startedAt) || now;
+  let qDeadline = Number(attempt.qDeadline) || (qStartedAt + secs * 1000);
+  let changed = !Array.isArray(attempt.qOrder) || !attempt.qOrder.length || !Number(attempt.qDeadline);
+  while (qIndex < order.length && now > qDeadline) {
+    qIndex += 1;
+    qStartedAt = qDeadline;
+    qDeadline = qStartedAt + secs * 1000;
+    changed = true;
+  }
+  return { order, qIndex, qStartedAt, qDeadline, changed, finished: qIndex >= order.length };
+}
+
+function sanitizeSingle(eq, raw) {
+  if (!eq || raw === undefined) return undefined;
+  if (eq.type === 'short_answer') {
+    if (typeof raw !== 'string') return undefined;
+    const s = raw.slice(0, 200);
+    return s.trim() ? s : undefined;
+  }
+  if (eq.type === 'multiple_select') {
+    if (!Array.isArray(raw)) return undefined;
+    const arr = [...new Set(raw.map((x) => Math.floor(+x)).filter((n) => Number.isInteger(n) && n >= 0 && n < eq.options.length))];
+    return arr.length ? arr : undefined;
+  }
+  const n = Math.floor(+raw);
+  return Number.isInteger(n) && n >= 0 && n < eq.options.length ? n : undefined;
+}
+
+/**
+ * Urinishni yakunlash. "Chiqib ketgan" (zeroed) yoki diskvalifikatsiya
+ * qilingan urinish 0 ball oladi va hisobga olinmaydi.
+ */
+async function finalizeAttempt(id, token, mid, attempt, opts = {}) {
+  const disqualified = !!opts.disqualified;
+  const reason = String(opts.reason || attempt.reason || '');
+  const loadedExam = await loadExam(mid);
+  const exam = loadedExam ? loadedExam.exam : [];
+  const order = Array.isArray(attempt.qOrder) && attempt.qOrder.length
+    ? attempt.qOrder.map(Number)
+    : exam.map((e) => Number(e.index));
+  const subset = exam.filter((e) => order.includes(Number(e.index)));
+  const graded = gradeAnswers(loadedExam ? loadedExam.questions : [], subset, attempt.answers || {});
+  const zeroed = !!(attempt.zeroed || disqualified);
+  const patch = {
+    submitted: true,
+    submittedAt: Date.now(),
+    total: subset.length,
+    correct: zeroed ? 0 : graded.correct,
+    percent: zeroed ? 0 : graded.percent,
+    detail: graded.detail,
+    zeroed,
+    qIndex: order.length,
+  };
+  if (disqualified) {
+    patch.disqualified = true;
+    patch.reason = reason || 'left_app_3x';
+  }
+  await fb.update(`midterm_attempts/${id}/${token}`, patch);
+  await recomputeBonus(id).catch(() => {});
+  return { correct: patch.correct, total: patch.total, percent: patch.percent, zeroed, disqualified };
 }
 
 // ── POST /api/midterm/start — talaba «Boshlash»ni bosadi ──
@@ -659,18 +803,215 @@ router.post('/api/midterm/start', async (req, res) => {
     if (attempt.startedAt && attempt.deadline && now > Number(attempt.deadline) + 60000) {
       return res.status(410).json({ ok: false, error: 'time_over', message: 'Vaqt tugagan — o\'qituvchiga murojaat qiling' });
     }
-    if (attempt.startedAt && attempt.deadline) {
-      return res.json({ ok: true, resumed: true, deadline: Number(attempt.deadline), exits: attempt.exits || 0, maxExits: MAX_EXITS });
+
+    const loadedExam = await loadExam(mid);
+    if (!loadedExam || !loadedExam.exam.length) {
+      return res.status(404).json({ ok: false, error: 'no_questions', message: 'Testda savollar yo\'q' });
+    }
+    const exam = loadedExam.exam;
+    const secs = clampSecPerQ(mid.secondsPerQuestion || (Number(mid.minutesPerQuestion) || 1) * 60);
+
+    if (attempt.startedAt) {
+      // Davom etish: mavjud reja (savollar tartibi) o'zgarmaydi.
+      const plan = reconcilePlan(attempt, exam, secs, now);
+      if (plan.changed) {
+        await fb.update(`midterm_attempts/${id}/${token}`, {
+          qOrder: plan.order,
+          qIndex: plan.qIndex,
+          qStartedAt: plan.qStartedAt,
+          qDeadline: plan.qDeadline,
+          secondsPerQuestion: secs,
+        });
+      }
+      if (plan.finished) {
+        const r = await finalizeAttempt(id, token, mid, { ...attempt, ...plan, qOrder: plan.order });
+        return res.json({ ok: true, done: true, ...r });
+      }
+      return res.json({
+        ok: true,
+        resumed: true,
+        deadline: Number(attempt.deadline) || 0,
+        exits: attempt.exits || 0,
+        maxExits: MAX_EXITS,
+        qIndex: plan.qIndex,
+        qTotal: plan.order.length,
+        qDeadline: plan.qDeadline,
+        secondsPerQuestion: secs,
+        zeroed: !!attempt.zeroed,
+      });
     }
 
-    const durationMs = (Number(mid.durationMin) || 45) * 60 * 1000;
-    const globalClose = Number(mid.closesAt) || 0;
-    const deadline = globalClose ? Math.min(globalClose, now + durationMs) : now + durationMs;
-    await fb.update(`midterm_attempts/${id}/${token}`, { startedAt: now, deadline });
-    return res.json({ ok: true, startedAt: now, deadline, exits: 0, maxExits: MAX_EXITS });
+    // Har bir talabaga test bankidan random savollar — hammaga har xil.
+    const bank = exam.map((e) => Number(e.index));
+    const want = Math.max(1, Math.min(Number(mid.questionCount) || bank.length, bank.length, MAX_QUESTIONS_PER_ATTEMPT));
+    const order = shuffleCopy(bank).slice(0, want);
+    const totalMs = want * secs * 1000;
+    const deadline = now + totalMs;
+    const patch = {
+      startedAt: now,
+      deadline,
+      qOrder: order,
+      qIndex: 0,
+      qStartedAt: now,
+      qDeadline: now + secs * 1000,
+      secondsPerQuestion: secs,
+      questionCount: want,
+      total: want,
+    };
+    await fb.update(`midterm_attempts/${id}/${token}`, patch);
+    return res.json({
+      ok: true,
+      startedAt: now,
+      deadline,
+      exits: 0,
+      maxExits: MAX_EXITS,
+      qIndex: 0,
+      qTotal: want,
+      qDeadline: patch.qDeadline,
+      secondsPerQuestion: secs,
+      zeroed: !!attempt.zeroed,
+    });
   } catch (err) {
     console.error('[MIDTERM] start error:', err);
     return res.status(500).json({ ok: false, error: 'server', message: 'Server xatosi' });
+  }
+});
+
+// ── GET /api/midterm/question — faqat joriy savol (boshqa savollar ochilmaydi) ──
+router.get('/api/midterm/question', async (req, res) => {
+  try {
+    const id = clean(req.query.id, 120);
+    const token = clean(req.query.token, 64);
+    const loaded = id && /^[a-f0-9]{32}$/.test(token) ? await loadAttempt(id, token) : null;
+    if (!loaded) return res.status(404).json({ ok: false, error: 'not_found' });
+    const { mid, attempt } = loaded;
+    if (attempt.submitted) {
+      return res.json({
+        ok: true, done: true, submitted: true,
+        disqualified: !!attempt.disqualified, zeroed: !!attempt.zeroed,
+        percent: Number(attempt.percent) || 0,
+        correct: Number(attempt.correct) || 0,
+        total: Number(attempt.total) || 0,
+      });
+    }
+    if (!attempt.startedAt) return res.status(409).json({ ok: false, error: 'not_started' });
+    if (mid.status !== 'open') return res.status(410).json({ ok: false, error: 'closed' });
+    const loadedExam = await loadExam(mid);
+    if (!loadedExam) return res.status(404).json({ ok: false, error: 'not_found' });
+    const secs = clampSecPerQ(attempt.secondsPerQuestion || mid.secondsPerQuestion || 60);
+    const now = Date.now();
+    const plan = reconcilePlan(attempt, loadedExam.exam, secs, now);
+    if (plan.changed) {
+      await fb.update(`midterm_attempts/${id}/${token}`, {
+        qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
+      });
+    }
+    if (plan.finished) {
+      const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
+      return res.json({ ok: true, done: true, ...r });
+    }
+    return res.json({
+      ok: true,
+      qIndex: plan.qIndex,
+      qTotal: plan.order.length,
+      question: publicQuestion(loadedExam.exam, plan.order[plan.qIndex]),
+      qDeadline: plan.qDeadline,
+      secondsPerQuestion: secs,
+      serverNow: now,
+      zeroed: !!attempt.zeroed,
+      exits: Number(attempt.exits) || 0,
+      maxExits: MAX_EXITS,
+    });
+  } catch (err) {
+    console.error('[MIDTERM] question error:', err);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+});
+
+// ── POST /api/midterm/advance — javobni saqlab keyingi savolga o'tish ──
+// Orqaga qaytish yo'q: qIndex faqat oldinga siljiydi, vaqt serverda tekshiriladi.
+router.post('/api/midterm/advance', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = clean(body.id, 120);
+    const token = clean(body.token, 64);
+    const loaded = id && /^[a-f0-9]{32}$/.test(token) ? await loadAttempt(id, token) : null;
+    if (!loaded) return res.status(404).json({ ok: false, error: 'not_found' });
+    const { mid, attempt } = loaded;
+    if (attempt.submitted) {
+      return res.json({
+        ok: true, done: true, submitted: true,
+        disqualified: !!attempt.disqualified, zeroed: !!attempt.zeroed,
+        percent: Number(attempt.percent) || 0, correct: Number(attempt.correct) || 0, total: Number(attempt.total) || 0,
+      });
+    }
+    if (!attempt.startedAt) return res.status(409).json({ ok: false, error: 'not_started' });
+    if (mid.status !== 'open') return res.status(410).json({ ok: false, error: 'closed' });
+
+    const loadedExam = await loadExam(mid);
+    if (!loadedExam) return res.status(404).json({ ok: false, error: 'not_found' });
+    const exam = loadedExam.exam;
+    const secs = clampSecPerQ(attempt.secondsPerQuestion || mid.secondsPerQuestion || 60);
+    const now = Date.now();
+    const plan = reconcilePlan(attempt, exam, secs, now);
+    if (plan.changed) {
+      await fb.update(`midterm_attempts/${id}/${token}`, {
+        qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
+      });
+    }
+    if (plan.finished) {
+      const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
+      return res.json({ ok: true, done: true, ...r });
+    }
+
+    // Takroriy so'rov (masalan, ikki marta bosish) — hozirgi savolni qaytaramiz.
+    const sentIndex = Number(body.qIndex);
+    if (Number.isInteger(sentIndex) && sentIndex !== plan.qIndex) {
+      return res.json({
+        ok: true, qIndex: plan.qIndex, qTotal: plan.order.length,
+        question: publicQuestion(exam, plan.order[plan.qIndex]),
+        qDeadline: plan.qDeadline, secondsPerQuestion: secs, zeroed: !!attempt.zeroed,
+      });
+    }
+
+    const answers = { ...(attempt.answers || {}) };
+    if (body.answer !== undefined) {
+      const eq = exam.find((e) => Number(e.index) === Number(plan.order[plan.qIndex]));
+      // Vaqt o'tib ketgan bo'lsa javob qabul qilinmaydi (savol yopilgan).
+      if (eq && now <= plan.qDeadline + 2000) {
+        const value = sanitizeSingle(eq, body.answer);
+        if (value === undefined) delete answers[eq.index];
+        else answers[eq.index] = value;
+      }
+    }
+
+    const nextIndex = plan.qIndex + 1;
+    if (nextIndex >= plan.order.length) {
+      await fb.update(`midterm_attempts/${id}/${token}`, { answers });
+      const r = await finalizeAttempt(id, token, mid, { ...attempt, answers, qOrder: plan.order });
+      return res.json({ ok: true, done: true, ...r });
+    }
+
+    const qStartedAt = now;
+    const qDeadline = now + secs * 1000;
+    await fb.update(`midterm_attempts/${id}/${token}`, {
+      answers, qIndex: nextIndex, qStartedAt, qDeadline, savedAt: now,
+    });
+    return res.json({
+      ok: true,
+      qIndex: nextIndex,
+      qTotal: plan.order.length,
+      question: publicQuestion(exam, plan.order[nextIndex]),
+      qDeadline,
+      secondsPerQuestion: secs,
+      zeroed: !!attempt.zeroed,
+      exits: Number(attempt.exits) || 0,
+      maxExits: MAX_EXITS,
+      serverNow: now,
+    });
+  } catch (err) {
+    console.error('[MIDTERM] advance error:', err);
+    return res.status(500).json({ ok: false, error: 'server' });
   }
 });
 
@@ -690,16 +1031,50 @@ router.post('/api/midterm/answer', async (req, res) => {
 
     const loadedExam = await loadExam(mid);
     if (!loadedExam) return res.status(404).json({ ok: false, error: 'not_found' });
-    const answers = sanitizeAnswers(body.answers, loadedExam.exam);
-    await fb.update(`midterm_attempts/${id}/${token}`, { answers, savedAt: Date.now() });
-    return res.json({ ok: true, savedAt: Date.now() });
+    const exam = loadedExam.exam;
+    const secs = clampSecPerQ(attempt.secondsPerQuestion || mid.secondsPerQuestion || 60);
+    const now = Date.now();
+    const plan = reconcilePlan(attempt, exam, secs, now);
+    if (plan.changed) {
+      await fb.update(`midterm_attempts/${id}/${token}`, {
+        qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
+      });
+    }
+    if (plan.finished) {
+      const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
+      return res.json({ ok: true, done: true, ...r });
+    }
+
+    // Eski format (barcha javoblar bir yo'la) — faqat tanlangan savollar doirasida.
+    if (body.answers && typeof body.answers === 'object' && body.qIndex === undefined) {
+      const subset = exam.filter((e) => plan.order.includes(Number(e.index)));
+      const answers = { ...(attempt.answers || {}), ...sanitizeAnswers(body.answers, subset) };
+      await fb.update(`midterm_attempts/${id}/${token}`, { answers, savedAt: now });
+      return res.json({ ok: true, savedAt: now });
+    }
+
+    const sentIndex = Number(body.qIndex);
+    if (Number.isInteger(sentIndex) && sentIndex !== plan.qIndex) {
+      return res.status(409).json({ ok: false, error: 'stale_question', qIndex: plan.qIndex, qDeadline: plan.qDeadline });
+    }
+    if (now > plan.qDeadline + 2000) {
+      return res.status(409).json({ ok: false, error: 'question_expired', qIndex: plan.qIndex, qDeadline: plan.qDeadline });
+    }
+
+    const eq = exam.find((e) => Number(e.index) === Number(plan.order[plan.qIndex]));
+    if (!eq) return res.status(404).json({ ok: false, error: 'not_found' });
+    const value = sanitizeSingle(eq, body.answer);
+    const answers = { ...(attempt.answers || {}) };
+    if (value === undefined) delete answers[eq.index];
+    else answers[eq.index] = value;
+    await fb.update(`midterm_attempts/${id}/${token}`, { answers, savedAt: now });
+    return res.json({ ok: true, savedAt: now, qIndex: plan.qIndex, zeroed: !!attempt.zeroed });
   } catch (err) {
     return res.status(500).json({ ok: false, error: 'server' });
   }
 });
 
-// ── POST /api/midterm/exit — ilova/oynadan chiqib ketishni qayd etish ──
-// 3 marta chiqish → diskvalifikatsiya (javoblar saqlanadi, natija bekor).
+// ── POST /api/midterm/exit — ilova/oynadan chiqish faqat qayd qilinadi (sahifa qayta yuklanadi, ball nolga tushmaydi) ──
 router.post('/api/midterm/exit', async (req, res) => {
   try {
     const body = req.body || {};
@@ -707,31 +1082,13 @@ router.post('/api/midterm/exit', async (req, res) => {
     const token = clean(body.token, 64);
     const loaded = id && /^[a-f0-9]{32}$/.test(token) ? await loadAttempt(id, token) : null;
     if (!loaded) return res.status(404).json({ ok: false, error: 'not_found' });
-    const { mid, attempt } = loaded;
+    const { attempt } = loaded;
     if (attempt.submitted) return res.json({ ok: true, submitted: true, disqualified: !!attempt.disqualified, exits: attempt.exits || 0 });
     if (!attempt.startedAt) return res.json({ ok: true, exits: 0, ignored: true });
 
-    const exits = Math.min(MAX_EXITS, (Number(attempt.exits) || 0) + 1);
-
-    if (exits >= MAX_EXITS) {
-      const loadedExam = await loadExam(mid);
-      const graded = loadedExam
-        ? gradeAnswers(loadedExam.questions, loadedExam.exam, attempt.answers || {})
-        : { correct: 0, total: 0, percent: 0, detail: [] };
-      await fb.update(`midterm_attempts/${id}/${token}`, {
-        exits,
-        disqualified: true,
-        submitted: true,
-        submittedAt: Date.now(),
-        reason: 'left_app_3x',
-        ...graded,
-      });
-      await recomputeBonus(id).catch(() => {});
-      return res.json({ ok: true, disqualified: true, exits, maxExits: MAX_EXITS });
-    }
-
+    const exits = (Number(attempt.exits) || 0) + 1;
     await fb.update(`midterm_attempts/${id}/${token}`, { exits, lastExitAt: Date.now() });
-    return res.json({ ok: true, exits, maxExits: MAX_EXITS, exitsLeft: MAX_EXITS - exits });
+    return res.json({ ok: true, exits, zeroed: false, disqualified: false });
   } catch (err) {
     console.error('[MIDTERM] exit error:', err);
     return res.status(500).json({ ok: false, error: 'server' });
@@ -758,6 +1115,8 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
         questions: [],
         done: true,
         disqualified: !!attempt.disqualified,
+        zeroed: !!attempt.zeroed,
+        reason: attempt.reason || '',
         exits: Number(attempt.exits) || 0,
         maxExits: MAX_EXITS,
         result: { percent: Number(attempt.percent) || 0, correct: attempt.correct || 0, total: attempt.total || 0 },
@@ -766,7 +1125,10 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
       });
     }
 
-    if (mid.status !== 'open' || (mid.closesAt && Date.now() > Number(mid.closesAt) + 120000)) {
+    const effClose = attempt.startedAt && attempt.deadline
+      ? Math.max(Number(mid.closesAt) || 0, Number(attempt.deadline))
+      : Number(mid.closesAt) || 0;
+    if (mid.status !== 'open' || (effClose && Date.now() > effClose + 120000)) {
       return res.status(410).render('error', { title: 'Vaqt tugadi', message: 'Bu oraliq nazorat yopilgan', status: 410 });
     }
 
@@ -774,9 +1136,64 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
     if (!loadedExam) {
       return res.status(404).render('error', { title: '404', message: 'Test topilmadi', status: 404 });
     }
-    const questions = loadedExam.exam;
-    if (!questions.length) {
+    const exam = loadedExam.exam;
+    if (!exam.length) {
       return res.status(404).render('error', { title: '404', message: 'Testda savollar yo\'q', status: 404 });
+    }
+    const secs = clampSecPerQ(mid.secondsPerQuestion || (Number(mid.minutesPerQuestion) || 1) * 60);
+    const plannedCount = Math.max(1, Math.min(Number(mid.questionCount) || exam.length, exam.length, MAX_QUESTIONS_PER_ATTEMPT));
+
+    if (attempt.startedAt) {
+      const now = Date.now();
+      const plan = reconcilePlan(attempt, exam, secs, now);
+      if (plan.changed) {
+        await fb.update(`midterm_attempts/${id}/${token}`, {
+          qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
+        });
+      }
+      if (plan.finished) {
+        const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
+        return res.render('midterm/exam', {
+          title: `${mid.title || 'Oraliq nazorat'} — Deborah`,
+          mid,
+          midtermId: id,
+          attempt,
+          current: null,
+          qIndex: plan.order.length,
+          qTotal: plan.order.length,
+          done: true,
+          disqualified: !!r.disqualified,
+          zeroed: !!r.zeroed,
+          reason: 'time_over',
+          exits: Number(attempt.exits) || 0,
+          maxExits: MAX_EXITS,
+          result: { percent: r.percent, correct: r.correct, total: r.total },
+          closesAt: mid.closesAt || 0,
+          csrfToken: res.locals.csrfToken || '',
+        });
+      }
+      return res.render('midterm/exam', {
+        title: `${mid.title || 'Oraliq nazorat'} — Deborah`,
+        mid,
+        midtermId: id,
+        attempt,
+        current: publicQuestion(exam, plan.order[plan.qIndex]),
+        qIndex: plan.qIndex,
+        qTotal: plan.order.length,
+        qDeadline: plan.qDeadline,
+        secondsPerQuestion: secs,
+        done: false,
+        disqualified: !!attempt.disqualified,
+        zeroed: !!attempt.zeroed,
+        started: true,
+        exits: Number(attempt.exits) || 0,
+        maxExits: MAX_EXITS,
+        durationMin: Number(mid.durationMin) || 45,
+        deadline: attemptDeadline(mid, attempt),
+        result: null,
+        closesAt: mid.closesAt || 0,
+        csrfToken: res.locals.csrfToken || '',
+      });
     }
 
     return res.render('midterm/exam', {
@@ -784,15 +1201,20 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
       mid,
       midtermId: id,
       attempt,
-      questions,
+      current: null,
+      qIndex: 0,
+      qTotal: plannedCount,
+      qDeadline: 0,
+      questionCount: plannedCount,
+      secondsPerQuestion: secs,
       done: false,
       disqualified: !!attempt.disqualified,
-      started: !!attempt.startedAt,
-      savedAnswers: attempt.answers || {},
+      zeroed: !!attempt.zeroed,
+      started: false,
       exits: Number(attempt.exits) || 0,
       maxExits: MAX_EXITS,
       durationMin: Number(mid.durationMin) || 45,
-      deadline: attemptDeadline(mid, attempt),
+      deadline: 0,
       result: null,
       closesAt: mid.closesAt || 0,
       csrfToken: res.locals.csrfToken || '',
@@ -834,20 +1256,34 @@ router.post('/api/midterm/submit', async (req, res) => {
 
     const loadedExam = await loadExam(mid);
     if (!loadedExam) return res.status(404).json({ ok: false, error: 'not_found' });
-    // Autosave qilingan javoblar asos; yuborilgani ustidan yozadi.
-    const merged = { ...(attempt.answers || {}), ...sanitizeAnswers(answers, loadedExam.exam) };
-    const graded = gradeAnswers(loadedExam.questions, loadedExam.exam, merged);
+    // Autosave qilingan javoblar asos; faqat talabaga tushgan random savollar (qOrder) baholanadi.
+    const order = Array.isArray(attempt.qOrder) && attempt.qOrder.length
+      ? attempt.qOrder.map(Number)
+      : loadedExam.exam.map((e) => Number(e.index));
+    const subset = loadedExam.exam.filter((e) => order.includes(Number(e.index)));
+    const merged = { ...(attempt.answers || {}), ...sanitizeAnswers(answers, subset) };
+    const graded = gradeAnswers(loadedExam.questions, subset, merged);
+    const zeroed = !!attempt.zeroed;
 
     await fb.update(`midterm_attempts/${id}/${token}`, {
       answers: merged,
       submitted: true,
       submittedAt: Date.now(),
       ...graded,
+      correct: zeroed ? 0 : graded.correct,
+      percent: zeroed ? 0 : graded.percent,
+      zeroed,
     });
     // Natija darhol o'qituvchiga ko'rinadi + shohsupa bonusi qayta hisoblanadi
     await recomputeBonus(id).catch(() => {});
 
-    return res.json({ ok: true, ...graded });
+    return res.json({
+      ok: true,
+      ...graded,
+      correct: zeroed ? 0 : graded.correct,
+      percent: zeroed ? 0 : graded.percent,
+      zeroed,
+    });
   } catch (err) {
     console.error('[MIDTERM] submit error:', err);
     return res.status(500).json({ ok: false, error: 'server', message: 'Server xatosi' });
