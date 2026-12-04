@@ -31,6 +31,7 @@ import { ROLE_NAV } from '../middleware/roles.js';
 import { AUTH_COPY } from '../data/auth-i18n.js';
 import { practiceOptionMeta } from './user.js';
 import { listFeedback } from '../services/feedback.js';
+import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
 
 const router = Router();
 
@@ -154,6 +155,7 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
     return res.status(403).render('error', { title: '403', message: 'Bu bo\'lim faqat o\'qituvchilar uchun', status: 403 });
   }
   try {
+    await mergeDuplicateGroups(user.username || 'teacher').catch(() => ({}));
     const [testsSnap, groupsSnap, studentsSnap, midSnap, attemptsSnap] = await Promise.all([
       fb.get(`users/${user.safeKey}/tests`),
       fb.get('groups'),

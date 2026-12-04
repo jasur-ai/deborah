@@ -18,6 +18,7 @@ import { fb } from '../firebase/admin.js';
 import { htmlLangOf } from '../data/panel-i18n.js';
 import { USER_PAGES, pageLangResolve, PAGE_HTML_LANG } from '../data/user-pages-i18n.js';
 import { hasActiveMfa } from '../src/modules/auth/mfa-totp.js';
+import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
 
 const router = Router();
 
@@ -99,6 +100,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
   let teacherGroups = [];
   let studentCount = 0;
   try {
+    await mergeDuplicateGroups(username || 'teacher').catch(() => ({}));
     const [testsSnap, sessionsSnap, histSnap, groupsSnap, studentsSnap] = await Promise.all([
       fb.get(`users/${safeKey}/tests`),
       fb.get('game_sessions'),

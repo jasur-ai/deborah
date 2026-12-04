@@ -257,4 +257,83 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     expect((await fb.get('groups/g_src')).val().studentCount).toBe(0);
     expect((await fb.get('groups/g_dst')).val().studentCount).toBe(1);
   });
+
+  it('Splits wrongly merged 81-II / 82-II / 83-II / 84-II students out of single 82-II group automatically and fixes /api/groups/bulk', async () => {
+    // Oldingi xato holatni modellashtiramiz: faqat 82-II guruhi yaratilgan,
+    // lekin 81-II, 82-II, 83-II, 84-II talabalarining barchasi group_id=g_82_only ga tushib qolgan!
+    await fb.set('groups/g_82_only', {
+      title: '82-II',
+      kurs: '1',
+      yonalish: 'Kompyuter muhandisligi',
+      teacherId: 'zack_d',
+      studentCount: 5,
+      created_at: Date.now(),
+    });
+    const wrongRows = [
+      ['s_82_a', 'Ali', 'Valiyev', '82-II'],
+      ['s_82_b', 'Sardor', 'Yusupov', '82-II'],
+      ['s_81_a', 'Anvar', 'Rustamov', '81-II'],
+      ['s_83_a', 'Bobur', 'Akbarov', '83-II'],
+      ['s_84_a', 'Yulduz', 'Abdurahmonova', '84-II'],
+    ];
+    for (const [id, ism, familiya, guruh] of wrongRows) {
+      await fb.set(`students/${id}`, {
+        ism,
+        familiya,
+        kurs: '1',
+        yonalish: 'Kompyuter muhandisligi',
+        guruh,
+        group_id: 'g_82_only',
+        created_at: Date.now(),
+      });
+    }
+
+    const r = await mergeDuplicateGroups('admin');
+    expect(r.created).toBeGreaterThanOrEqual(3);
+    expect(r.reassigned).toBe(3);
+
+    const groupsAfter = (await fb.get('groups')).val() || {};
+    const byTitle = Object.fromEntries(Object.entries(groupsAfter).map(([id, g]) => [g.title, { id, ...g }]));
+    expect(byTitle['81-II']).toBeTruthy();
+    expect(byTitle['82-II']).toBeTruthy();
+    expect(byTitle['83-II']).toBeTruthy();
+    expect(byTitle['84-II']).toBeTruthy();
+    expect(byTitle['82-II'].studentCount).toBe(2);
+    expect(byTitle['81-II'].studentCount).toBe(1);
+    expect(byTitle['83-II'].studentCount).toBe(1);
+    expect(byTitle['84-II'].studentCount).toBe(1);
+    // O'qituvchi (zack_d) ham meros bo'lib saqlanadi
+    expect(byTitle['81-II'].teacherId).toBe('zack_d');
+    expect(byTitle['84-II'].teacherId).toBe('zack_d');
+    expect((await fb.get('students/s_84_a')).val().group_id).toBe(byTitle['84-II'].id);
+    expect((await fb.get('students/s_83_a')).val().group_id).toBe(byTitle['83-II'].id);
+    expect((await fb.get('students/s_81_a')).val().group_id).toBe(byTitle['81-II'].id);
+
+    // /admin/api/groups/bulk ham endi har qatordagi guruhni alohida guruhga ajratadi
+    const adm = supertest.agent(app);
+    const loginPage = await adm.get('/admin/login').set('x-forwarded-for', nextIp());
+    await adm.post('/admin/login')
+      .set('x-forwarded-for', nextIp())
+      .type('form')
+      .send({
+        _csrf: csrfFrom(loginPage.text),
+        username: process.env.ADMIN_USER,
+        password: process.env.ADMIN_PASS,
+        lang: 'uz',
+      });
+    const tok = (await adm.get('/api/csrf-token')).body.csrfToken;
+    const bulkRes = await adm.post('/admin/api/groups/bulk')
+      .set('x-csrf-token', tok)
+      .send({
+        students: [
+          { ism: 'Kamola', familiya: 'Nazarova', kurs: '2', yonalish: 'DI', guruh: '91-A' },
+          { ism: 'Doston', familiya: 'Ergashev', kurs: '2', yonalish: 'DI', guruh: '92-A' },
+        ],
+      });
+    expect(bulkRes.status).toBe(200);
+    const groupsFinal = (await fb.get('groups')).val() || {};
+    const titlesFinal = Object.values(groupsFinal).map((g) => g.title);
+    expect(titlesFinal).toContain('91-A');
+    expect(titlesFinal).toContain('92-A');
+  });
 });

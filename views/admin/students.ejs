@@ -529,12 +529,34 @@
       if (!dropEl || !fileEl) return;
       var parsedRows = [];
 
-      var HEADER_KEYS = ['ism', 'ismi', 'name', 'familiya', 'familiyasi', 'fam', 'surname', 'lastname', 'kurs', 'course', 'yonalish', "yo'nalish", 'direction', 'guruh', 'group'];
+      var HEADER_KEYS = ['ism', 'ismi', 'name', 'familiya', 'familiyasi', 'fam', 'surname', 'lastname', 'kurs', 'course', 'yonalish', "yo'nalish", 'direction', 'guruh', 'group', 'guruhi'];
+
+      function normHdr(v) {
+        return String(v == null ? '' : v).trim().toLowerCase().replace(/[‘’ʼʻ`´']/g, "'");
+      }
 
       function isHeaderRow(row) {
-        var cells = (row || []).slice(0, 5).map(function (v) { return String(v == null ? '' : v).trim().toLowerCase(); });
+        var cells = (row || []).slice(0, 8).map(normHdr);
         var hits = cells.filter(function (v) { return HEADER_KEYS.indexOf(v) >= 0; }).length;
         return hits >= 2;
+      }
+
+      function detectColumns(hdrRow) {
+        var map = { ism: -1, familiya: -1, kurs: -1, yonalish: -1, guruh: -1 };
+        (hdrRow || []).forEach(function (cell, idx) {
+          var h = normHdr(cell);
+          if (map.ism < 0 && (h === 'ism' || h === 'ismi' || h === 'name' || h === 'first name')) map.ism = idx;
+          else if (map.familiya < 0 && (h === 'familiya' || h === 'familiyasi' || h === 'fam' || h === 'surname' || h === 'lastname' || h === 'last name')) map.familiya = idx;
+          else if (map.kurs < 0 && (h === 'kurs' || h === 'kursi' || h === 'course')) map.kurs = idx;
+          else if (map.yonalish < 0 && (h === 'yonalish' || h === "yo'nalish" || h === 'direction' || h === 'faculty')) map.yonalish = idx;
+          else if (map.guruh < 0 && (h === 'guruh' || h === 'guruhi' || h === 'group')) map.guruh = idx;
+        });
+        if (map.ism < 0) map.ism = 0;
+        if (map.familiya < 0) map.familiya = 1;
+        if (map.kurs < 0) map.kurs = 2;
+        if (map.yonalish < 0) map.yonalish = 3;
+        if (map.guruh < 0) map.guruh = 4;
+        return map;
       }
 
       function parseWorkbook(buffer) {
@@ -542,14 +564,18 @@
         var sheetName = wb.SheetNames && wb.SheetNames[0];
         if (!sheetName) throw new Error('Faylda varaq topilmadi');
         var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '', blankrows: false, raw: false });
-        if (rows.length && isHeaderRow(rows[0])) rows = rows.slice(1);
+        var cols = { ism: 0, familiya: 1, kurs: 2, yonalish: 3, guruh: 4 };
+        if (rows.length && isHeaderRow(rows[0])) {
+          cols = detectColumns(rows[0]);
+          rows = rows.slice(1);
+        }
         return rows.map(function (r) {
           return {
-            ism: String(r[0] == null ? '' : r[0]).trim(),
-            familiya: String(r[1] == null ? '' : r[1]).trim(),
-            kurs: String(r[2] == null ? '' : r[2]).trim(),
-            yonalish: String(r[3] == null ? '' : r[3]).trim(),
-            guruh: String(r[4] == null ? '' : r[4]).trim(),
+            ism: String(r[cols.ism] == null ? '' : r[cols.ism]).trim(),
+            familiya: String(r[cols.familiya] == null ? '' : r[cols.familiya]).trim(),
+            kurs: String(r[cols.kurs] == null ? '' : r[cols.kurs]).trim(),
+            yonalish: String(r[cols.yonalish] == null ? '' : r[cols.yonalish]).trim(),
+            guruh: String(r[cols.guruh] == null ? '' : r[cols.guruh]).trim(),
           };
         }).filter(function (r) { return r.ism || r.familiya || r.kurs || r.yonalish || r.guruh; });
       }

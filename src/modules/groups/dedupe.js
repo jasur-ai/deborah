@@ -1,21 +1,24 @@
 /**
- * Guruh nomlari va takroriy guruhlarni birlashtirish.
+ * Guruh nomlari, takroriy guruhlarni birlashtirish va noto'g'ri biriktirilgan
+ * talabalarni o'z haqiqiy guruhiga ajratish (reconcile).
  *
  * Qoida (user qarori): guruh nomida faqat raqam va harflar muhim —
- * "II-82", "II82", "82II" bir xil guruh; "21-A" va "21-B" boshqa guruh.
- * Ajratuvchilar, registr va tokenlar tartibi ahamiyatsiz.
+ * "II-82", "II82", "82-II" bir xil guruh; "81-II", "82-II", "83-II", "84-II"
+ * esa 4 ta ALOHIDA guruh! Ajratuvchilar, registr va tokenlar tartibi ahamiyatsiz.
  */
 
 import { fb } from '../../../firebase/admin.js';
+import { safeKey } from '../../../utils/helpers.js';
 import { AUDIT_ACTIONS, logAuthEvent } from '../auth/audit.js';
 
 const GURUH_MAX = 80;
+const FIELD_MAX = 160;
 
-function cleanName(value) {
-  return String(value == null ? '' : value).trim().replace(/\s+/g, ' ').slice(0, GURUH_MAX);
+function cleanName(value, max = GURUH_MAX) {
+  return String(value == null ? '' : value).trim().replace(/\s+/g, ' ').slice(0, max);
 }
 
-/** "II-82" | "II82" | "82II" → "82|ii" (takror tokenlar saqlanadi: "2-2-A" → "2|2|a" !== "2|a") */
+/** "II-82" | "II82" | "82-II" → "82|ii" ("2-2-A" → "2|2|a" !== "2|a") */
 export function normalizeGroupKey(name) {
   const raw = cleanName(name).toLowerCase();
   if (!raw) return '';
@@ -24,22 +27,15 @@ export function normalizeGroupKey(name) {
   return tokens.slice().sort().join('|');
 }
 
-async function syncGroupCount(groupId) {
-  if (!groupId) return;
-  try {
-    const [studentsSnap, groupSnap] = await Promise.all([fb.get('students'), fb.get(`groups/${groupId}`)]);
-    if (!groupSnap.exists()) return;
-    const students = studentsSnap.exists() ? studentsSnap.val() : {};
-    const count = Object.values(students).filter((s) => s && s.group_id === groupId).length;
-    await fb.update(`groups/${groupId}`, { studentCount: count });
-  } catch (_) { /* fail-soft */ }
-}
-
 /**
- * Bir xil normallashtirilgan nomli guruhlarni birlashtiradi.
- * Kanonik guruh — eng ko'p talabali, teng bo'lsa eng eski. Talabalar
- * kanonikka ko'chiriladi, bo'sh maydonlar to'ldiriladi, ortiqchasi o'chadi.
- * Idempotent: takroriy chaqiruv hech narsani o'zgartirmaydi.
+ * 1) Bir xil normallashtirilgan nomli takror guruhlarni kanonik guruhga birlashtiradi.
+ * 2) Har bir talabaning `s.guruh` maydonini tekshiradi: agar talaba `s.guruh = "84-II"`
+ *    bo'la turib `s.group_id` boshqa guruhga (masalan `"82-II"`) ulanib qolgan bo'lsa
+ *    yoki `"84-II"` guruhi hali `groups` ichida yaratilmagan bo'lsa — `"84-II"` guruhini
+ *    avtomatik yaratadi va talabani o'z haqiqiy guruhiga o'tkazadi!
+ * 3) Barcha guruhlardagi `studentCount` qiymatini haqiqiy talabalar soniga tenglashtiradi.
+ *
+ * Idempotent: hammasi joyida bo'lsa hech qanday yozuv bajarmaydi.
  */
 export async function mergeDuplicateGroups(actor = 'system') {
   const [groupsSnap, studentsSnap, midtermsSnap, attemptsSnap] = await Promise.all([
@@ -48,12 +44,17 @@ export async function mergeDuplicateGroups(actor = 'system') {
     fb.get('midterms').catch(() => null),
     fb.get('midterm_attempts').catch(() => null),
   ]);
-  if (!groupsSnap.exists()) return { merged: 0, removed: 0 };
-  const groups = groupsSnap.val() || {};
-  const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};
-  const midterms = midtermsSnap && midtermsSnap.exists() ? midtermsSnap.val() || {} : {};
-  const attempts = attemptsSnap && attemptsSnap.exists() ? attemptsSnap.val() || {} : {};
 
+  const groups = groupsSnap.exists() ? (groupsSnap.val() || {}) : {};
+  const students = studentsSnap.exists() ? (studentsSnap.val() || {}) : {};
+  const midterms = midtermsSnap && midtermsSnap.exists() ? (midtermsSnap.val() || {}) : {};
+  const attempts = attemptsSnap && attemptsSnap.exists() ? (attemptsSnap.val() || {}) : {};
+
+  if (!Object.keys(groups).length && !Object.keys(students).length) {
+    return { merged: 0, removed: 0, created: 0, reassigned: 0 };
+  }
+
+  // ── 1-BOSQICH: Bir xil kalitli takror guruhlarni birlashtirish ──
   const buckets = new Map();
   Object.entries(groups).forEach(([id, g]) => {
     const key = normalizeGroupKey(g?.title || id);
@@ -81,7 +82,6 @@ export async function mergeDuplicateGroups(actor = 'system') {
           s.guruh = canon.title || canonId;
         }
       }
-      // Shu takror guruhga biriktirilgan oraliq nazorat va urinishlar kanonikka ko'chiriladi
       for (const [midId, m] of Object.entries(midterms)) {
         if (m && m.groupId === dupId) {
           await fb.update(`midterms/${midId}`, { groupId: canonId, groupTitle: canon.title || canonId }).catch(() => {});
@@ -97,19 +97,94 @@ export async function mergeDuplicateGroups(actor = 'system') {
         }
       }
       await fb.remove(`groups/${dupId}`);
+      delete groups[dupId];
       removed += 1;
     }
     if (Object.keys(patch).length) await fb.update(`groups/${canonId}`, patch);
-    await syncGroupCount(canonId);
     merged += 1;
   }
-  if (removed) {
+
+  // ── 2-BOSQICH: Talabalarning `guruh` yozuvi bilan `group_id` mosligini tiklash ──
+  // (Masalan, 81-II, 82-II, 83-II, 84-II talabalari bitta 82-II group_id ga tushib qolgan bo'lsa,
+  // har bir guruh alohida yaratilib, o'z talabalari ajratib beriladi.)
+  const byKey = new Map();
+  Object.entries(groups).forEach(([id, g]) => {
+    const k = normalizeGroupKey(g?.title || id);
+    if (k && !byKey.has(k)) byKey.set(k, [id, g || {}]);
+  });
+
+  const now = Date.now();
+  let created = 0;
+  let reassigned = 0;
+  let seq = 0;
+
+  for (const [sid, s] of Object.entries(students)) {
+    if (!s || typeof s !== 'object') continue;
+    const rawGuruh = cleanName(s.guruh);
+    const curGroup = s.group_id ? groups[s.group_id] : null;
+
+    if (rawGuruh) {
+      const wantKey = normalizeGroupKey(rawGuruh);
+      const curKey = curGroup ? normalizeGroupKey(curGroup.title || s.group_id) : '';
+      if (wantKey && wantKey !== curKey) {
+        let hit = byKey.get(wantKey);
+        if (!hit) {
+          const newGid = safeKey(`group_${rawGuruh}_${now}_${seq++}`);
+          const newDoc = {
+            title: rawGuruh,
+            kurs: cleanName(s.kurs, 30) || (curGroup && curGroup.kurs) || '',
+            yonalish: cleanName(s.yonalish, FIELD_MAX) || (curGroup && curGroup.yonalish) || '',
+            teacherId: (curGroup && curGroup.teacherId) || '',
+            studentCount: 0,
+            created_at: now,
+            created_by: actor,
+          };
+          await fb.set(`groups/${newGid}`, newDoc);
+          groups[newGid] = newDoc;
+          hit = [newGid, newDoc];
+          byKey.set(wantKey, hit);
+          created += 1;
+        }
+        const [targetId, targetDoc] = hit;
+        const canonTitle = targetDoc.title || rawGuruh;
+        await fb.update(`students/${sid}`, { group_id: targetId, guruh: canonTitle });
+        s.group_id = targetId;
+        s.guruh = canonTitle;
+        reassigned += 1;
+      } else if (curGroup && curGroup.title && s.guruh !== curGroup.title) {
+        await fb.update(`students/${sid}`, { guruh: curGroup.title });
+        s.guruh = curGroup.title;
+      }
+    } else if (curGroup && curGroup.title) {
+      await fb.update(`students/${sid}`, { guruh: curGroup.title });
+      s.guruh = curGroup.title;
+    } else if (s.group_id && !curGroup) {
+      await fb.update(`students/${sid}`, { group_id: '' });
+      s.group_id = '';
+    }
+  }
+
+  // ── 3-BOSQICH: Barcha guruhlarda `studentCount` ni haqiqiy songa sinxronlash ──
+  const counts = {};
+  Object.values(students).forEach((s) => {
+    if (s && s.group_id) counts[s.group_id] = (counts[s.group_id] || 0) + 1;
+  });
+  for (const [gid, g] of Object.entries(groups)) {
+    const actual = counts[gid] || 0;
+    if (Number(g?.studentCount) !== actual) {
+      await fb.update(`groups/${gid}`, { studentCount: actual }).catch(() => {});
+      if (g) g.studentCount = actual;
+    }
+  }
+
+  if (removed || created || reassigned) {
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,
       outcome: 'success',
       actorId: actor,
-      details: { action: 'groups:merge_duplicates', groupsMerged: merged, removed },
+      details: { action: 'groups:reconcile', groupsMerged: merged, removed, groupsCreated: created, studentsReassigned: reassigned },
     }).catch(() => {});
   }
-  return { merged, removed };
+
+  return { merged, removed, created, reassigned };
 }

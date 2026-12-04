@@ -463,21 +463,42 @@ router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
       return res.status(400).json({ error: "Kamida bitta to'liq talaba qatori kerak (ism va familiya)", skipped });
     }
 
-    const title = cleanField(body.title, BULK_FIELD_LIMITS.guruh) || students[0].guruh;
-    if (!title) return res.status(400).json({ error: 'Guruh nomi majburiy' });
+    const explicitTitle = cleanField(body.title, BULK_FIELD_LIMITS.guruh);
+    const defaultTitle = explicitTitle || fallbackGuruh || students[0].guruh;
+    if (!defaultTitle && students.some((s) => !s.guruh)) {
+      return res.status(400).json({ error: 'Guruh nomi majburiy' });
+    }
 
     const actor = req.session.admin?.username || 'admin';
-    const g = await findOrCreateGroup({
-      title,
-      kurs: fallbackKurs || students[0].kurs || '',
-      yonalish: fallbackYonalish || students[0].yonalish || '',
-      teacherId: body.teacherId || '',
-      actor,
-    });
-    if (!g.id) return res.status(400).json({ error: 'Guruh nomi majburiy' });
-    const groupKey = g.id;
-    if (cleanField(body.description, 500)) {
-      await fb.update(`groups/${groupKey}`, { description: cleanField(body.description, 500) }).catch(() => {});
+    const resolvedByKey = new Map();
+    const groupsCreated = [];
+    let primaryGroup = null;
+
+    for (const s of students) {
+      const rowTitle = cleanField(s.guruh, BULK_FIELD_LIMITS.guruh) || defaultTitle;
+      const key = normalizeGroupKey(rowTitle);
+      let g = key ? resolvedByKey.get(key) : null;
+      if (!g) {
+        g = await findOrCreateGroup({
+          title: rowTitle,
+          kurs: s.kurs || fallbackKurs || '',
+          yonalish: s.yonalish || fallbackYonalish || '',
+          teacherId: body.teacherId || '',
+          actor,
+        });
+        if (key && g.id) resolvedByKey.set(key, g);
+        if (g.created) groupsCreated.push(g.title);
+        if (!primaryGroup && g.id) primaryGroup = g;
+      }
+      s._groupId = g.id;
+      s.guruh = g.title || rowTitle;
+    }
+
+    if (!primaryGroup || !primaryGroup.id) {
+      return res.status(400).json({ error: 'Guruh nomi majburiy' });
+    }
+    if (cleanField(body.description, 500) && resolvedByKey.size === 1) {
+      await fb.update(`groups/${primaryGroup.id}`, { description: cleanField(body.description, 500) }).catch(() => {});
     }
 
     const stamp = Date.now();
@@ -491,10 +512,10 @@ router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
             ism: s.ism,
             familiya: s.familiya,
             kurs: s.kurs,
-            guruh: s.guruh || g.title || title,
+            guruh: s.guruh,
             yonalish: s.yonalish,
-            group_id: groupKey,
-            sort_order: s.sort_order,
+            group_id: s._groupId,
+            sort_order: start + offset,
             created_at: stamp,
             created_by: actor,
           });
@@ -502,16 +523,17 @@ router.post('/api/groups/bulk', requireAdminMfaStepUp, async (req, res) => {
       );
     }
 
-    await syncGroupCount(groupKey);
+    const touchedIds = [...new Set(students.map((s) => s._groupId).filter(Boolean))];
+    await Promise.all(touchedIds.map((gid) => syncGroupCount(gid)));
 
     await logAuthEvent({
       action: AUDIT_ACTIONS.STUDENT_ADDED,
       outcome: 'success',
       actorId: actor,
-      details: { action: g.created ? 'group:bulk_create' : 'group:bulk_append', groupId: groupKey, title: g.title || title, count: students.length, skipped: skipped.length },
+      details: { action: primaryGroup.created ? 'group:bulk_create' : 'group:bulk_append', groupId: primaryGroup.id, title: primaryGroup.title, groupsCreated, count: students.length, skipped: skipped.length },
     });
 
-    res.json({ success: true, groupId: groupKey, title: g.title || title, existing: !g.created, created: students.length, skipped });
+    res.json({ success: true, groupId: primaryGroup.id, title: primaryGroup.title, groupsCreated, existing: !primaryGroup.created, created: students.length, skipped });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
