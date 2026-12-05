@@ -514,7 +514,7 @@
     "cta.b2":"Capabilities",
     "ftr.l2b":"Features",
   }};
-  var TITLES={uz:'Deborah — savolni sinf ekraniga uzatish',ru:'Deborah — трансляция вопроса на экран',en:'Deborah — cast questions to the class screen'};
+  var TITLES={uz:'Deborah',ru:'Deborah',en:'Deborah'};
   function applyLang(lang){
     var d=I18N[lang]||I18N.uz;
     document.querySelectorAll('[data-i18n]').forEach(function(el){

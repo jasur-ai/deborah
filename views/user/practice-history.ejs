@@ -48,13 +48,33 @@
       .ph-top a{min-height:44px;display:inline-flex;align-items:center;padding:0 4px;font-size:.86rem;}
       .ph-top{flex-wrap:wrap;row-gap:6px;}
       small{font-size:.75rem;}
+      .ph-empty{font-size:.9rem;}
+      .ph-empty a{font-size:.9rem;}
     }
+
+    /* Dark tema — sahifa butun ilova temasi bilan bir xil ko'rinadi */
+    html[data-theme="dark"] body{background:linear-gradient(180deg,#171008,#120c05);color:#f0e2c4;}
+    html[data-theme="dark"] .ph-top{background:#0f0a05;}
+    html[data-theme="dark"] .ph-note{color:#bda87a;}
+    html[data-theme="dark"] .ph-card{background:linear-gradient(180deg,#2b2113,#211808);border-color:#4a3a1d;box-shadow:0 2px 8px rgba(0,0,0,.35);}
+    html[data-theme="dark"] .ph-score{color:#f0d9a6;}
+    html[data-theme="dark"] .ph-score small,
+    html[data-theme="dark"] .ph-meta{color:#bda87a;}
+    html[data-theme="dark"] .ph-name{color:#f2e6c8;}
+    html[data-theme="dark"] .ph-b-own{background:#4a3a1d;color:#f0d9a6;border-color:#66512a;}
+    html[data-theme="dark"] .ph-b-public{background:#3d2f1a;color:#e6d4ac;border-color:#57441f;}
+    html[data-theme="dark"] .ph-b-retry{background:#3a2c16;color:#e0c98d;border-color:#6b5430;}
+    html[data-theme="dark"] .ph-b-official{background:#a37f3a;color:#1a1305;border-color:#c9a565;}
+    html[data-theme="dark"] .ph-btn-ghost{color:#e2cfa0;border-color:#5a4724;}
+    html[data-theme="dark"] .ph-btn-ghost:hover{background:#2f2412;}
+    html[data-theme="dark"] .ph-empty{background:#241b0e;border-color:#5a4724;color:#cbb37f;}
+    html[data-theme="dark"] .ph-empty a{color:#e0c98d;}
 </style>
 </head>
 <body>
   <header class="ph-top">
     <div class="ph-top-l">
-      <img src="/images/logo-vintage.png" alt="Deborah">
+      <img src="/images/logo-text.svg" alt="Deborah">
       <h1><%= pCopy.histTitle %></h1>
     </div>
     <a href="/user/panel"><%= pCopy.back %></a>

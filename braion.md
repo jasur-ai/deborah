@@ -184,3 +184,54 @@ views/ustoz.ejs            — guruh talabalarida bonus ball
 middleware/roles.js        — nav: o'qituvchi/talaba «Oraliq nazorat», admin «Fikr-mulohazalar»
 server.js                  — midterm + feedback mount
 ```
+
+---
+
+## 10. Mobil (telefon) tuzatishlari — 12/2026
+
+### 10.1. Qanday tekshirildi
+
+1. **Avtomatik audit** — `npm run audit:mobile` (`scripts/mobile-audit.mjs`), 390×844 (iPhone 14):
+   gorizontal overflow, ekrandan chiqqan element, 44px dan kichik tap-target, 12px dan kichik matn,
+   fixed elementlar ustma-ustligi. Ro'yxatga yangi sahifalar qo'shildi: `/midterm`, `/admin/students`,
+   `/admin/feedback`; 410 qaytaradigan eski sahifalar (presentations, ai-studio, canva) olib tashlandi — 21 sahifa.
+2. **Vizual tekshiruv** — 390px'da 30+ sahifa skrinshoti: landing, login/register, panel, tests,
+   midterm (join/exam/intro/question/result/live), create-test, teacher, admin (dashboard/students/users/feedback),
+   cast (participant/director/projector/results/feedback), practice, practice-history, modallar.
+3. **Tor ekran** — 360px va 320px'da panel, tests, midterm, create-test, practice, practice-history va admin
+   sahifalari overflow/tap-target/matn bo'yicha tekshirildi.
+
+**Topilgan asosiy muammolar:** har sahifada 4 ta ogohlantirish kartasi (passkey/parol/consent/email)
+butun birinchi ekranni egallab, asosiy kontentni pastga surib yuborardi; oraliq nazorat natijalari jadvali
+modalda 7 ustun bilan tor ekranga sig'masdi; `practice-history` sahifasi dark temada ham yorug' qog'oz
+bo'lib qolardi; testlar filtresi 4 ta to'liq keng select bilan vertikal joy egallardi; bir qator mikro-matnlar
+(admin badge/stat, mashq yorliqlari, bo'sh holat matnlari) 10–11px edi; test builder va admin amal
+tugmalari 32–40px tap-target bilan qolgan edi.
+
+### 10.2. Tuzatishlar
+
+| # | Muammo | Yechim | Fayl |
+|---|--------|--------|------|
+| 1 | Nudge bannerlar kontentni bosadi | ≤640px: ixcham qator (26px ikonka, kichik matn, o'ng tomonda auto-width 44px tugma), `body` prefiksi bilan sahifa inline CSS'idan ustun | `public/css/mobile.css` |
+| 2 | Mikro-matn < 12px | Admin badge/stat/pill, o'quvchi yorliqlari, bo'sh holat, `hi-sub`, `gi-drop-sub`, `st-count-btn` va b. — 12px pol | `public/css/mobile.css` |
+| 3 | Testlar filtri juda uzun | ≤640px 2 ustunli grid (qidiruv va sanoq to'liq kenglikda) | `public/css/mobile.css` |
+| 4 | Natijalar jadvali modalda kesiladi | `mtq-table-wrap` + ≤640px jadval kartaga aylanadi (`data-label` bilan har bir qiymat nomlanadi), modal `90dvh` | `views/user/midterm.ejs` |
+| 5 | `practice-history` temaga mos emas | Dark tema uchun fon/karta/badge/empty overrides | `views/user/practice-history.ejs` |
+| 6 | 32–40px tap-targetlar | `tb-outline-toggle`, `tb-back`, `mt-back`, `mt-brand`, `shell-account-btn`, `fb-tab`, `mfa-nudge-*`, `mfa-copy-btn`, `admin-link-btn`, `dt-actions .btn-sm` → 44px | `public/css/mobile.css` |
+| 7 | Mashq sahnasidagi 9–11px yorliqlar | `sc-top`, `sc-code`, `sc-live`, `.beam .tx` → 12px | `public/css/question-stage.css` |
+| 8 | Admin kartochka sarlavhasi 11px | `.admin-card-title` 15px, admin sidebar label 12px | `public/css/mobile.css` |
+| 9 | Audit eski sahifalarni tekshirardi | Yangi sahifalar qo'shildi, 410 sahifalar olib tashlandi | `scripts/mobile-audit.mjs` |
+
+### 10.3. Tekshiruv natijalari
+
+- `npm run audit:mobile` — **0 muammo / 21 sahifa (PASS)**, talaba roli bilan ham tasdiqlandi.
+- Tor ekran (360/320px) — sahifa overflow'i yo'q; qolgan yagona 24×24 element — checkbox (WCAG 2.5.8
+  bo'yicha minimal 24px, ustiga bosiladigan 44px chip ichida).
+- `npm run test:views` — **134/134** view compile.
+- `npx vitest run tests/integration/midterm-dedupe.test.js` — **6/6** (exit→0%, 3-chi chiqishda diskvalifikatsiya,
+  top-7 bonus, potok/guruh mantiqi) — mobil CSS o'zgarishlari funksiyaga tegmagani tasdiqlandi.
+
+### 10.4. Cheklov
+
+Vizual tekshiruv Chromium mobil emulyatsiyasida (390/360/320px) bajarildi; haqiqiy iOS Safari va
+Android Chrome qurilmasida alohida tekshirilmagan. `safe-area-inset` qoidalari avvalgidek amal qiladi.

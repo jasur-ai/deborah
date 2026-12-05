@@ -147,14 +147,13 @@ describe('mobil smoke (390×844)', () => {
     await page.close();
   }, 90000);
 
-  it('taqdimotlar hub’ida "rasmiy ulanish" banneri YO‘Q (rev.4 talabi)', async () => {
+  it('taqdimotlar moduli muzlatilgan (410) — "rasmiy ulanish" banneri ko‘rinmaydi', async () => {
     const ctx = authCtx;
     const page = await ctx.newPage();
-    await page.goto(`${serverUrl}/user/presentations`, { waitUntil: 'domcontentloaded' });
+    const resp = await page.goto(`${serverUrl}/user/presentations`, { waitUntil: 'domcontentloaded' });
+    expect(resp ? resp.status() : 0).toBe(410);
     expect(await page.locator('.ps-prov').count()).toBe(0);
-    const text = await page.locator('.ps-hub').innerText();
-    expect(text).not.toContain('kalitlar kiritilmagan');
-    expect(text).not.toContain('rasmiy ulanish');
+    expect(await page.locator('.ps-hub').count()).toBe(0);
     await page.close();
   }, 40000);
 

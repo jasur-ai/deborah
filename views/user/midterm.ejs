@@ -71,13 +71,26 @@
     .mtq-modal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
     .mtq-modal-t{font-family:'Manrope',cursive;font-size:1.02rem;font-weight:800;margin:0;}
     .mtq-close{border:0;background:transparent;color:var(--deborah-semantic-color-text-muted);font-size:1.4rem;line-height:1;cursor:pointer;min-width:40px;min-height:40px;border-radius:10px;}
+    .mtq-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
     .mtq-table{width:100%;border-collapse:collapse;font-size:.82rem;}
     .mtq-table th{text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;padding:8px 6px;color:var(--deborah-semantic-color-text-muted);border-bottom:1px solid var(--deborah-semantic-color-border-default);}
     .mtq-table td{padding:8px 6px;border-bottom:1px solid var(--deborah-semantic-color-border-default);color:var(--deborah-semantic-color-text-primary);font-weight:600;}
     .mtq-pct{font-weight:800;}
     .mtq-pct--ok{color:#15803d;}
     .mtq-pct--bad{color:#b45309;}
-    @media(max-width:640px){.mtq-row{grid-template-columns:1fr;}.mtq-row-actions{justify-content:flex-start;}}
+    @media(max-width:640px){
+      .mtq-row{grid-template-columns:1fr;}.mtq-row-actions{justify-content:flex-start;}
+      .mtq-modal{padding:10px;}
+      .mtq-modal-box{padding:14px;max-height:90dvh;}
+      /* Natijalar jadvali tor ekranda kartaga aylanadi — ma'lumot kesilmaydi */
+      .mtq-table-wrap{overflow:visible;}
+      .mtq-table thead{display:none;}
+      .mtq-table,.mtq-table tbody{display:block;width:100%;}
+      .mtq-table tr{display:block;border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--deborah-semantic-color-surface-nested,rgba(201,165,101,.04));}
+      .mtq-table td{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right;font-size:.82rem;}
+      .mtq-table td::before{content:attr(data-label);flex:0 0 auto;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--deborah-semantic-color-text-muted);text-align:left;}
+      .mtq-table td:first-child{font-weight:800;}
+    }
   </style>
 </head>
 <body>
@@ -584,7 +597,7 @@
         if (!attempts.length) {
           html += '<div class="mtq-empty">Bu guruhdan hali hech kim kirmagan.</div>';
         } else {
-          html += '<table class="mtq-table"><thead><tr><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Holat</th><th>Ball</th><th>Foiz</th><th>Masofa</th><th>Vaqt</th></tr></thead><tbody>';
+          html += '<div class="mtq-table-wrap"><table class="mtq-table"><thead><tr><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Holat</th><th>Ball</th><th>Foiz</th><th>Masofa</th><th>Vaqt</th></tr></thead><tbody>';
           attempts.forEach(function (a) {
             var isBad = !!a.disqualified || !!a.zeroed;
             var pct = a.percent === null ? '—' : (a.percent + '%');
@@ -598,24 +611,24 @@
                 : (a.submitted
                   ? 'Topshirgan'
                   : 'Ishlamoqda'));
-            html += '<tr><td>' + esc(a.name) + '</td>' +
-              (multi ? '<td>' + esc(a.groupTitle || '—') + '</td>' : '') +
-              '<td>' + esc(statusTxt) + '</td>' +
-              '<td class="mtq-pct">' + esc(ballTxt) + '</td>' +
-              '<td class="mtq-pct ' + cls + '">' + esc(pct) + '</td>' +
-              '<td>' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +
-              '<td>' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td></tr>';
+            html += '<tr><td data-label="Talaba">' + esc(a.name) + '</td>' +
+              (multi ? '<td data-label="Guruh">' + esc(a.groupTitle || '—') + '</td>' : '') +
+              '<td data-label="Holat">' + esc(statusTxt) + '</td>' +
+              '<td data-label="Ball" class="mtq-pct">' + esc(ballTxt) + '</td>' +
+              '<td data-label="Foiz" class="mtq-pct ' + cls + '">' + esc(pct) + '</td>' +
+              '<td data-label="Masofa">' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +
+              '<td data-label="Vaqt">' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td></tr>';
           });
-          html += '</tbody></table>';
+          html += '</tbody></table></div>';
         }
 
         if (board.length) {
           html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">📊 Natijalar reytingi (Ballar)</div>';
-          html += '<table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Ball</th><th>Foiz</th></tr></thead><tbody>';
+          html += '<div class="mtq-table-wrap"><table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Ball</th><th>Foiz</th></tr></thead><tbody>';
           board.forEach(function (s) {
-            html += '<tr><td>' + esc(s.rank) + '</td><td>' + esc(s.name) + '</td>' + (multi ? '<td>' + esc(s.groupTitle || '—') + '</td>' : '') + '<td class="mtq-pct mtq-pct--ok">' + Number(s.correct) + ' / ' + Number(s.total) + '</td><td>' + Number(s.percent) + '%</td></tr>';
+            html += '<tr><td data-label="O\'rin">' + esc(s.rank) + '</td><td data-label="Talaba">' + esc(s.name) + '</td>' + (multi ? '<td data-label="Guruh">' + esc(s.groupTitle || '—') + '</td>' : '') + '<td data-label="Ball" class="mtq-pct mtq-pct--ok">' + Number(s.correct) + ' / ' + Number(s.total) + '</td><td data-label="Foiz">' + Number(s.percent) + '%</td></tr>';
           });
-          html += '</tbody></table>';
+          html += '</tbody></table></div>';
         }
 
         if (j.feedback && j.feedback.length) {

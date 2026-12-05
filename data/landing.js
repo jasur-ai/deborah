@@ -27,7 +27,7 @@ export function resolveLandingLang(langKey) {
 export const LANDING_COPY = {
   uz: {
     meta: {
-      title: 'Deborah — jonli baholash tizimi',
+      title: 'Deborah',
       description: 'Savol tuzing, sinf ekraniga uzating, javoblarni jonli ko\'ring. OTM o\'qituvchilari uchun jonli baholash.',
     },
     header: {
@@ -141,7 +141,7 @@ export const LANDING_COPY = {
 
   'uz-cyrl': {
     meta: {
-      title: 'Deborah — жонли баҳолаш тизими',
+      title: 'Deborah',
       description: 'Савол тузинг, синф экранига узатинг, жавобларни жонли кўринг. ОТМ ўқитувчилари учун жонли баҳолаш.',
     },
     header: {
@@ -255,7 +255,7 @@ export const LANDING_COPY = {
 
   ru: {
     meta: {
-      title: 'Deborah — система живого оценивания',
+      title: 'Deborah',
       description: 'Создайте вопрос, выведите на экран аудитории, следите за ответами вживую. Живое оценивание для преподавателей вузов.',
     },
     header: {
@@ -369,7 +369,7 @@ export const LANDING_COPY = {
 
   en: {
     meta: {
-      title: 'Deborah — live assessment platform',
+      title: 'Deborah',
       description: 'Write a question, cast it to the class screen, watch answers live. Live assessment for higher-education instructors.',
     },
     header: {

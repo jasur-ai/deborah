@@ -48,7 +48,7 @@
 <body>
   <a href="#main" class="skip-link"><%= notifCopy.skip || 'Asosiy qismga o\u2019tish →' %></a>
   <nav class="navbar">
-    <a href="/" class="nav-logo"><img src="/images/logo-vintage.png" alt="Deborah" class="logo-img" style="height:34px;width:auto"></a>
+    <a href="/" class="nav-logo"><img src="/images/logo-text.svg" alt="Deborah" class="logo-img" style="height:26px;width:auto"></a>
     <div class="nav-right">
       <a href="/user/panel" class="nav-btn" style="text-decoration:none"><%- icon('book', 14) %> <%= (copy.sidebar && copy.sidebar.panel) || 'Panel' %></a>
       <a href="/user/security-profile" class="nav-btn" style="text-decoration:none"><%- icon('shieldCheck', 14) %> <%= (copy.sidebar && copy.sidebar.security) || 'Xavfsizlik' %></a>
@@ -58,7 +58,7 @@
   </nav>
 
   <div class="panel" id="main">
-    <div class="greeting"><img src="/images/logo-vintage.png" alt="Deborah" class="logo-img" style="height:30px;width:auto"> <%= notifCopy.title %></div>
+    <div class="greeting"><%= notifCopy.title %></div>
     <div class="greeting-sub"><%= notifCopy.subtitle %></div>
 
     <div class="sec-card">

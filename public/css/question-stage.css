@@ -122,6 +122,8 @@
   .qstage .opt .k,.qstage .opt .pct{font-size:.75rem}
   .qstage .opt{min-height:44px}
   .qstage .sc-foot span,.qstage .beam span{font-size:.75rem}
+  .qstage .sc-top{font-size:.75rem;letter-spacing:.08em}
+  .qstage .beam .tx{font-size:.75rem;letter-spacing:.1em}
 }
 @media (prefers-reduced-motion:reduce){
   .qstage .beam .dot,.qstage .sc-live i{animation:none}

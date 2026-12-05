@@ -15,7 +15,7 @@ const router = Router();
 // OneID/HEMIS'siz, REAL auth + REAL join). O'qituvchi landing'i /ustoz'da (ochiq ko'rinmaydi).
 async function renderCastLanding(req, res) {
   res.render('cast-landing', {
-    title: 'Deborah — savolni sinf ekraniga uzatish',
+    title: 'Deborah',
     description: "Bir tugma bilan savol sinf ekraniga uzatiladi. Javoblar real vaqtda yig'iladi.",
     siteUrl: '',
     path: '/',
