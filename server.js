@@ -402,7 +402,7 @@ export async function createApp() {
     ...HTTP_LIMITS.general,
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+    skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path.startsWith('/api/midterm/'),
   });
   app.use(generalLimiter);
 

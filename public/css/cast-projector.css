@@ -853,6 +853,17 @@ body.cast-page[data-proj-mode] .proj-code-chip {
   font-variant-numeric: tabular-nums;
 }
 .podium-rows .p-row .p-score.up { color: #c9a565; animation: podiumPop 0.9s ease; }
+.podium-rows .p-row .podium-bonus {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(201, 165, 101, 0.18);
+  border: 1px solid rgba(201, 165, 101, 0.45);
+  color: #f0dcb0;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 @keyframes podiumPop {
   0% { transform: scale(0.6); opacity: 0.2; }
   60% { transform: scale(1.18); }

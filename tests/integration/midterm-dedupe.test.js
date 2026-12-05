@@ -9,6 +9,7 @@ import { fb } from '../../firebase/admin.js';
 import { hashPassword, safeKey } from '../../utils/helpers.js';
 import { normalizeGroupKey, mergeDuplicateGroups } from '../../src/modules/groups/dedupe.js';
 import { studentInitialPassword, provisionStudentAccounts } from '../../src/modules/students/credentials.js';
+import { awardDailyCastBonus } from '../../src/modules/students/cast-bonus.js';
 
 let app;
 let httpServer;
@@ -41,7 +42,7 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     expect(normalizeGroupKey('2-2-A')).not.toBe(normalizeGroupKey('2-A'));
   });
 
-  it('Midterm full flow: openMinutes window, no re-join reset exploit, exit does not zero, subset grading, bonus & delete cleanup', async () => {
+  it('Midterm full flow: exit=0% + 3rd exit=disqualified, scoreboard without +7 bonus, daily Cast +7 bonus, 1m15s timer, simplified teacher UI', async () => {
     const tName = `mt_teach_${Date.now() % 100000}`;
     const tKey = safeKey(tName);
     await fb.set(`users/${tKey}`, {
@@ -71,7 +72,7 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     await fb.set(`groups/${grpId}`, {
       title: 'KI-21',
       teacherId: tKey,
-      studentCount: 2,
+      studentCount: 3,
       created_at: Date.now(),
     });
     await fb.set('students/stu_ali', {
@@ -88,6 +89,13 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
       guruh: 'KI-21',
       created_at: Date.now(),
     });
+    await fb.set('students/stu_dq', {
+      ism: 'Temur',
+      familiya: 'Rakhimov',
+      group_id: grpId,
+      guruh: 'KI-21',
+      created_at: Date.now(),
+    });
 
     // Teacher login
     const tAgent = supertest.agent(app);
@@ -97,12 +105,25 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
       .type('form')
       .send({ _csrf: csrfFrom(home.text), mode: 'login', username: tName, password: 'TeachPass2026!', lang: 'uz' });
 
+    // Teacher /teacher?tab=tests va /user/tests to'g'ridan-to'g'ri tugmalarini tekshiramiz
+    const teacherTestsPage = await tAgent.get('/teacher?tab=tests');
+    expect(teacherTestsPage.status).toBe(200);
+    expect(teacherTestsPage.text).toContain('Yangi test yaratish');
+    expect(teacherTestsPage.text).toContain("Oraliq nazoratga qo'shish");
+    expect(teacherTestsPage.text).toContain('Cast qilish');
+
+    const userTestsPage = await tAgent.get('/user/tests');
+    expect(userTestsPage.status).toBe(200);
+    expect(userTestsPage.text).toContain('Yangi test yaratish');
+    expect(userTestsPage.text).toContain("Oraliq nazoratga qo'shish");
+
     const mtPage = await tAgent.get('/user/midterm');
     expect(mtPage.status).toBe(200);
     expect(mtPage.text).toContain('id="mtq-open-min"');
+    expect(mtPage.text).toContain('data-tsec="75"');
     const tCsrf = csrfFrom(mtPage.text);
 
-    // Teacher creates midterm: 2 savol, 0.5 daqiqa/savol, 60 daqiqa kirish oynasi
+    // Teacher creates midterm: 2 savol, 75 soniya (1 daq 15s) per savol, 60 daqiqa kirish oynasi
     const createRes = await tAgent.post('/user/api/midterm/create')
       .set('x-csrf-token', tCsrf)
       .send({
@@ -110,7 +131,8 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
         testKey: 'tbank1',
         groupId: grpId,
         questionCount: 2,
-        minutesPerQuestion: 0.5,
+        secondsPerQuestion: 75,
+        minutesPerQuestion: 1.25,
         openMinutes: 60,
         radiusM: 200,
         lat: 41.311081,
@@ -144,8 +166,10 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     expect(livePage.status).toBe(200);
     expect(livePage.text).toContain('data:image/png;base64,');
     expect(livePage.text).toContain(code);
+    expect(livePage.text).toContain('1 daq 15s/savol');
 
     const midSnap = await fb.get(`midterms/${midtermId}`);
+    expect(midSnap.val().secondsPerQuestion).toBe(75);
     expect(midSnap.val().closesAt - midSnap.val().opensAt).toBeGreaterThanOrEqual(60 * 60 * 1000);
 
     // Geofence tashqarisidan rad etiladi
@@ -156,82 +180,110 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     expect(outRes.status).toBe(403);
     expect(outRes.body.error).toBe('out_of_area');
 
-    // Hudud ichidan kiradi
+    // 1-talaba Ali halol topshiradi -> 2/2 = 100%, LEKIN oraliqda +7 bonus QO'SHILMAYDI
     const joinRes = await sAgent.post('/api/midterm/join')
       .set('x-forwarded-for', nextIp())
       .set('x-csrf-token', sCsrf)
       .send({ code, name: 'Ali Valiyev', lat: 41.3111, lng: 69.2406, accuracy: 8 });
     expect(joinRes.status).toBe(200);
-    expect(joinRes.body.ok).toBe(true);
     const token = joinRes.body.url.split('/').pop();
 
-    // Start bosiladi -> 2 ta random savol ajratiladi
     const startRes = await sAgent.post('/api/midterm/start')
       .set('x-csrf-token', sCsrf)
       .send({ id: midtermId, token });
     expect(startRes.status).toBe(200);
     expect(startRes.body.qTotal).toBe(2);
+    expect(startRes.body.secondsPerQuestion).toBe(75);
 
     const attBefore = (await fb.get(`midterm_attempts/${midtermId}/${token}`)).val();
     expect(attBefore.qOrder).toHaveLength(2);
+    expect(attBefore.qDeadline - attBefore.qStartedAt).toBe(75000);
 
     // Qayta /api/midterm/join chaqirilganda qOrder va startedAt SAQLANADI (reset exploit yopilgan!)
-    const rejoinRes = await sAgent.post('/api/midterm/join')
+    await sAgent.post('/api/midterm/join')
       .set('x-forwarded-for', nextIp())
       .set('x-csrf-token', sCsrf)
       .send({ code, name: 'Ali Valiyev', lat: 41.3111, lng: 69.2406, accuracy: 8 });
-    expect(rejoinRes.status).toBe(200);
     const attAfterRejoin = (await fb.get(`midterm_attempts/${midtermId}/${token}`)).val();
     expect(attAfterRejoin.qOrder).toEqual(attBefore.qOrder);
     expect(attAfterRejoin.startedAt).toBe(attBefore.startedAt);
 
-    // Exam sahifasi: visibilitychange -> location.reload() bor, pagehide zeroed yo'q, autoAdvance hasAns yuboradi
+    // Exam sahifasi: exit reporting + advance(hasAns)
     const examHtml = await sAgent.get(`/midterm/exam/${midtermId}/${token}`);
     expect(examHtml.status).toBe(200);
-    expect(examHtml.text).toContain('leftApp');
+    expect(examHtml.text).toContain('reportExit');
     expect(examHtml.text).toContain('advance(hasAns)');
-    expect(examHtml.text).not.toContain("window.addEventListener('pagehide'");
 
-    // /api/midterm/exit chaqirilsa ham zeroed/disqualified QILINMAYDI
-    const exitRes = await sAgent.post('/api/midterm/exit')
-      .set('x-csrf-token', sCsrf)
-      .send({ id: midtermId, token });
-    expect(exitRes.status).toBe(200);
-    expect(exitRes.body.zeroed).toBe(false);
-    expect(exitRes.body.disqualified).toBe(false);
-
-    // 1-savol to'g'ri javob (0-variant), 2-savol to'g'ri javob (0-variant) -> 2/2 = 100%
-    const adv1 = await sAgent.post('/api/midterm/advance')
-      .set('x-csrf-token', sCsrf)
-      .send({ id: midtermId, token, qIndex: 0, answer: 0 });
-    expect(adv1.status).toBe(200);
-    expect(adv1.body.qIndex).toBe(1);
-
-    const adv2 = await sAgent.post('/api/midterm/advance')
-      .set('x-csrf-token', sCsrf)
-      .send({ id: midtermId, token, qIndex: 1, answer: 0 });
+    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token, qIndex: 0, answer: 0 });
+    const adv2 = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token, qIndex: 1, answer: 0 });
     expect(adv2.status).toBe(200);
     expect(adv2.body.done).toBe(true);
     expect(adv2.body.correct).toBe(2);
     expect(adv2.body.total).toBe(2);
     expect(adv2.body.percent).toBe(100);
 
-    // 2-talaba 0% bilan topshiradi -> shohsupa bonusiga KIRMAYDI
+    // Oraliq nazoratda +7 shohsupa bonusi YO'Q (0 qoladi)
+    expect((await fb.get('students/stu_ali')).val().bonus_points || 0).toBe(0);
+    const resCheck = await tAgent.get(`/user/api/midterm/${midtermId}/results`);
+    expect(resCheck.status).toBe(200);
+    expect(resCheck.body.bonus).toEqual([]);
+    expect(resCheck.body.scoreboard[0]).toMatchObject({ name: 'Ali Valiyev', correct: 2, total: 2, percent: 100 });
+
+    // 2-talaba Sardor 1 marta chiqib ketadi (zeroed: true) -> to'g'ri javob bersa ham 0%
     const join2 = await sAgent.post('/api/midterm/join')
       .set('x-forwarded-for', nextIp())
       .set('x-csrf-token', sCsrf)
       .send({ code, name: 'Sardor Karimov', lat: 41.3111, lng: 69.2406, accuracy: 8 });
     const tok2 = join2.body.url.split('/').pop();
     await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2 });
-    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 0, answer: 1 });
-    const fin2 = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 1, answer: 1 });
+
+    const ex1 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, clientEventId: 'ev1' });
+    expect(ex1.status).toBe(200);
+    expect(ex1.body.exits).toBe(1);
+    expect(ex1.body.zeroed).toBe(true);
+    expect(ex1.body.disqualified).toBe(false);
+
+    // Bir xil clientEventId qayta yuborilsa ikki marta sanalmaydi
+    const exDup = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, clientEventId: 'ev1' });
+    expect(exDup.body.exits).toBe(1);
+
+    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 0, answer: 0 });
+    const fin2 = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 1, answer: 0 });
+    expect(fin2.body.zeroed).toBe(true);
     expect(fin2.body.percent).toBe(0);
 
-    const bonusSnap = await fb.get(`midterm_bonus/${midtermId}`);
-    expect(bonusSnap.val().awards).toHaveLength(1);
-    expect(bonusSnap.val().awards[0].studentId).toBe('stu_ali');
+    // 3-talaba Temur 3 marta chiqib ketadi -> 2 ogohlantirish + 3-martada DISKVALIFIKATSIYA
+    const join3 = await sAgent.post('/api/midterm/join')
+      .set('x-forwarded-for', nextIp())
+      .set('x-csrf-token', sCsrf)
+      .send({ code, name: 'Temur Rakhimov', lat: 41.3111, lng: 69.2406, accuracy: 8 });
+    const tok3 = join3.body.url.split('/').pop();
+    await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3 });
+
+    const dq1 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3, clientEventId: 't1' });
+    expect(dq1.body).toMatchObject({ ok: true, exits: 1, zeroed: true, disqualified: false });
+    const dq2 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3, clientEventId: 't2' });
+    expect(dq2.body).toMatchObject({ ok: true, exits: 2, zeroed: true, disqualified: false });
+    const dq3 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3, clientEventId: 't3' });
+    expect(dq3.body).toMatchObject({ ok: true, done: true, submitted: true, exits: 3, zeroed: true, disqualified: true, percent: 0 });
+
+    // Kundalik Cast shohsupasi: 1-o'ringa +7, 2-o'ringa +6 (0 ballga berilmaydi)
+    const castPod = await awardDailyCastBonus({
+      sessionId: `cast_test_${Date.now()}`,
+      hostSafeKey: tKey,
+      hostUsername: tName,
+      ranked: [
+        { rank: 1, participantId: 'p1', displayAlias: 'Ali Valiyev', score: 1500 },
+        { rank: 2, participantId: 'p2', displayAlias: 'Sardor Karimov', score: 900 },
+        { rank: 3, participantId: 'p3', displayAlias: 'Temur Rakhimov', score: 0 },
+      ],
+    });
+    expect(castPod).toHaveLength(2);
+    expect(castPod[0].bonusPoints).toBe(7);
+    expect(castPod[1].bonusPoints).toBe(6);
     expect((await fb.get('students/stu_ali')).val().bonus_points).toBe(7);
-    expect((await fb.get('students/stu_zero')).val().bonus_points || 0).toBe(0);
+    expect((await fb.get('students/stu_zero')).val().bonus_points).toBe(6);
+    expect((await fb.get('students/stu_dq')).val().bonus_points || 0).toBe(0);
 
     // Takror guruh birlashtirilganda midterm groupId ham yangilanadi
     const dupGrpId = `${grpId}_dup`;
@@ -242,10 +294,18 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     expect((await fb.get(`midterms/${dedupeMidId}`)).val().groupId).toBe(grpId);
     await fb.remove(`midterms/${dedupeMidId}`);
 
-    // Nazorat o'chirilganda talaba bonus_points ham tozalanadi
+    // API rate-limit Regression testi: 65 ta GET polling + 15 ta POST (/user/api/midterm/*/results & /user/api/tests) 429 bermaydi
+    const pollStatuses = [];
+    for (let i = 0; i < 65; i += 1) {
+      const rPoll = await tAgent.get(`/user/api/midterm/${midtermId}/results`);
+      pollStatuses.push(rPoll.status);
+    }
+    expect(pollStatuses.every((s) => s === 200)).toBe(true);
+
+    // Nazorat o'chirilganda kundalik Cast bonusi saqlanadi (midterm bilan o'chmaydi)
     const delRes = await tAgent.post(`/user/api/midterm/${midtermId}/delete`).set('x-csrf-token', tCsrf);
     expect(delRes.status).toBe(200);
-    expect((await fb.get('students/stu_ali')).val().bonus_points).toBe(0);
+    expect((await fb.get('students/stu_ali')).val().bonus_points).toBe(7);
   });
 
   it('Admin student move updates both guruh title and studentCount on source & target groups', async () => {

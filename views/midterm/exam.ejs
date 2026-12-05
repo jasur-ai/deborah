@@ -4,22 +4,22 @@
   <%- include('../partials/head') %>
   <style>
     :root{
-      --mt-stage-bg:#070b14; --mt-stage-panel:#0f1626; --mt-stage-line:rgba(148,163,184,.18);
-      --mt-stage-text:#f2f6ff; --mt-stage-muted:#93a3bd; --mt-stage-gold:#d8b36a; --mt-stage-blue:#5b8cff;
+      --mt-stage-bg:#16120d; --mt-stage-panel:#211b14; --mt-stage-line:rgba(201,165,101,.22);
+      --mt-stage-text:#f2ede3; --mt-stage-muted:#b5aa96; --mt-stage-gold:#d9b465; --mt-stage-accent:#c9a565;
     }
     html,body{height:100%;}
-    body.mt-stage-page{margin:0;background:radial-gradient(120% 80% at 50% -10%,#15213a 0%,var(--mt-stage-bg) 55%,#04070d 100%);color:var(--mt-stage-text);font-family:'Source Sans 3',system-ui,sans-serif;min-height:100dvh;overflow-x:hidden;}
+    body.mt-stage-page{margin:0;background:radial-gradient(120% 80% at 50% -10%,#2b2217 0%,var(--mt-stage-bg) 58%,#100c08 100%);color:var(--mt-stage-text);font-family:'Source Sans 3',system-ui,sans-serif;min-height:100dvh;overflow-x:hidden;}
     .mt-stage{min-height:100dvh;display:flex;flex-direction:column;}
-    .mt-top{display:flex;align-items:center;gap:14px;padding:14px clamp(16px,3vw,34px);border-bottom:1px solid var(--mt-stage-line);background:rgba(7,11,20,.72);backdrop-filter:blur(12px);position:sticky;top:0;z-index:10;}
+    .mt-top{display:flex;align-items:center;gap:14px;padding:14px clamp(16px,3vw,34px);border-bottom:1px solid var(--mt-stage-line);background:rgba(22,18,13,.84);backdrop-filter:blur(12px);position:sticky;top:0;z-index:10;}
     .mt-brand{display:inline-flex;align-items:center;gap:9px;font-family:'Manrope',cursive;font-weight:800;letter-spacing:.04em;color:var(--mt-stage-text);text-decoration:none;font-size:.95rem;}
     .mt-brand img{height:26px;width:auto;filter:brightness(1.15);}
     .mt-kicker{display:inline-flex;align-items:center;gap:8px;font-size:.66rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--mt-stage-gold);}
-    .mt-kicker i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.15);}
+    .mt-kicker i{width:7px;height:7px;border-radius:50%;background:#7fa878;box-shadow:0 0 0 4px rgba(127,168,120,.18);}
     .mt-progress{margin-left:auto;display:flex;align-items:center;gap:12px;}
     .mt-progress-txt{font-size:.78rem;font-weight:800;color:var(--mt-stage-muted);font-variant-numeric:tabular-nums;}
-    .mt-progress-track{width:min(22vw,180px);height:6px;border-radius:99px;background:rgba(148,163,184,.18);overflow:hidden;}
-    .mt-progress-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--mt-stage-blue),#8b5cf6);transition:width .3s ease;}
-    .mt-timer{display:inline-flex;align-items:baseline;gap:6px;padding:8px 14px;border-radius:12px;border:1px solid var(--mt-stage-line);background:rgba(15,22,38,.9);font-family:'Manrope',cursive;font-size:1.5rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;min-width:110px;justify-content:center;}
+    .mt-progress-track{width:min(22vw,180px);height:6px;border-radius:99px;background:rgba(201,165,101,.18);overflow:hidden;}
+    .mt-progress-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#a37f3a,var(--mt-stage-gold));transition:width .3s ease;}
+    .mt-timer{display:inline-flex;align-items:baseline;gap:6px;padding:8px 14px;border-radius:12px;border:1px solid var(--mt-stage-line);background:rgba(33,27,20,.92);font-family:'Manrope',cursive;font-size:1.5rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;min-width:110px;justify-content:center;color:var(--mt-stage-gold);}
     .mt-timer small{font-family:'Source Sans 3',sans-serif;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mt-stage-muted);}
     .mt-timer.warn{color:#fbbf24;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08);}
     .mt-timer.danger{color:#f87171;border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.1);}
@@ -27,52 +27,53 @@
     .mt-body{flex:1;display:flex;justify-content:center;padding:clamp(16px,3vw,34px);}
     .mt-panel{width:100%;max-width:1120px;display:flex;flex-direction:column;gap:18px;}
 
-    .mt-warnbar{display:none;align-items:center;gap:10px;padding:11px 16px;border-radius:12px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.09);color:#fcd34d;font-size:.84rem;font-weight:700;}
+    .mt-warnbar{display:none;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.09);color:#fcd34d;font-size:.86rem;font-weight:700;}
     .mt-warnbar.show{display:flex;}
-    .mt-warnbar.danger{border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.1);color:#fca5a5;}
+    .mt-warnbar.danger{border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.12);color:#fca5a5;}
 
     /* Intro */
-    .mt-intro{padding:clamp(22px,4vw,40px);border:1px solid var(--mt-stage-line);border-radius:22px;background:linear-gradient(160deg,rgba(23,33,54,.95),rgba(10,15,26,.95));box-shadow:0 30px 80px rgba(0,0,0,.45);}
+    .mt-intro{padding:clamp(22px,4vw,40px);border:1px solid var(--mt-stage-line);border-radius:22px;background:linear-gradient(160deg,rgba(41,33,24,.96),rgba(24,19,13,.98));box-shadow:0 30px 80px rgba(0,0,0,.45);}
     .mt-intro h1{font-family:'Manrope',cursive;font-size:clamp(1.5rem,3vw,2.2rem);margin:8px 0 8px;font-weight:800;}
     .mt-intro p{margin:0 0 22px;color:var(--mt-stage-muted);font-size:.96rem;line-height:1.6;font-weight:600;}
     .mt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px;}
-    .mt-stat{padding:14px 16px;border:1px solid var(--mt-stage-line);border-radius:14px;background:rgba(148,163,184,.05);}
-    .mt-stat b{display:block;font-family:'Manrope',cursive;font-size:1.4rem;font-weight:800;}
+    .mt-stat{padding:14px 16px;border:1px solid var(--mt-stage-line);border-radius:14px;background:rgba(201,165,101,.06);}
+    .mt-stat b{display:block;font-family:'Manrope',cursive;font-size:1.35rem;font-weight:800;color:var(--mt-stage-gold);}
     .mt-stat span{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mt-stage-muted);}
-    .mt-rules{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:12px;border:1px solid rgba(248,113,113,.35);background:rgba(248,113,113,.07);color:#fca5a5;font-size:.84rem;font-weight:700;line-height:1.5;margin-bottom:20px;}
-    .mt-btn{min-height:54px;padding:0 26px;border:0;border-radius:14px;background:linear-gradient(135deg,#3b6df6,#7c4dff);color:#fff;font:inherit;font-size:1rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:transform .15s ease,opacity .2s;}
+    .mt-rules{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:12px;border:1px solid rgba(248,113,113,.38);background:rgba(248,113,113,.09);color:#fca5a5;font-size:.84rem;font-weight:700;line-height:1.5;margin-bottom:20px;}
+    .mt-btn{min-height:54px;padding:0 26px;border:0;border-radius:14px;background:linear-gradient(135deg,#d9b465,#a37f3a);color:#1a1305;font:inherit;font-size:1rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:transform .15s ease,opacity .2s,filter .15s;box-shadow:0 6px 20px rgba(10,8,4,.35);}
+    .mt-btn:hover{filter:brightness(1.06);}
     .mt-btn:active{transform:scale(.99);}
     .mt-btn[disabled]{opacity:.55;cursor:progress;}
-    .mt-btn--ghost{background:transparent;border:1px solid var(--mt-stage-line);color:var(--mt-stage-text);}
+    .mt-btn--ghost{background:transparent;border:1px solid var(--mt-stage-line);color:var(--mt-stage-text);box-shadow:none;}
 
     /* Question stage */
     .mt-qwrap{display:none;flex-direction:column;gap:18px;animation:mtIn .35s ease;}
     .mt-qwrap.show{display:flex;}
     @keyframes mtIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
-    .mt-qcard{border:1px solid var(--mt-stage-line);border-radius:24px;background:linear-gradient(165deg,rgba(21,31,50,.96),rgba(9,14,24,.97));box-shadow:0 34px 90px rgba(0,0,0,.5);padding:clamp(20px,3.4vw,38px);}
+    .mt-qcard{border:1px solid var(--mt-stage-line);border-radius:24px;background:linear-gradient(165deg,rgba(41,33,24,.96),rgba(22,18,13,.98));box-shadow:0 34px 90px rgba(0,0,0,.5);padding:clamp(20px,3.4vw,38px);}
     .mt-qnum{display:inline-flex;align-items:center;gap:8px;font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--mt-stage-gold);margin-bottom:14px;}
     .mt-qtext{font-family:'Manrope',cursive;font-size:clamp(1.3rem,2.4vw,2rem);line-height:1.35;font-weight:800;margin:0 0 24px;letter-spacing:.005em;}
     .mt-opts{display:grid;gap:12px;}
-    .mt-opt{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:14px;border:1px solid var(--mt-stage-line);background:rgba(148,163,184,.045);color:var(--mt-stage-text);font:inherit;font-size:1.02rem;font-weight:700;line-height:1.4;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .12s;}
-    .mt-opt:hover{border-color:rgba(91,140,255,.6);background:rgba(91,140,255,.08);}
+    .mt-opt{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:14px;border:1px solid var(--mt-stage-line);background:rgba(201,165,101,.05);color:var(--mt-stage-text);font:inherit;font-size:1.02rem;font-weight:700;line-height:1.4;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .12s;}
+    .mt-opt:hover{border-color:rgba(217,180,101,.62);background:rgba(201,165,101,.11);}
     .mt-opt:active{transform:scale(.995);}
-    .mt-opt .k{flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--mt-stage-line);font-family:'Manrope',cursive;font-size:.95rem;font-weight:800;color:var(--mt-stage-muted);}
-    .mt-opt.sel{border-color:var(--mt-stage-blue);background:rgba(91,140,255,.14);box-shadow:0 0 0 1px rgba(91,140,255,.5) inset;}
-    .mt-opt.sel .k{background:var(--mt-stage-blue);border-color:var(--mt-stage-blue);color:#fff;}
+    .mt-opt .k{flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--mt-stage-line);font-family:'Manrope',cursive;font-size:.95rem;font-weight:800;color:var(--mt-stage-gold);}
+    .mt-opt.sel{border-color:var(--mt-stage-gold);background:rgba(201,165,101,.18);box-shadow:0 0 0 1px rgba(217,180,101,.55) inset;}
+    .mt-opt.sel .k{background:var(--mt-stage-gold);border-color:var(--mt-stage-gold);color:#1a1305;}
     .mt-opt.locked{opacity:.6;cursor:not-allowed;}
-    .mt-short{width:100%;box-sizing:border-box;min-height:58px;border-radius:14px;border:1px solid var(--mt-stage-line);background:rgba(148,163,184,.06);color:var(--mt-stage-text);font:inherit;font-size:1.05rem;font-weight:600;padding:0 18px;}
-    .mt-short:focus{outline:2px solid var(--mt-stage-blue);outline-offset:1px;}
+    .mt-short{width:100%;box-sizing:border-box;min-height:58px;border-radius:14px;border:1px solid var(--mt-stage-line);background:rgba(201,165,101,.07);color:var(--mt-stage-text);font:inherit;font-size:1.05rem;font-weight:600;padding:0 18px;}
+    .mt-short:focus{outline:2px solid var(--mt-stage-gold);outline-offset:1px;}
     .mt-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
     .mt-hint{margin:0;font-size:.78rem;font-weight:600;color:var(--mt-stage-muted);}
     .mt-foot .mt-btn{margin-left:auto;}
     .mt-status{margin-top:6px;padding:11px 14px;border-radius:12px;font-size:.84rem;font-weight:700;display:none;}
     .mt-status.show{display:block;}
     .mt-status.err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:#fca5a5;}
-    .mt-status.info{background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.4);color:#bfd0ff;}
+    .mt-status.info{background:rgba(201,165,101,.14);border:1px solid rgba(201,165,101,.4);color:#f0dcb0;}
 
     /* Result */
-    .mt-result{max-width:640px;margin:0 auto;width:100%;padding:clamp(24px,4vw,40px);border-radius:24px;border:1px solid var(--mt-stage-line);background:linear-gradient(165deg,rgba(21,31,50,.97),rgba(9,14,24,.98));text-align:center;box-shadow:0 34px 90px rgba(0,0,0,.5);}
-    .mt-result-num{font-family:'Manrope',cursive;font-size:clamp(3rem,7vw,4.6rem);font-weight:800;line-height:1;background:linear-gradient(135deg,#7aa2ff,var(--mt-stage-gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+    .mt-result{max-width:640px;margin:0 auto;width:100%;padding:clamp(24px,4vw,40px);border-radius:24px;border:1px solid var(--mt-stage-line);background:linear-gradient(165deg,rgba(41,33,24,.97),rgba(22,18,13,.99));text-align:center;box-shadow:0 34px 90px rgba(0,0,0,.5);}
+    .mt-result-num{font-family:'Manrope',cursive;font-size:clamp(3rem,7vw,4.6rem);font-weight:800;line-height:1;background:linear-gradient(135deg,#f0d9a6,var(--mt-stage-gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
     .mt-result-lbl{margin-top:8px;font-size:.86rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mt-stage-muted);}
     .mt-result-sub{margin-top:16px;font-size:.92rem;font-weight:600;color:var(--mt-stage-text);line-height:1.6;}
     .mt-result.mt-dq{border-color:rgba(248,113,113,.45);}
@@ -84,8 +85,8 @@
     .mt-fb-rates label{position:relative;}
     .mt-fb-rates input{position:absolute;opacity:0;pointer-events:none;}
     .mt-fb-rates span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--mt-stage-line);border-radius:10px;font-weight:800;color:var(--mt-stage-muted);cursor:pointer;}
-    .mt-fb-rates input:checked + span{border-color:var(--mt-stage-blue);background:rgba(91,140,255,.16);color:#bfd0ff;}
-    .mt-fb textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--mt-stage-line);background:rgba(148,163,184,.06);color:var(--mt-stage-text);font:inherit;padding:12px;min-height:86px;}
+    .mt-fb-rates input:checked + span{border-color:var(--mt-stage-gold);background:rgba(201,165,101,.18);color:#f0dcb0;}
+    .mt-fb textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--mt-stage-line);background:rgba(201,165,101,.06);color:var(--mt-stage-text);font:inherit;padding:12px;min-height:86px;}
 
     @media(max-width:640px){
       .mt-top{flex-wrap:wrap;gap:10px;}
@@ -147,19 +148,27 @@
             <div class="mt-kicker"><i></i> Oraliq nazorat</div>
             <h1><%= mid.title || 'Oraliq nazorat' %></h1>
             <p><b><%= mid.groupTitle || '—' %></b> guruhi uchun. Savollar test bankidan <b>har bir talabaga alohida random</b> tanlanadi. Har savolga alohida vaqt beriladi — vaqt tugasa savol yopiladi va keyingisiga o'tadi, orqaga qaytish yo'q.</p>
+            <%
+              const _secPerQ = Number(secondsPerQuestion) || 60;
+              const _mmPerQ = Math.floor(_secPerQ / 60);
+              const _ssPerQ = _secPerQ % 60;
+              const _perQLabel = _mmPerQ > 0
+                ? (_ssPerQ > 0 ? (_mmPerQ + ' daq ' + _ssPerQ + 's') : (_mmPerQ + ' daq'))
+                : (_ssPerQ + ' son');
+            %>
             <div class="mt-stats">
               <div class="mt-stat"><b><%= questionCount || qTotal || 0 %></b><span>savol</span></div>
-              <div class="mt-stat"><b><%= (Number(secondsPerQuestion) || 60) >= 60 ? ((Number(secondsPerQuestion) || 60) / 60) : (Number(secondsPerQuestion) || 60) %></b><span><%= (Number(secondsPerQuestion) || 60) >= 60 ? 'daqiqa / savol' : 'soniya / savol' %></span></div>
-              <div class="mt-stat"><b><%= Math.max(1, Math.ceil(((questionCount || qTotal || 1) * (Number(secondsPerQuestion) || 60)) / 60)) %></b><span>daqiqa jami</span></div>
+              <div class="mt-stat"><b><%= _perQLabel %></b><span>har savolga</span></div>
+              <div class="mt-stat"><b><%= Math.max(1, Math.ceil(((questionCount || qTotal || 1) * _secPerQ) / 60)) %></b><span>daqiqa jami</span></div>
             </div>
-            <div class="mt-rules"><%- icon('alertTriangle', 16) %> <span>Savollar har bir talabaga alohida tasodifiy tartibda beriladi va orqaga qaytish yo'q. Ilova yoki brauzer oynasidan chiqilsa sahifa qayta yuklanadi, vaqt esa to'xtamay davom etadi.</span></div>
+            <div class="mt-rules"><%- icon('alertTriangle', 16) %> <span>Diqqat: Imtihon davomida ilova yoki brauzer oynasidan chiqib ketsangiz natijangiz 0% bo'ladi. <%= (maxExits || 3) - 1 %> marta ogohlantirishdan so'ng <%= maxExits || 3 %>-marta chiqishda avtomatik diskvalifikatsiya qilinasiz!</span></div>
             <button class="mt-btn" id="mt-start" type="button"><%- icon('play', 16) %> Boshlash</button>
             <div class="mt-status" id="mt-start-status" role="status" aria-live="polite"></div>
           </section>
         <% } else { %>
-          <div class="mt-warnbar <%= zeroed ? 'danger' : '' %>" id="mt-warnbar">
+          <div class="mt-warnbar <%= (zeroed || (exits && exits > 0)) ? 'show danger' : '' %>" id="mt-warnbar">
             <%- icon('alertTriangle', 15) %>
-            <span id="mt-warn-text"><%= zeroed ? 'Saytdan chiqib ketgansiz — bu urinish natijasi 0 bo\'ladi.' : '' %></span>
+            <span id="mt-warn-text"><%= (zeroed || (exits && exits > 0)) ? ('Diqqat! Imtihon oynasidan chiqib ketdingiz (' + (exits || 1) + '/' + (maxExits || 3) + '). Natija 0% deb qayd etildi — ' + (maxExits || 3) + '-marta chiqishda diskvalifikatsiya qilinasiz!') : '' %></span>
           </div>
 
           <section class="mt-qwrap show" id="mt-qwrap">
@@ -351,6 +360,7 @@
 
       function showResult(j) {
         state.done = true;
+        internalNav = true;
         clearInterval(tickIv);
         location.reload();
       }
@@ -414,6 +424,7 @@
             return;
           }
           // Server rejasini (random savollar) olish uchun sahifani yangilaymiz.
+          internalNav = true;
           location.reload();
         }).catch(function (e) {
           state.busy = false;
@@ -422,18 +433,70 @@
         });
       }
 
-      // ── Ilovadan / brauzer oynasidan chiqilsa, qaytganda shunchaki sahifa qayta yuklanadi ──
+      // ── Ilovadan / brauzer oynasidan chiqish: 1-2-marta → 0% + ogohlantirish, 3-marta → diskvalifikatsiya ──
       var leftApp = false;
+      var internalNav = false;
+      var activeHideEventId = null;
+
+      function applyExitState(data) {
+        if (!data || !data.ok) return;
+        MT.exits = Number(data.exits) || MT.exits || 0;
+        MT.zeroed = !!data.zeroed;
+        if (data.disqualified || data.done) {
+          state.done = true;
+          internalNav = true;
+          location.reload();
+          return;
+        }
+        if (warnBar && warnText) {
+          warnBar.className = 'mt-warnbar show danger';
+          warnText.textContent = 'Diqqat! Imtihon oynasidan chiqib ketdingiz (' + MT.exits + '/' + (MT.maxExits || 3) + '). Natija 0% deb qayd etildi — ' + (MT.maxExits || 3) + '-marta chiqishda diskvalifikatsiya qilinasiz!';
+        }
+      }
+
+      function reportExit() {
+        if (!MT.started || state.done || internalNav) return;
+        if (!activeHideEventId) {
+          activeHideEventId = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        }
+        var payload = {
+          id: MT.id,
+          token: MT.token,
+          _csrf: csrf,
+          clientEventId: activeHideEventId
+        };
+        try {
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon('/api/midterm/exit', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+          }
+        } catch (_) {}
+        postJson('/api/midterm/exit', payload, true).then(applyExitState).catch(function () {});
+      }
+
       document.addEventListener('visibilitychange', function () {
-        if (!MT.started || state.done) return;
+        if (!MT.started || state.done || internalNav) return;
         if (document.visibilityState === 'hidden') {
           leftApp = true;
+          reportExit();
         } else if (document.visibilityState === 'visible' && leftApp) {
-          location.reload();
+          leftApp = false;
+          activeHideEventId = null;
+          setTimeout(function () {
+            if (!state.done && !internalNav) {
+              internalNav = true;
+              location.reload();
+            }
+          }, 260);
+        }
+      });
+      window.addEventListener('pagehide', function () {
+        if (MT.started && !state.done && !internalNav) {
+          reportExit();
         }
       });
       window.addEventListener('pageshow', function (e) {
         if (e && e.persisted && MT.started && !state.done) {
+          internalNav = true;
           location.reload();
         }
       });
@@ -451,7 +514,7 @@
           fetch('/api/midterm/question?id=' + encodeURIComponent(MT.id) + '&token=' + encodeURIComponent(MT.token), { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (j) {
-              if (j && j.done) { location.reload(); return; }
+              if (j && j.done) { internalNav = true; location.reload(); return; }
               if (j && j.ok) handlePayload(j);
             })
             .catch(function () { say('err', 'Savol yuklanmadi — sahifani yangilang'); });

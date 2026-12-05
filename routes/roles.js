@@ -129,6 +129,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         initial_password: s.credentials_claimed ? '' : (s.initial_password || ''),
         credentials_claimed: !!s.credentials_claimed,
         email: s.email || '',
+        bonus_points: Number(s.bonus_points) || 0,
         sort_order: s.sort_order,
         created_at: s.created_at,
       }))
@@ -146,9 +147,17 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
     studentCount = teacherGroups.reduce((sum, g) => sum + g.students.length, 0);
     if (testsSnap.exists()) {
       myTests = Object.entries(testsSnap.val() || {})
-        .map(([key, v]) => ({ key, name: v?.name || key, count: v?.questions?.length || 0, createdAt: v?.created_at || v?.created || 0, isPublic: !!v?.isPublic }))
+        .map(([key, v]) => ({
+          key,
+          name: v?.name || key,
+          count: v?.questions?.length || 0,
+          createdAt: v?.created_at || v?.created || 0,
+          updatedAt: v?.updated_at || v?.created_at || v?.created || 0,
+          subject: v?.subject || '',
+          isPublic: !!v?.isPublic,
+        }))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-        .slice(0, 50);
+        .slice(0, 200);
     }
     if (sessionsSnap.exists()) {
       mySessions = Object.entries(sessionsSnap.val() || {})
@@ -181,6 +190,8 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
     studentCount,
     frozenLabel,
     mfaActive,
+    isVip: !!req.session?.user?.isVip,
+    csrfToken: res.locals.csrfToken || req.session?.csrfToken || '',
     ...ctx,
   }));
 });

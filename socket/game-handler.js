@@ -17,6 +17,7 @@
 import { fb } from '../firebase/admin.js';
 import { normalizeQuestion, calculatePoints, buildLeaderboard, generateGameCode } from '../utils/helpers.js';
 import { GAME_SETTINGS, CARTOON_CHARS } from '../utils/constants.js';
+import { awardDailyCastBonus, CAST_PODIUM_BONUSES } from '../src/modules/students/cast-bonus.js';
 
 // ── Valid character images (for XSS prevention) ──
 const VALID_CHAR_PATHS = new Set(CARTOON_CHARS.map(c => c.image));
@@ -909,6 +910,20 @@ async function endGame(io, fb, code, identity) {
 
     const sessionSnap = await fb.get(`game_sessions/${code}`);
     const session = sessionSnap.val();
+    const top7Bonus = top7.map((p, i) => ({
+      ...p,
+      bonusPoints: (Number(p.score) || 0) > 0 ? (CAST_PODIUM_BONUSES[i] || 1) : 0,
+    }));
+    const bonusByName = new Map(top7Bonus.filter((p) => p.bonusPoints > 0).map((p) => [p.name, p.bonusPoints]));
+    const sortedWithBonus = allSorted.map((p) => ({
+      ...p,
+      bonusPoints: bonusByName.get(p.name) || 0,
+    }));
+    await awardDailyCastBonus({
+      sessionId: `game_${code}`,
+      hostUsername: session?.host || '',
+      ranked: top7Bonus.map((p, i) => ({ rank: i + 1, displayAlias: p.name, score: p.score })),
+    }).catch(() => {});
 
     // Revoke host grant on game end
     if (identity && typeof identity.revokeHostGrant === 'function') {
@@ -919,19 +934,19 @@ async function endGame(io, fb, code, identity) {
       test_name: session?.test_name || 'Test',
       host: session?.host || '',
       date: Date.now(),
-      totalPlayers: allSorted.length,
-      leaderboard: top7,
+      totalPlayers: sortedWithBonus.length,
+      leaderboard: top7Bonus,
     });
 
     await fb.update(`game_sessions/${code}/state`, {
       status: 'ended',
-      leaderboard: allSorted,
+      leaderboard: sortedWithBonus,
       ended_at: Date.now(),
     });
 
     io.to(`game:${code}`).emit('game:ended', {
-      leaderboard: allSorted,
-      top7,
+      leaderboard: sortedWithBonus,
+      top7: top7Bonus,
     });
 
     // Schedule cleanup with TTL (5 minutes)

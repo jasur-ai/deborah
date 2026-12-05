@@ -466,7 +466,7 @@
       [['instructor', 'O‘qituvchi boshqaradi'], ['self_paced', 'O‘z tezligida'], ['student', 'Talaba o‘zi']],
       cur('pace', 'instructor'), (v) => setPace(v), pf);
     renderChips('cs-think-chips', [0, 3, 5, 10], cur('playback.thinkSeconds', 5), (v) => setOverride('playback', { thinkSeconds: v }), pf);
-    renderChips('cs-timer-chips', [10, 15, 20, 30, 45, 60], cur('timer.defaultSeconds', 30), (v) => setOverride('timer', { defaultSeconds: v }), pf);
+    renderChips('cs-timer-chips', [[15, '15s'], [20, '20s'], [30, '30s'], [45, '45s'], [60, '1 daq'], [75, '1 daq 15s'], [90, '1 daq 30s'], [120, '2 daq']], cur('timer.defaultSeconds', 30), (v) => setOverride('timer', { defaultSeconds: v }), pf);
     renderChips('cs-timer-mode', [['soft', 'Yumshoq'], ['strict', 'Qattiq'], ['off', 'O‘chiq']], cur('timer.mode', 'soft'), (v) => setOverride('timer', { mode: v }), pf);
     renderChips('cs-scoring', [['accuracy', 'Aniqlik'], ['balanced', 'Balans'], ['speed', 'Tezlik'], ['no_points', 'Ballsiz']], cur('scoring.mode', 'accuracy'), (v) => setOverride('scoring', { mode: v }), pf);
     renderChips('cs-lb-chips', [['off_during_learning', 'Dars paytida yashirin'], ['personal_only', 'Faqat o‘zi'], ['top_n', 'Top-5']], cur('leaderboard.visibility', 'off_during_learning'), (v) => setOverride('leaderboard', { visibility: v }), pf);
@@ -483,7 +483,7 @@
     const timerMode = String(m('timer.mode', 'strict'));
     const timerSec = timerMode === 'off' ? '0' : String(m('timer.defaultSeconds', 20));
     renderChips('cs-s-timer-chips',
-      [['10', '10s'], ['15', '15s'], ['20', '20s'], ['30', '30s'], ['45', '45s'], ['60', '60s'], ['0', 'Vaqtsiz']],
+      [['15', '15s'], ['20', '20s'], ['30', '30s'], ['45', '45s'], ['60', '1 daq'], ['75', '1 daq 15s'], ['90', '1 daq 30s'], ['120', '2 daq'], ['0', 'Vaqtsiz']],
       timerSec, (v) => {
         // C4-10: 'Savol vaqti' chip — vaqt rejimining YAGONA manbai:
         // Vaqtsiz(0) → timer off (hech qachon sanamaydi); >0 → strict + soniya.

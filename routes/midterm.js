@@ -33,6 +33,7 @@ import { practiceOptionMeta } from './user.js';
 import { listFeedback } from '../services/feedback.js';
 import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
 import { generateQrDataUrl } from '../src/modules/auth/mfa-totp.js';
+import { syncStudentCastBonuses } from '../src/modules/students/cast-bonus.js';
 
 const router = Router();
 
@@ -41,8 +42,8 @@ const MAX_RADIUS_M = 5000;
 const MIN_RADIUS_M = 30;
 const MAX_DURATION_MIN = 240;
 const MIN_DURATION_MIN = 5;
-// Har savolga beriladigan vaqt (soniya) — o'qituvchi daqiqada kiritadi.
-const MIN_SEC_PER_Q = 20;
+// Har savolga beriladigan vaqt (soniya) — 30s, 45s, 1m15s va b. qo'llab-quvvatlanadi.
+const MIN_SEC_PER_Q = 15;
 const MAX_SEC_PER_Q = 1800;
 const MAX_QUESTIONS_PER_ATTEMPT = 100;
 const RATE_WINDOW_MS = 60 * 1000;
@@ -250,11 +251,13 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
 
     const radiusM = Math.max(MIN_RADIUS_M, Math.min(MAX_RADIUS_M, Math.round(Number(body.radiusM) || 150)));
 
-    // O'qituvchi belgilaydi: nechta savol beriladi, har savolga necha daqiqa va kirish oynasi.
+    // O'qituvchi belgilaydi: nechta savol beriladi, har savolga vaqt (soniya yoki daqiqa) va kirish oynasi.
     const bankQuestions = Array.isArray(test.questions) ? test.questions.length : 0;
-    const perQuestionSec = Math.max(
-      MIN_SEC_PER_Q,
-      Math.min(MAX_SEC_PER_Q, Math.round((Number(body.minutesPerQuestion) || 1) * 60))
+    const rawSec = Number(body.secondsPerQuestion);
+    const perQuestionSec = clampSecPerQ(
+      Number.isFinite(rawSec) && rawSec > 0
+        ? rawSec
+        : Math.round((Number(body.minutesPerQuestion) || 1) * 60)
     );
     const questionCount = Math.max(
       1,
@@ -398,7 +401,14 @@ router.post('/user/api/midterm/:id/close', requireAuth, async (req, res) => {
     const mid = snap.val() || {};
     if (!teacherCanManage(user, mid)) return res.status(403).json({ ok: false, error: 'forbidden' });
     await fb.update(`midterms/${id}`, { status: 'closed', closedAt: Date.now() });
-    await recomputeBonus(id).catch(() => {});
+    // Hali topshirmagan (boshlangan, ayniqsa chiqib ketgan) urinishlarni yakunlaymiz
+    const attSnap = await fb.get(`midterm_attempts/${id}`).catch(() => null);
+    const atts = attSnap && attSnap.exists() ? (attSnap.val() || {}) : {};
+    for (const [tok, a] of Object.entries(atts)) {
+      if (a && a.startedAt && !a.submitted) {
+        await finalizeAttempt(id, tok, { ...mid, id }, a).catch(() => {});
+      }
+    }
     return res.json({ ok: true });
   } catch (err) {
     return res.status(500).json({ ok: false, error: 'server' });
@@ -418,7 +428,7 @@ router.post('/user/api/midterm/:id/delete', requireAuth, async (req, res) => {
     await fb.remove(`midterms/${id}`).catch(() => {});
     await fb.remove(`midterm_attempts/${id}`).catch(() => {});
     await fb.remove(`midterm_bonus/${id}`).catch(() => {});
-    await syncAllStudentBonuses().catch(() => {});
+    await syncStudentCastBonuses().catch(() => {});
     return res.json({ ok: true });
   } catch (err) {
     return res.status(500).json({ ok: false, error: 'server' });
@@ -434,29 +444,48 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
     if (!snap.exists()) return res.status(404).json({ ok: false, error: 'not_found' });
     const mid = snap.val() || {};
     if (!teacherCanManage(user, mid)) return res.status(403).json({ ok: false, error: 'forbidden' });
-    const attemptsSnap = await fb.get(`midterm_attempts/${id}`);
-    const list = Object.values(attemptsSnap.exists() ? attemptsSnap.val() || {} : {})
+
+    let attemptsSnap = await fb.get(`midterm_attempts/${id}`);
+    let attemptsMap = attemptsSnap.exists() ? attemptsSnap.val() || {} : {};
+    const now = Date.now();
+    let reconciledAny = false;
+    for (const [tok, a] of Object.entries(attemptsMap)) {
+      if (a && !a.submitted && a.startedAt && a.deadline && now > Number(a.deadline) + 3000) {
+        await finalizeAttempt(id, tok, { ...mid, id }, a).catch(() => {});
+        reconciledAny = true;
+      }
+    }
+    if (reconciledAny) {
+      attemptsSnap = await fb.get(`midterm_attempts/${id}`);
+      attemptsMap = attemptsSnap.exists() ? attemptsSnap.val() || {} : {};
+    }
+
+    const list = Object.values(attemptsMap)
       .filter(Boolean)
-      .map((a) => ({
-        name: a.name || '—',
-        submitted: !!a.submitted,
-        disqualified: !!a.disqualified,
-        zeroed: !!a.zeroed,
-        reason: a.reason || (a.zeroed ? 'left_app' : ''),
-        exits: Number(a.exits) || 0,
-        percent: a.submitted ? (Number(a.percent) || 0) : null,
-        correct: a.correct ?? null,
-        total: a.total ?? null,
-        joinedAt: a.joinedAt || 0,
-        submittedAt: a.submittedAt || 0,
-        distance: a.distance ?? null,
-      }))
+      .map((a) => {
+        const failed = !!a.disqualified || !!a.zeroed;
+        const plannedTotal = a.total ?? (Array.isArray(a.qOrder) ? a.qOrder.length : (Number(mid.questionCount) || null));
+        return {
+          name: a.name || '—',
+          submitted: !!a.submitted,
+          disqualified: !!a.disqualified,
+          zeroed: !!a.zeroed,
+          reason: a.reason || (a.zeroed ? 'left_app' : ''),
+          exits: Number(a.exits) || 0,
+          maxExits: MAX_EXITS,
+          percent: a.submitted ? (Number(a.percent) || 0) : (failed ? 0 : null),
+          correct: a.submitted ? (Number(a.correct) || 0) : (failed ? 0 : null),
+          total: plannedTotal,
+          joinedAt: a.joinedAt || 0,
+          submittedAt: a.submittedAt || 0,
+          distance: a.distance ?? null,
+        };
+      })
       .sort((a, b) => (b.joinedAt || 0) - (a.joinedAt || 0));
-    const [bonusSnap, feedback] = await Promise.all([
-      fb.get(`midterm_bonus/${id}`).catch(() => null),
-      listFeedback({ scope: 'midterm', refId: id }).catch(() => []),
-    ]);
-    const bonus = bonusSnap && bonusSnap.exists() ? (bonusSnap.val() || {}).awards || [] : [];
+
+    const feedback = await listFeedback({ scope: 'midterm', refId: id }).catch(() => []);
+    const scoreboard = buildMidtermScoreboard(attemptsMap);
+    // Oraliq nazoratda +7 shohsupa bonusi berilmaydi (faqat kundalik Cast'larda)
     return res.json({
       ok: true,
       status: mid.status || 'draft',
@@ -464,8 +493,9 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
       closesAt: mid.closesAt || 0,
       code: mid.code || '',
       attempts: list,
-      summary: attemptSummary(attemptsSnap.exists() ? attemptsSnap.val() : {}),
-      bonus,
+      summary: attemptSummary(attemptsMap),
+      scoreboard,
+      bonus: [],
       feedback,
     });
   } catch (err) {
@@ -719,57 +749,21 @@ async function loadExam(mid) {
   return { questions, exam };
 }
 
-// ── Shohsupa bonusi: eng yuqori 7 talaba avtomatik ball oladi ──
-const BONUS_TOP = 7;
-const BONUS_POINTS = [7, 6, 5, 4, 3, 2, 1]; // 1-o'rin → 7 ball ... 7-o'rin → 1 ball
-
-async function syncAllStudentBonuses(preloadedBonuses = null, preloadedStudents = null) {
-  const [bonusSnap, studentsSnap] = await Promise.all([
-    preloadedBonuses ? Promise.resolve(null) : fb.get('midterm_bonus'),
-    preloadedStudents ? Promise.resolve(null) : fb.get('students'),
-  ]);
-  const allBonuses = preloadedBonuses || (bonusSnap && bonusSnap.exists() ? bonusSnap.val() || {} : {});
-  const students = preloadedStudents || (studentsSnap && studentsSnap.exists() ? studentsSnap.val() || {} : {});
-  const totals = {};
-  Object.values(allBonuses).forEach((b) => {
-    (b && b.awards ? b.awards : []).forEach((a) => {
-      if (!a || !a.studentId) return;
-      totals[a.studentId] = (totals[a.studentId] || 0) + (Number(a.points) || 0);
-    });
-  });
-  await Promise.all(Object.keys(students).map((sid) => fb.update(`students/${sid}`, {
-    bonus_points: totals[sid] || 0,
-  }).catch(() => {})));
-}
-
-async function recomputeBonus(midtermId) {
-  const [attSnap, bonusSnap, studentsSnap] = await Promise.all([
-    fb.get(`midterm_attempts/${midtermId}`),
-    fb.get('midterm_bonus'),
-    fb.get('students'),
-  ]);
-  const attempts = attSnap.exists() ? attSnap.val() || {} : {};
-  const ranked = Object.values(attempts)
-    .filter((a) => a && a.submitted && !a.disqualified && !a.zeroed && (Number(a.percent) || 0) > 0)
-    .sort((a, b) => (Number(b.percent) || 0) - (Number(a.percent) || 0)
+// ── Oraliq nazoratda shohsupa (+7) bonusi BERILMAYDI — faqat haqiqiy ballar tartibi ──
+function buildMidtermScoreboard(attemptsObj) {
+  return Object.values(attemptsObj || {})
+    .filter((a) => a && a.submitted && !a.disqualified && !a.zeroed)
+    .sort((a, b) => (Number(b.correct) || 0) - (Number(a.correct) || 0)
+      || (Number(b.percent) || 0) - (Number(a.percent) || 0)
       || (Number(a.submittedAt) || 0) - (Number(b.submittedAt) || 0))
-    .slice(0, BONUS_TOP);
-
-  const awards = ranked.map((a, i) => ({
-    studentId: a.studentId || '',
-    name: a.name || '—',
-    percent: Number(a.percent) || 0,
-    rank: i + 1,
-    points: BONUS_POINTS[i] || 1,
-  }));
-  await fb.set(`midterm_bonus/${midtermId}`, { updatedAt: Date.now(), awards });
-
-  // Barcha nazoratlar bo'yicha jami bonusni qayta hisoblash
-  const allBonuses = bonusSnap.exists() ? bonusSnap.val() || {} : {};
-  allBonuses[midtermId] = { awards };
-  const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};
-  await syncAllStudentBonuses(allBonuses, students);
-  return awards;
+    .map((a, i) => ({
+      rank: i + 1,
+      studentId: a.studentId || '',
+      name: a.name || '—',
+      correct: Number(a.correct) || 0,
+      total: Number(a.total) || 0,
+      percent: Number(a.percent) || 0,
+    }));
 }
 
 function attemptDeadline(mid, attempt) {
@@ -867,7 +861,6 @@ async function finalizeAttempt(id, token, mid, attempt, opts = {}) {
     patch.reason = reason || 'left_app_3x';
   }
   await fb.update(`midterm_attempts/${id}/${token}`, patch);
-  await recomputeBonus(id).catch(() => {});
   return { correct: patch.correct, total: patch.total, percent: patch.percent, zeroed, disqualified };
 }
 
@@ -1161,21 +1154,85 @@ router.post('/api/midterm/answer', async (req, res) => {
   }
 });
 
-// ── POST /api/midterm/exit — ilova/oynadan chiqish faqat qayd qilinadi (sahifa qayta yuklanadi, ball nolga tushmaydi) ──
+// ── POST /api/midterm/exit — testdan/ilovadan chiqish: 1-2-martada 0 ball (ogohlantirish), 3-martada diskvalifikatsiya ──
 router.post('/api/midterm/exit', async (req, res) => {
   try {
     const body = req.body || {};
     const id = clean(body.id, 120);
     const token = clean(body.token, 64);
+    const clientEventId = clean(body.clientEventId, 64);
     const loaded = id && /^[a-f0-9]{32}$/.test(token) ? await loadAttempt(id, token) : null;
     if (!loaded) return res.status(404).json({ ok: false, error: 'not_found' });
-    const { attempt } = loaded;
-    if (attempt.submitted) return res.json({ ok: true, submitted: true, disqualified: !!attempt.disqualified, exits: attempt.exits || 0 });
+    const { mid, attempt } = loaded;
+    if (attempt.submitted || attempt.disqualified) {
+      return res.json({
+        ok: true,
+        done: true,
+        submitted: true,
+        disqualified: !!attempt.disqualified,
+        zeroed: !!attempt.zeroed,
+        exits: Number(attempt.exits) || 0,
+        maxExits: MAX_EXITS,
+      });
+    }
     if (!attempt.startedAt) return res.json({ ok: true, exits: 0, ignored: true });
 
+    // Bir xil brauzer chiqish hodisasi (visibilitychange + pagehide) ikki marta sanalmasin
+    if (clientEventId && attempt.lastExitEventId === clientEventId) {
+      return res.json({
+        ok: true,
+        deduped: true,
+        exits: Number(attempt.exits) || 0,
+        maxExits: MAX_EXITS,
+        zeroed: !!attempt.zeroed,
+        disqualified: !!attempt.disqualified,
+      });
+    }
+
+    const now = Date.now();
     const exits = (Number(attempt.exits) || 0) + 1;
-    await fb.update(`midterm_attempts/${id}/${token}`, { exits, lastExitAt: Date.now() });
-    return res.json({ ok: true, exits, zeroed: false, disqualified: false });
+    if (exits >= MAX_EXITS) {
+      await fb.update(`midterm_attempts/${id}/${token}`, {
+        exits,
+        zeroed: true,
+        disqualified: true,
+        reason: 'left_app_3x',
+        lastExitAt: now,
+        lastExitEventId: clientEventId || '',
+      });
+      const r = await finalizeAttempt(id, token, mid, { ...attempt, exits, zeroed: true }, {
+        disqualified: true,
+        reason: 'left_app_3x',
+      });
+      return res.json({
+        ok: true,
+        done: true,
+        submitted: true,
+        exits,
+        maxExits: MAX_EXITS,
+        zeroed: true,
+        disqualified: true,
+        percent: 0,
+        correct: 0,
+        total: r.total,
+      });
+    }
+
+    await fb.update(`midterm_attempts/${id}/${token}`, {
+      exits,
+      zeroed: true,
+      reason: 'left_app',
+      lastExitAt: now,
+      lastExitEventId: clientEventId || '',
+    });
+    return res.json({
+      ok: true,
+      done: false,
+      exits,
+      maxExits: MAX_EXITS,
+      zeroed: true,
+      disqualified: false,
+    });
   } catch (err) {
     console.error('[MIDTERM] exit error:', err);
     return res.status(500).json({ ok: false, error: 'server' });
@@ -1193,7 +1250,7 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
     if (!loaded) return res.status(404).render('error', { title: '404', message: 'Imtihon topilmadi', status: 404 });
     const { mid, attempt } = loaded;
 
-    if (attempt.submitted) {
+    if (attempt.submitted || attempt.disqualified) {
       return res.render('midterm/exam', {
         title: `${mid.title || 'Oraliq nazorat'} — Deborah`,
         mid,
@@ -1361,8 +1418,6 @@ router.post('/api/midterm/submit', async (req, res) => {
       percent: zeroed ? 0 : graded.percent,
       zeroed,
     });
-    // Natija darhol o'qituvchiga ko'rinadi + shohsupa bonusi qayta hisoblanadi
-    await recomputeBonus(id).catch(() => {});
 
     return res.json({
       ok: true,

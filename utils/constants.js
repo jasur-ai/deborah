@@ -52,7 +52,7 @@ export const DB_PATHS = {
 
 // ── Game settings ──
 export const GAME_SETTINGS = {
-  TIME_OPTIONS: [10, 15, 20, 30],
+  TIME_OPTIONS: [10, 15, 20, 30, 45, 60, 75, 90, 120],
   DEFAULT_TIME: 20,
   PREVIEW_COUNTDOWN: 3,
   AUTO_LB_DELAY: 5,

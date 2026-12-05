@@ -405,11 +405,14 @@
           '<div style="text-align:right"><div class="lb-sc">' + (p.score||0) + ' ball</div>' +
           '<div style="font-size:.65rem;color:var(--muted);font-weight:700">' + fmtMs(p.time) + '</div></div></div>';
       }
+      const bonTag = Number(p.bonusPoints) > 0
+        ? (' <span style="color:var(--gold);font-size:.78rem">+' + Number(p.bonusPoints) + ' bonus</span>')
+        : '';
       return '<div class="lbi">' +
         '<div class="lb-rank ' + (RANK_CLS[i]||'rank-n') + '">' + (['🥇','🥈','🥉'][i]||(i+1)) + '</div>' +
         '<div class="lb-em">' + charImg(p.emoji, 32) + '</div>' +
         '<div class="lb-nm">' + esc(p.name) + '</div>' +
-        '<div style="text-align:right"><div class="lb-sc">' + (p.score||0) + ' ball</div>' +
+        '<div style="text-align:right"><div class="lb-sc">' + (p.score||0) + ' ball' + bonTag + '</div>' +
         '<div style="font-size:.65rem;color:var(--muted);font-weight:700">' + fmtMs(p.time) + '</div></div></div>';
     }).join('');
   }

@@ -740,21 +740,31 @@
     const searchInp = document.getElementById('search-inp');
     if (searchInp) searchInp.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 
-    // ── Start Modal (CSP: delegation; vaqt ro'yxatida 20 qo'shildi, default 20) ──
+    // ── Start Modal (CSP: delegation; vaqt ro'yxatida 30s, 45s, 1 daq 15s, 1 daq 30s, 2 daq) ──
     let startModalData = null;
-    const TIME_OPTS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+    const TIME_OPTS = [0, 15, 20, 30, 45, 60, 75, 90, 120];
     const DEFAULT_TIME = 20;
+
+    function fmtModalTime(t) {
+      if (t === 0) return { v: '\u221e', l: (window.__PT ? window.__PT('mod.untimed', 'Vaqtsiz') : 'Vaqtsiz') };
+      if (t >= 60) {
+        const m = Math.floor(t / 60);
+        const s = t % 60;
+        return s > 0
+          ? { v: m + ':' + (s < 10 ? '0' : '') + s, l: m + ' daq ' + s + 's' }
+          : { v: m + ' daq', l: 'daqiqa' };
+      }
+      return { v: String(t), l: (window.__PT ? window.__PT('mod.unit', 'soniya') : 'soniya') };
+    }
 
     function renderTimeGrid(containerId, selected) {
       const el = document.getElementById(containerId);
       if (!el) return;
       el.innerHTML = TIME_OPTS.map(t => {
         const unt = t === 0;
-        const lab = unt
-          ? (window.__PT ? window.__PT('mod.untimed', 'Vaqtsiz') : 'Vaqtsiz')
-          : (window.__PT ? window.__PT('mod.unit', 'soniya') : 'soniya');
+        const ft = fmtModalTime(t);
         return '<button type="button" class="modal-time-opt' + (unt ? ' opt-untimed' : '') + (t === selected ? ' selected' : '') + '" data-time="' + t + '">' +
-          '<div class="tv">' + (unt ? '\u221e' : t) + '</div><div class="tl">' + lab + '</div></button>';
+          '<div class="tv">' + ft.v + '</div><div class="tl">' + ft.l + '</div></button>';
       }).join('');
     }
 

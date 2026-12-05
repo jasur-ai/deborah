@@ -399,6 +399,7 @@
           li.appendChild(nm);
           rows.appendChild(li);
         } else {
+          const bonList = Array.isArray(data.podiumBonuses) ? data.podiumBonuses : [];
           entries.forEach((e, i) => {
             const li = document.createElement('li');
             li.className = 'p-row' + (e.rank <= 3 ? ' r' + e.rank : '');
@@ -416,6 +417,15 @@
               sc.className = 'p-score up';
               sc.textContent = String(e.scoreDisplay);
               li.appendChild(sc);
+            }
+            if (data.final && bonList.length) {
+              const bMatch = bonList.find((b) => b && (Number(b.rank) === Number(e.rank) || b.displayAlias === e.displayAlias));
+              if (bMatch && Number(bMatch.bonusPoints) > 0) {
+                const bp = document.createElement('span');
+                bp.className = 'podium-bonus';
+                bp.textContent = '+' + Number(bMatch.bonusPoints) + ' ball';
+                li.appendChild(bp);
+              }
             }
             rows.appendChild(li);
           });

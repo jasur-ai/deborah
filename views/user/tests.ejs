@@ -114,9 +114,13 @@
     .modal-time-opt.opt-untimed{outline:1.5px dashed var(--deborah-semantic-color-action-primary, #b8860b);outline-offset:1px;}
   </style>
   <style>
-    .sec-tabs{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap;}
+    .sec-tabs{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap;align-items:center;}
     .sec-tab{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 16px;border-radius:11px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);color:var(--deborah-semantic-color-text-primary);text-decoration:none;font-size:.85rem;font-weight:800;}
-    .sec-tab.active{background:var(--deborah-semantic-color-action-primary);border-color:transparent;color:#fff;}
+    .sec-tab.active{background:var(--deborah-semantic-color-action-primary);border-color:transparent;color:var(--deborah-semantic-color-action-on-action,#1a1305);}
+    .sec-tab-cta{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:11px;background:linear-gradient(135deg,#d9b465 0%,#c9a565 55%,#a37f3a 100%);color:#1a1305;border:1px solid rgba(201,165,101,.55);font-size:.88rem;font-weight:800;text-decoration:none;box-shadow:0 4px 14px rgba(10,8,4,.22);transition:transform .14s ease,filter .14s ease;}
+    .sec-tab-cta:hover{transform:translateY(-1px);filter:brightness(1.06);text-decoration:none;}
+    .act-midterm{background:var(--deborah-semantic-color-action-primary-soft,rgba(201,165,101,.14)) !important;border:1px solid var(--deborah-semantic-color-action-primary-border,rgba(201,165,101,.48)) !important;color:var(--deborah-semantic-color-text-primary) !important;font-weight:800 !important;text-decoration:none !important;display:inline-flex;align-items:center;gap:6px;transition:transform .14s ease,background-color .14s ease,border-color .14s ease;}
+    .act-midterm:hover{background:var(--deborah-semantic-color-action-primary,#c9a565) !important;color:var(--deborah-semantic-color-action-on-action,#1a1305) !important;border-color:transparent !important;transform:translateY(-1px);}
     .sec-tab-note{font-size:.8rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);margin:0 0 16px;}
   </style>
 </head>
@@ -131,6 +135,7 @@
     <nav class="sec-tabs" aria-label="Testlar bo'limlari">
       <a href="/user/tests" class="sec-tab active" aria-current="page"><%- icon('play', 14) %> Cast testlari</a>
       <a href="/user/midterm" class="sec-tab"><%- icon('target', 14) %> Oraliq nazorat</a>
+      <a href="/user/create-test" class="sec-tab-cta"><%- icon('plus', 15) %> Yangi test yaratish</a>
     </nav>
     <p class="sec-tab-note">Bu bo'limda oddiy cast testlari. Guruh uchun kod + hudud bilan himoyalangan oraliq nazoratlar alohida bo'limda.</p>
 
@@ -323,6 +328,9 @@
             </span>
             <button type="button" class="btn act-cast btn-sm" data-source="user" data-key="<%= t.key %>"><%- icon('gamepad', 14) %> <%= __p('ws.cast') %></button>
             <button type="button" class="btn act-sinov btn-sm" data-start-sinov data-name="<%= t.name.replace(/'/g, "\\'") %>" data-count="<%= t.count %>" data-url="/user/practice?source=user&key=<%= t.key %>"><%- icon('zap', 14) %> <%= __p('act.practice') %></button>
+            <% if (typeof role !== 'undefined' && (role === 'teacher' || role === 'admin')) { %>
+            <a href="/user/midterm?test=<%= encodeURIComponent(t.key) %>#mtq-form" class="btn act-midterm btn-sm"><%- icon('target', 14) %> Oraliq nazoratga qo'shish</a>
+            <% } %>
             <div class="ws-lib-overflow-wrap">
               <button type="button" class="ws-lib-overflow-btn" aria-haspopup="menu" aria-expanded="false" aria-label="<%= __p('aria.rowActs').split('{name}').join(t.name) %>" data-overflow="<%= t.key %>"><%- icon('more', 18) %></button>
               <div class="ws-lib-menu" role="menu" data-menu="<%= t.key %>">
@@ -624,21 +632,31 @@
     const searchInp = document.getElementById('search-inp');
     if (searchInp) searchInp.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 
-    // ── Start Modal (CSP: delegation; vaqt ro'yxatida 20 qo'shildi, default 20) ──
+    // ── Start Modal (CSP: delegation; vaqt ro'yxatida 30s, 45s, 1 daq 15s, 1 daq 30s, 2 daq) ──
     let startModalData = null;
-    const TIME_OPTS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+    const TIME_OPTS = [0, 15, 20, 30, 45, 60, 75, 90, 120];
     const DEFAULT_TIME = 20;
+
+    function fmtModalTime(t) {
+      if (t === 0) return { v: '\u221e', l: (window.__PT ? window.__PT('mod.untimed', 'Vaqtsiz') : 'Vaqtsiz') };
+      if (t >= 60) {
+        const m = Math.floor(t / 60);
+        const s = t % 60;
+        return s > 0
+          ? { v: m + ':' + (s < 10 ? '0' : '') + s, l: m + ' daq ' + s + 's' }
+          : { v: m + ' daq', l: 'daqiqa' };
+      }
+      return { v: String(t), l: (window.__PT ? window.__PT('mod.unit', 'soniya') : 'soniya') };
+    }
 
     function renderTimeGrid(containerId, selected) {
       const el = document.getElementById(containerId);
       if (!el) return;
       el.innerHTML = TIME_OPTS.map(t => {
         const unt = t === 0;
-        const lab = unt
-          ? (window.__PT ? window.__PT('mod.untimed', 'Vaqtsiz') : 'Vaqtsiz')
-          : (window.__PT ? window.__PT('mod.unit', 'soniya') : 'soniya');
+        const ft = fmtModalTime(t);
         return '<button type="button" class="modal-time-opt' + (unt ? ' opt-untimed' : '') + (t === selected ? ' selected' : '') + '" data-time="' + t + '">' +
-          '<div class="tv">' + (unt ? '\u221e' : t) + '</div><div class="tl">' + lab + '</div></button>';
+          '<div class="tv">' + ft.v + '</div><div class="tl">' + ft.l + '</div></button>';
       }).join('');
     }
 

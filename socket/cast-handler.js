@@ -41,6 +41,7 @@ import {
   endSession,
 } from '../services/cast/session-store.js';
 import { submitAnswer, getMyAnswerStatus } from '../services/cast/answer-service.js';
+import { awardDailyCastBonus, annotatePodiumBonuses } from '../src/modules/students/cast-bonus.js';
 // C3-16 Self-Paced Race
 import { isSelfPaced,
   initCursor,
@@ -4371,23 +4372,34 @@ export function setupCastHandlers(io, socket) {
       answerCountCoalescers.delete(cmd.sessionId);
     }
 
-    // Save final leaderboard snapshot (immutable)
+    // Save final leaderboard snapshot (immutable) + kundalik Cast shohsupa (+7..+1) bonusi
     const participants = await listParticipants(cmd.sessionId);
     const scores = await getScores(cmd.sessionId);
+    const rankedFinalAll = buildLeaderboardFromStore(participants, scores);
+    const endMeta = await getSessionMeta(cmd.sessionId).catch(() => null);
+    const podiumBonuses = await awardDailyCastBonus({
+      sessionId: cmd.sessionId,
+      hostSafeKey: endMeta?.ownerId || endMeta?.hostId || '',
+      hostUsername: endMeta?.ownerName || endMeta?.host || '',
+      ranked: rankedFinalAll,
+    }).catch(() => annotatePodiumBonuses(rankedFinalAll));
+    const bonusByPid = new Map(podiumBonuses.filter((b) => b.participantId).map((b) => [b.participantId, b]));
     const rows = Object.entries(participants).map(([pid, p]) => {
       const accuracyPct = p.accuracyPercent ?? 0;
       const classification = classifyScore(accuracyPct);
+      const bon = bonusByPid.get(pid);
       return {
         participantId: pid,
         displayAlias: p.displayAlias,
         score: scores[pid]?.total || 0,
+        bonusPoints: bon ? bon.bonusPoints : 0,
         accuracyPercent: accuracyPct,
         scoreLevel: classification.level,
         scoreLabel: classification.label,
       };
     });
     rows.sort((a, b) => b.score - a.score);
-    await fb.set(`cast_sessions/${cmd.sessionId}/action_pack/final_leaderboard`, { rows, endedAt: Date.now() });
+    await fb.set(`cast_sessions/${cmd.sessionId}/action_pack/final_leaderboard`, { rows, podiumBonuses, endedAt: Date.now() });
 
     // C5-01 (item 1): async action-pack job — report raw public leaderboard'ga
     // bog'liq emas (immutable snapshot). Non-blocking: socket ACK tezda qaytadi.
@@ -4447,7 +4459,7 @@ export function setupCastHandlers(io, socket) {
       const finalLb = finalCfg.leaderboard || {};
       const finalFreq = finalLb.frequency || CAST_LB_FREQUENCY.END_ONLY;
       if (finalFreq !== CAST_LB_FREQUENCY.NEVER) {
-        const rankedFinal = buildLeaderboardFromStore(participants, scores);
+        const rankedFinal = rankedFinalAll;
         const finalTopN = publicTopN(rankedFinal, {
           topN: Math.max(1, Math.min(finalLb.topN || 5, 5)),
           showExactScore: !!finalLb.showExactScore,
@@ -4456,9 +4468,11 @@ export function setupCastHandlers(io, socket) {
         for (const entry of rankedFinal) {
           const personal = personalProjection(rankedFinal, entry.participantId, 1);
           if (!personal) continue;
+          const bon = bonusByPid.get(entry.participantId);
           io.to(trackedSocketsFor(entry.participantId)).emit('cast:podiumShow', {
             questionId: state.questionId,
             personal,
+            bonusPoints: bon ? bon.bonusPoints : 0,
             totalParticipants: rankedFinal.length,
             final: true,
             autoHoldMs: 0,
@@ -4468,6 +4482,7 @@ export function setupCastHandlers(io, socket) {
         io.to(rooms(cmd.sessionId)).emit('cast:podiumShow', {
           questionId: state.questionId,
           topN: finalTopN,
+          podiumBonuses,
           final: true,
           autoHoldMs: 0,
           serverAt: finalAt,

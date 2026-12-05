@@ -51,22 +51,24 @@ export const HTTP_LIMITS = {
   /** General API — all state-changing endpoints */
   general: {
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100,
+    max: 1500,
     message: { error: 'So\'rovlar limiti tugadi. Birozdan keyin urinib ko\'ring.' },
   },
 
   /** Admin API — /admin/api/* */
   adminApi: {
     windowMs: 15 * 60 * 1000,
-    max: 60,
+    max: 600,
     message: { error: 'Admin API limiti tugadi.' },
+    skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   },
 
   /** User API — /user/api/* */
   userApi: {
     windowMs: 15 * 60 * 1000,
-    max: 60,
+    max: 600,
     message: { error: 'API limiti tugadi. Birozdan keyin urinib ko\'ring.' },
+    skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   },
 };
 
