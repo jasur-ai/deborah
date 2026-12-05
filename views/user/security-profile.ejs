@@ -5,7 +5,7 @@
   <title><%= pageTitle %> — Deborah</title>
   <style>
     body{background:var(--deborah-semantic-color-surface-default);min-height:100vh;transition:background .3s;}
-    body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 55% 40% at 15% 20%,rgba(37,99,235,.1) 0%,transparent 65%),radial-gradient(ellipse 45% 35% at 85% 75%,rgba(56,189,248,.07) 0%,transparent 65%);}
+    body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 55% 40% at 15% 20%,rgba(201,165,101,.1) 0%,transparent 65%),radial-gradient(ellipse 45% 35% at 85% 75%,rgba(163,127,58,.08) 0%,transparent 65%);}
     .navbar{position:sticky;top:0;z-index:100;background:var(--bg-overlay);backdrop-filter:blur(18px);border-bottom:1px solid var(--deborah-semantic-color-border-default);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;transition:background .3s,border-color .3s;}
     .nav-logo{font-family:''Manrope'',cursive;font-size:1.25rem;text-decoration:none;display:flex;align-items:center;gap:6px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
     .nav-right{display:flex;align-items:center;gap:8px;}
@@ -77,7 +77,7 @@
 .pw-wrap>input{padding-right:52px !important;box-sizing:border-box;width:100%}
 .pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;font-size:1.05rem;line-height:1;color:inherit;opacity:.7;border-radius:10px}
 .pw-toggle:hover{opacity:1}
-.mfa-rec-banner{display:none;margin-bottom:14px;padding:13px 15px;border-radius:12px;background:rgba(2,132,199,.1);border:1px solid rgba(56,189,248,.35);}
+.mfa-rec-banner{display:none;margin-bottom:14px;padding:13px 15px;border-radius:12px;background:rgba(201,165,101,.12);border:1px solid rgba(201,165,101,.36);}
 .mfa-rec-tag{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--deborah-semantic-color-action-primary);color:#fff;margin-bottom:5px;}
 .mfa-rec-title{font-size:.88rem;font-weight:800;margin-bottom:2px;}
 .mfa-rec-desc{font-size:.76rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;line-height:1.45;}
@@ -159,7 +159,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="verify-btn" id="mfa-backup-download" type="button"><%- icon('download', 14) %> <%= ms.download || 'Yuklab olish' %></button>
           <!-- D-08 §07: [Print] — kodlarni chop etish -->
-          <button class="verify-btn" id="mfa-backup-print" type="button" style="background:linear-gradient(135deg,#2563eb,#1d4ed8)"><%- icon('printer', 14) %> <%= ms.print || 'Chop etish' %></button>
+          <button class="verify-btn" id="mfa-backup-print" type="button"><%- icon('printer', 14) %> <%= ms.print || 'Chop etish' %></button>
         </div>
         <!-- D-08 §07: "Men saqladim" checkbox MAJBURIY — tanlanmasa davom etib bo'lmaydi -->
         <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.8rem;font-weight:600;cursor:pointer">

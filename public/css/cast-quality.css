@@ -167,13 +167,13 @@
 .ql-finding {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--cast-border, rgba(255, 255, 255, 0.1));
-  border-left: 3px solid #60a5fa;
+  border-left: 3px solid #c9a565;
   border-radius: var(--deborah-radius-md, 12px);
   padding: var(--deborah-spacing-3, 12px) var(--deborah-spacing-3, 12px)
 }
 .ql-find-blocker { border-left-color: #ef4444; }
 .ql-find-warning { border-left-color: #f59e0b; }
-.ql-find-info { border-left-color: #60a5fa; }
+.ql-find-info { border-left-color: #c9a565; }
 .ql-finding-head {
   display: flex;
   gap: 8px;
@@ -190,7 +190,7 @@
 }
 .ql-find-badge.ql-find-blocker { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
 .ql-find-badge.ql-find-warning { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-.ql-find-badge.ql-find-info { background: rgba(96, 165, 250, 0.2); color: #93c5fd; }
+.ql-find-badge.ql-find-info { background: rgba(201, 165, 101, 0.2); color: #ddc08c; }
 .ql-find-code {
   font-size: 0.68rem;
   font-family: ui-monospace, monospace;

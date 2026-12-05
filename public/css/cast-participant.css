@@ -572,10 +572,10 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
   color: #fff;
   font-size: 1.5rem;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.45);
+  box-shadow: 0 8px 24px rgba(10, 8, 4, 0.42);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.forge-fab:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 12px 28px rgba(99, 102, 241, 0.6); }
+.forge-fab:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 12px 28px rgba(201, 165, 101, 0.42); }
 .part-forge-card { max-width: 520px; width: 92%; max-height: 88vh; overflow-y: auto; }
 .part-forge-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .part-forge-head .part-title { margin: 0; font-size: 1.25rem; }
@@ -653,14 +653,14 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
   margin-top: 12px;
   padding: var(--deborah-spacing-3, 12px) var(--deborah-spacing-3, 12px);
   border-radius: 12px;
-  background: rgba(139,92,246,0.10);
-  border: 1px solid rgba(139,92,246,0.25);
+  background: rgba(201,165,101,0.10);
+  border: 1px solid rgba(201,165,101,0.28);
 }
 .part-powerups-label {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.4px;
-  color: #c4b5fd;
+  color: #ddc08c;
   margin-bottom: 6px;
 }
 .part-powerups-row {
@@ -687,13 +687,13 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
   margin-top: 12px;
   padding: var(--deborah-spacing-3, 12px) var(--deborah-spacing-3, 12px);
   border-radius: 12px;
-  background: rgba(56,189,248,0.10);
-  border: 1px solid rgba(56,189,248,0.25);
+  background: rgba(201,165,101,0.10);
+  border: 1px solid rgba(201,165,101,0.28);
 }
 .part-team-badge {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #7dd3fc;
+  color: #ddc08c;
 }
 .part-team-meta {
   font-size: 0.75rem;
@@ -704,8 +704,8 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(56,189,248,0.15);
-  color: #7dd3fc;
+  background: rgba(201,165,101,0.16);
+  color: #f0dcb0;
   font-size: 0.82rem;
   font-weight: 700;
   display: flex;

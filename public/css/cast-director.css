@@ -389,8 +389,8 @@
 .hinge-card {
   margin-top: 14px;
   padding: var(--deborah-spacing-4, 16px);
-  border: 1px solid rgba(167, 139, 250, 0.35);
-  background: linear-gradient(135deg, rgba(167, 139, 250, 0.08), rgba(56, 189, 248, 0.05));
+  border: 1px solid rgba(201, 165, 101, 0.35);
+  background: linear-gradient(135deg, rgba(201, 165, 101, 0.1), rgba(217, 180, 101, 0.05));
 }
 .hinge-head {
   display: flex;
@@ -454,8 +454,8 @@
 .vm-card {
   margin-top: 14px;
   padding: var(--deborah-spacing-4, 16px);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.06), rgba(167, 139, 250, 0.05));
+  border: 1px solid rgba(201, 165, 101, 0.32);
+  background: linear-gradient(135deg, rgba(201, 165, 101, 0.08), rgba(217, 180, 101, 0.04));
 }
 .vm-title {
   font-weight: 700;
@@ -479,7 +479,7 @@
 .vm-good { border-color: rgba(52, 211, 153, 0.4); }
 .vm-bad { border-color: rgba(248, 113, 113, 0.4); }
 .vm-warn { border-color: rgba(251, 191, 36, 0.4); }
-.vm-new { border-color: rgba(56, 189, 248, 0.4); }
+.vm-new { border-color: rgba(201, 165, 101, 0.4); }
 
 /* ── C3-06 Quick Prompt Composer Drawer ── */
 .qp-overlay {

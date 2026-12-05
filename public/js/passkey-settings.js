@@ -102,7 +102,7 @@
       var deviceLabel = t('device', 'Qurilma');
       var chip = p.backedUp
         ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:.66rem;font-weight:700;background:rgba(0,229,160,.1);color:var(--green);border:1px solid rgba(0,229,160,.3);border-radius:6px;padding:2px 7px">● ' + t('sync', 'Sync') + '</span>'
-        : '<span style="display:inline-flex;align-items:center;gap:4px;font-size:.66rem;font-weight:700;background:rgba(59,130,246,.1);color:var(--blue);border:1px solid rgba(59,130,246,.3);border-radius:6px;padding:2px 7px">● ' + deviceLabel + '</span>';
+        : '<span style="display:inline-flex;align-items:center;gap:4px;font-size:.66rem;font-weight:700;background:var(--deborah-semantic-color-action-primary-soft);color:var(--deborah-semantic-color-action-primary);border:1px solid var(--deborah-semantic-color-action-primary-border);border-radius:6px;padding:2px 7px">● ' + deviceLabel + '</span>';
       var deviceName = p.deviceName || deviceLabel;
       return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--deborah-semantic-color-border-default)">'
         + '<div style="min-width:0">'
@@ -110,7 +110,7 @@
         + '<div style="font-size:.68rem;color:var(--deborah-semantic-color-text-muted);font-weight:600;margin-top:3px">' + t('lastUsed', 'Oxirgi kirish') + ': ' + used + '</div>'
         + '</div>'
         + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-        + '<button type="button" class="verify-btn" data-rename="' + p.id + '" data-name="' + escapeAttr(deviceName) + '" aria-label="' + renameLabel + ': ' + escapeAttr(deviceName) + '" style="background:linear-gradient(135deg,#2563eb,#1e40af);padding:7px 12px;font-size:.74rem;white-space:nowrap;min-height:44px">' + renameLabel + '</button>'
+        + '<button type="button" class="verify-btn" data-rename="' + p.id + '" data-name="' + escapeAttr(deviceName) + '" aria-label="' + renameLabel + ': ' + escapeAttr(deviceName) + '" style="background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary,#d9b465),var(--deborah-semantic-color-action-primary-active,#a37f3a));color:var(--deborah-semantic-color-action-on-action,#1a1305);padding:7px 12px;font-size:.74rem;white-space:nowrap;min-height:44px">' + renameLabel + '</button>'
         + '<button type="button" class="verify-btn" data-remove="' + p.id + '" aria-label="' + removeLabel + ': ' + escapeAttr(deviceName) + '" style="background:linear-gradient(135deg,#dc2626,#991b1b);padding:7px 12px;font-size:.74rem;white-space:nowrap;min-height:44px">' + removeLabel + '</button>'
         + '</div>'
         + '</div>';

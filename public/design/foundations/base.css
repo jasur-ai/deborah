@@ -54,15 +54,15 @@
 
   /* ── Selection (S11.05) ── */
   ::selection {
-    background: rgba(37, 99, 235, 0.25);
-    color: var(--deborah-semantic-color-text-primary, #fff);
+    background: rgba(201, 165, 101, 0.28);
+    color: var(--deborah-semantic-color-text-primary, #f2ede3);
   }
 
   /* ── Scrollbar (S11.07) — minimal, Firefox fallback + forced-colors ── */
   ::-webkit-scrollbar { width: 5px; height: 5px; }
-  ::-webkit-scrollbar-track { background: rgba(59, 130, 246, 0.04); }
-  ::-webkit-scrollbar-thumb { background: rgba(59, 130, 246, 0.2); border-radius: var(--deborah-radius-pill, 999px); }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(59, 130, 246, 0.35); }
+  ::-webkit-scrollbar-track { background: rgba(201, 165, 101, 0.05); }
+  ::-webkit-scrollbar-thumb { background: rgba(201, 165, 101, 0.22); border-radius: var(--deborah-radius-pill, 999px); }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(201, 165, 101, 0.38); }
 
   @media (forced-colors: active) {
     ::-webkit-scrollbar { width: 8px; height: 8px; }

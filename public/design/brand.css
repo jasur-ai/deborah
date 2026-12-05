@@ -78,7 +78,7 @@
   --rm-correct: #16A34A;
   --rm-incorrect: #DC2626;
   --rm-pending: var(--deborah-semantic-color-border-subtle, rgba(120, 130, 160, 0.35));
-  --rm-live: #06B6D4;
+  --rm-live: #d9b465;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;

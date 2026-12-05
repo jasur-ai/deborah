@@ -170,7 +170,7 @@ body.shell-open { overflow: hidden; }
   transition: background .2s ease, color .2s ease;
 }
 .nav-link:hover { background: var(--bg-elevated); color: var(--deborah-semantic-color-text-primary); }
-.nav-link.active { color: var(--deborah-semantic-color-action-primary); font-weight: 700; background: var(--accent-alpha, rgba(37,99,235,.1)); }
+.nav-link.active { color: var(--deborah-semantic-color-action-primary); font-weight: 700; background: var(--deborah-semantic-color-action-primary-soft); }
 .nav-toggle { display: flex; align-items: center; gap: 6px; }
 .nav-btn {
   padding: 7px 12px; border-radius: var(--deborah-radius-sm, 8px);
@@ -180,13 +180,8 @@ body.shell-open { overflow: hidden; }
   transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 .nav-btn:hover { background: var(--bg-elevated); color: var(--deborah-semantic-color-text-primary); border-color: var(--deborah-semantic-color-action-primary); }
-.nav-btn--primary { background: var(--deborah-semantic-color-action-primary); border-color: var(--deborah-semantic-color-action-primary); color: var(--deborah-semantic-color-action-on-action, #fff); }
-/* S36.02: dark --accent #3B82F6 white text 3.68:1 — blue-600 5.2:1 (boshqa primary button'lar bilan mos) */
-/* S37: color ham aniq oq — dark on-action token #0C1426 (dark-ink, light accentlar uchun) #2563EB da 3.55:1 bo'lib qoladi */
-[data-theme='dark'] .nav-btn--primary { background: #2563EB; border-color: #2563EB; color: #FFFFFF; }
-/* S36.02: hover ham --accent ga qaytib ketardi (axe hover'ni skanlamaydi — statik renderda 3.68:1) */
-[data-theme='dark'] .nav-btn--primary:hover { background: #1D4ED8; border-color: #1D4ED8; color: #FFFFFF; }
-.nav-btn--primary:hover { background: var(--deborah-semantic-color-action-primary); color: var(--deborah-semantic-color-action-on-action, #fff); box-shadow: 0 4px 14px rgba(37,99,235,.35); }
+.nav-btn--primary { background: var(--deborah-semantic-color-action-primary); border-color: var(--deborah-semantic-color-action-primary); color: var(--deborah-semantic-color-action-on-action, #1a1305); }
+.nav-btn--primary:hover { background: var(--deborah-semantic-color-action-primary-hover); border-color: var(--deborah-semantic-color-action-primary-hover); color: var(--deborah-semantic-color-action-on-action, #1a1305); box-shadow: 0 4px 14px rgba(10,8,4,.25); }
 
 /* ── Mobile: nav-links drawer (S17.06) ── */
 @media (max-width: 768px) {

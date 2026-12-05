@@ -11,7 +11,7 @@
 
 // S34.07: cache version — design asset hash bilan boshqariladi.
 // Tokens.css o'zgarganda version avtomatik yangilanadi (stale CSS/new HTML mismatch oldini oladi).
-const CACHE_VERSION = 'v2.4.3-potok-para-breaks';  // 1 para 80 min + mini-tanaffus + potok + teng bank taqsimoti
+const CACHE_VERSION = 'v2.4.4-warm-theme-unify';  // Faqat admin ko'k, qolgan barcha sahifalar jigarrang
 const STATIC_CACHE  = 'deborah-static-' + CACHE_VERSION;
 const PAGE_CACHE    = 'deborah-pages-' + CACHE_VERSION;
 const FONT_CACHE    = 'deborah-fonts-' + CACHE_VERSION;
