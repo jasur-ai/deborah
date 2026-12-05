@@ -58,17 +58,11 @@ body::before{content:'';position:fixed;inset:0;z-index:9997;pointer-events:none;
 @font-face{font-family:'Source Serif 4';font-style:normal;font-weight:400 900;font-display:swap;src:url('/fonts/source-serif-4-cyrillic-200.woff2') format('woff2');unicode-range:U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116}
 @font-face{font-family:'Source Serif 4';font-style:normal;font-weight:400 900;font-display:swap;src:url('/fonts/source-serif-4-cyrillicext-200.woff2') format('woff2');unicode-range:U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F}
 
-.logo{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;text-decoration:none;min-height:44px}
-.logo-mark{height:30px;width:auto;display:block;flex-shrink:0;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
-.logo-word{font-family:'Cinzel',serif;font-weight:700;font-size:.72rem;letter-spacing:.34em;text-indent:.34em;text-transform:none;color:var(--ld-gold2);white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.logo{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;text-decoration:none;min-width:44px;min-height:44px}
+.logo-mark{height:34px;width:auto;display:block;flex-shrink:0;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.logo-word{font-family:'Cinzel',serif;font-weight:700;font-size:.72rem;letter-spacing:.34em;text-indent:.34em;text-transform:lowercase;color:var(--ld-gold2);white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 [data-theme="light"] .logo-word{text-shadow:none}
-.logo-mark{height:30px;width:auto;display:block;flex-shrink:0}
-/* 12/2026: mobil sarlavha siqilmasin — asosiy wordmark, tor ekranda faqat belgi */
-@media (max-width:640px){
-  .hdr{padding:10px 12px;gap:6px}
-  .logo-mark{height:18px}
-}
-@media (max-width:345px){ .logo-mark{height:26px} }
+.logo-mark{height:34px;width:auto;display:block;flex-shrink:0}
 .nav{display:flex;gap:20px;font-family:'IBM Plex Mono',Consolas,monospace;font-size:.64rem;letter-spacing:.13em;text-transform:uppercase;color:var(--mut)}
 .nav a{position:relative;padding:3px 0;transition:color .2s}
 .nav a::after{content:'';position:absolute;left:0;bottom:0;width:0;height:1px;background:var(--ld-gold);transition:width .25s}

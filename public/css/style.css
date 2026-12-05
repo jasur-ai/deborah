@@ -764,9 +764,8 @@ tbody tr:hover td { background: rgba(201,165,101,.04); }
 }
 .shell-side-head { display: flex; align-items: center; justify-content: space-between; padding: var(--deborah-spacing-4, 16px) var(--deborah-spacing-4, 16px) }
 .shell-brand { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; text-decoration: none; line-height: 1; }
-/* 12/2026: brend belgisi — asosiy oltin wordmark (logo-text.svg), balandligi aniq */
-.shell-brand .shell-brand-logo { height: 26px; width: auto; object-fit: contain; display: block; }
-.shell-brand-name { font-family: 'Cinzel', 'Manrope', serif; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.3em; text-indent: 0.3em; text-transform: none; color: #C9A24B; }
+.shell-brand-logo { object-fit: contain; }
+.shell-brand-name { font-family: 'Cinzel', 'Manrope', serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.35em; text-indent: 0.35em; text-transform: lowercase; color: #C9A24B; }
 .shell-close { display: none; background: none; border: none; color: var(--deborah-semantic-color-text-muted); cursor: pointer; padding: 4px; }
 
 .shell-role-chip {
