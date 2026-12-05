@@ -46,6 +46,11 @@
     .mt-btn[disabled]{opacity:.55;cursor:progress;}
     .mt-btn--ghost{background:transparent;border:1px solid var(--mt-stage-line);color:var(--mt-stage-text);box-shadow:none;}
 
+    /* Mini-break stage */
+    .mt-break{display:none;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:clamp(24px,4vw,42px);border-radius:24px;border:1px solid var(--mt-stage-line);background:linear-gradient(165deg,rgba(41,33,24,.96),rgba(22,18,13,.98));box-shadow:0 34px 90px rgba(0,0,0,.5);animation:mtIn .35s ease;}
+    .mt-break.show{display:flex;}
+    .mt-break-clock{font-family:'Manrope',cursive;font-size:clamp(2.4rem,5vw,3.6rem);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--mt-stage-gold);}
+
     /* Question stage */
     .mt-qwrap{display:none;flex-direction:column;gap:18px;animation:mtIn .35s ease;}
     .mt-qwrap.show{display:flex;}
@@ -108,7 +113,7 @@
         <span class="mt-progress-txt" id="mt-progress-txt"><%= (qIndex || 0) + 1 %> / <%= qTotal || 1 %></span>
         <div class="mt-progress-track"><div class="mt-progress-bar" id="mt-progress-bar" style="width:<%= Math.round((((qIndex || 0) + 1) / (qTotal || 1)) * 100) %>%"></div></div>
       </div>
-      <div class="mt-timer" id="mt-timer" data-deadline="<%= Number(qDeadline) || 0 %>" data-server-now="<%= Date.now() %>">--:--<small>qoldi</small></div>
+      <div class="mt-timer" id="mt-timer" data-deadline="<%= Number(qDeadline) || 0 %>" data-server-now="<%= Date.now() %>">--:--<small><%= (typeof onBreak !== 'undefined' && onBreak) ? 'tanaffus' : 'qoldi' %></small></div>
       <% } %>
     </header>
 
@@ -147,7 +152,6 @@
           <section class="mt-intro">
             <div class="mt-kicker"><i></i> Oraliq nazorat</div>
             <h1><%= mid.title || 'Oraliq nazorat' %></h1>
-            <p><b><%= mid.groupTitle || '—' %></b> guruhi uchun. Savollar test bankidan <b>har bir talabaga alohida random</b> tanlanadi. Har savolga alohida vaqt beriladi — vaqt tugasa savol yopiladi va keyingisiga o'tadi, orqaga qaytish yo'q.</p>
             <%
               const _secPerQ = Number(secondsPerQuestion) || 60;
               const _mmPerQ = Math.floor(_secPerQ / 60);
@@ -155,11 +159,17 @@
               const _perQLabel = _mmPerQ > 0
                 ? (_ssPerQ > 0 ? (_mmPerQ + ' daq ' + _ssPerQ + 's') : (_mmPerQ + ' daq'))
                 : (_ssPerQ + ' son');
+              const _bEvery = Number(typeof breakEvery !== 'undefined' ? breakEvery : 0) || 0;
+              const _bSec = Number(typeof breakSeconds !== 'undefined' ? breakSeconds : 0) || 0;
+              const _qCnt = Number(questionCount || qTotal || 1);
+              const _nBreaks = (_bEvery > 0 && _qCnt > _bEvery) ? Math.floor((_qCnt - 1) / _bEvery) : 0;
+              const _totalMin = Math.max(1, Math.ceil((_qCnt * _secPerQ + _nBreaks * _bSec) / 60));
             %>
+            <p><b><%= mid.groupTitle || '—' %></b> guruhi uchun. Savollar test bankidan <b>har bir talabaga teng taqsimlangan</b> holda tushadi. Har savolga alohida vaqt beriladi — vaqt tugasa keyingisiga o'tadi, orqaga qaytish yo'q.<% if (_nBreaks > 0) { %> Har <b><%= _bEvery %></b> ta savoldan so'ng <b><%= Math.max(1, Math.round(_bSec / 60)) %> daqiqalik</b> mini-tanaffus beriladi.<% } %></p>
             <div class="mt-stats">
               <div class="mt-stat"><b><%= questionCount || qTotal || 0 %></b><span>savol</span></div>
               <div class="mt-stat"><b><%= _perQLabel %></b><span>har savolga</span></div>
-              <div class="mt-stat"><b><%= Math.max(1, Math.ceil(((questionCount || qTotal || 1) * _secPerQ) / 60)) %></b><span>daqiqa jami</span></div>
+              <div class="mt-stat"><b><%= _totalMin %></b><span>daqiqa jami</span></div>
             </div>
             <div class="mt-rules"><%- icon('alertTriangle', 16) %> <span>Diqqat: Imtihon davomida ilova yoki brauzer oynasidan chiqib ketsangiz natijangiz 0% bo'ladi. <%= (maxExits || 3) - 1 %> marta ogohlantirishdan so'ng <%= maxExits || 3 %>-marta chiqishda avtomatik diskvalifikatsiya qilinasiz!</span></div>
             <button class="mt-btn" id="mt-start" type="button"><%- icon('play', 16) %> Boshlash</button>
@@ -171,7 +181,16 @@
             <span id="mt-warn-text"><%= (zeroed || (exits && exits > 0)) ? ('Diqqat! Imtihon oynasidan chiqib ketdingiz (' + (exits || 1) + '/' + (maxExits || 3) + '). Natija 0% deb qayd etildi — ' + (maxExits || 3) + '-marta chiqishda diskvalifikatsiya qilinasiz!') : '' %></span>
           </div>
 
-          <section class="mt-qwrap show" id="mt-qwrap">
+          <section class="mt-break <%= (typeof onBreak !== 'undefined' && onBreak) ? 'show' : '' %>" id="mt-break">
+            <div class="mt-kicker"><i></i> Mini-tanaffus · Nafas rostlang</div>
+            <h2 class="mt-qtext" id="mt-break-title" style="margin:0"><%= qIndex || 0 %> / <%= qTotal || 1 %> savol yakunlandi</h2>
+            <div class="mt-break-clock" id="mt-break-clock">--:--</div>
+            <p class="mt-hint" style="max-width:520px;font-size:.92rem;line-height:1.55">Ko'z va diqqatingizni bir oz dam oldiring. Taymer tugashi bilan keyingi bosqich avtomatik boshlanadi yoki hoziroq davom etishingiz mumkin.</p>
+            <div class="mt-rules" style="margin:4px 0;max-width:560px;text-align:left"><%- icon('alertTriangle', 16) %> <span>Diqqat: Tanaffus paytida ham brauzer yoki ilovadan chiqmang! Chiqib ketilsa natija 0% bo'ladi va <%= maxExits || 3 %>-marta chiqishda diskvalifikatsiya qilinasiz.</span></div>
+            <button class="mt-btn" id="mt-break-resume" type="button">Kutmasdan davom etish →</button>
+          </section>
+
+          <section class="mt-qwrap <%= (typeof onBreak !== 'undefined' && onBreak) ? '' : 'show' %>" id="mt-qwrap">
             <div class="mt-qcard">
               <div class="mt-qnum" id="mt-qnum">Savol <%= (qIndex || 0) + 1 %> / <%= qTotal || 1 %></div>
               <h2 class="mt-qtext" id="mt-qtext"><%= current ? current.text : '' %></h2>
@@ -195,6 +214,8 @@
       token: (attempt && attempt.token) || '',
       started: !!started,
       done: !!done,
+      onBreak: !!(typeof onBreak !== 'undefined' && onBreak),
+      breakDeadline: Number(typeof breakDeadline !== 'undefined' ? breakDeadline : 0),
       zeroed: !!zeroed,
       maxExits: Number(maxExits) || 3,
       exits: Number(exits) || 0,
@@ -212,6 +233,11 @@
       var csrf = window.__CSRF_TOKEN || '';
       var startBtn = document.getElementById('mt-start');
       var nextBtn = document.getElementById('mt-next');
+      var qWrap = document.getElementById('mt-qwrap');
+      var breakWrap = document.getElementById('mt-break');
+      var breakClockEl = document.getElementById('mt-break-clock');
+      var breakTitleEl = document.getElementById('mt-break-title');
+      var breakResumeBtn = document.getElementById('mt-break-resume');
       var optsEl = document.getElementById('mt-opts');
       var qtextEl = document.getElementById('mt-qtext');
       var qnumEl = document.getElementById('mt-qnum');
@@ -225,7 +251,8 @@
       var state = {
         index: Number(MT.qIndex) || 0,
         total: Number(MT.qTotal) || 0,
-        deadline: Number((timerEl && timerEl.getAttribute('data-deadline')) || 0),
+        onBreak: !!MT.onBreak,
+        deadline: Number((MT.onBreak && MT.breakDeadline) ? MT.breakDeadline : ((timerEl && timerEl.getAttribute('data-deadline')) || 0)),
         skew: Number(MT.serverNow) ? (Number(MT.serverNow) - Date.now()) : 0,
         seconds: Number(MT.secondsPerQuestion) || 60,
         answer: MT.savedAnswer,
@@ -275,18 +302,26 @@
         if (qnumEl) qnumEl.textContent = 'Savol ' + (index + 1) + ' / ' + total;
       }
 
+      function toggleStage(isBreak) {
+        if (breakWrap) breakWrap.classList.toggle('show', !!isBreak);
+        if (qWrap) qWrap.classList.toggle('show', !isBreak);
+      }
+
       function tick() {
         if (!timerEl || !state.deadline) return;
         var left = Math.max(0, state.deadline - now());
         var s = Math.ceil(left / 1000);
         var mm = Math.floor(s / 60);
         var ss = s % 60;
-        timerEl.innerHTML = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + '<small>qoldi</small>';
-        timerEl.classList.toggle('warn', left <= 15000 && left > 5000);
-        timerEl.classList.toggle('danger', left <= 5000);
+        var txt = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
+        timerEl.innerHTML = txt + '<small>' + (state.onBreak ? 'tanaffus' : 'qoldi') + '</small>';
+        if (state.onBreak && breakClockEl) breakClockEl.textContent = txt;
+        timerEl.classList.toggle('warn', !state.onBreak && left <= 15000 && left > 5000);
+        timerEl.classList.toggle('danger', !state.onBreak && left <= 5000);
         if (left <= 0) {
           clearInterval(tickIv);
-          autoAdvance();
+          if (state.onBreak) resumeBreak();
+          else autoAdvance();
         }
       }
 
@@ -368,7 +403,23 @@
       function handlePayload(j) {
         if (!j) { say('err', 'Tarmoq xatosi — qayta urinib ko\'ring'); return null; }
         if (j.done) { showResult(j); return null; }
+        if (j.onBreak) {
+          state.onBreak = true;
+          state.index = Number(j.qIndex) || state.index;
+          state.total = Number(j.qTotal) || state.total;
+          state.deadline = Number(j.breakDeadline) || 0;
+          if (j.serverNow) state.skew = Number(j.serverNow) - Date.now();
+          state.answer = null;
+          MT.savedAnswer = null;
+          if (breakTitleEl) breakTitleEl.textContent = state.index + ' / ' + state.total + ' savol yakunlandi';
+          setProgress(Math.max(0, state.index - 1), state.total);
+          toggleStage(true);
+          startTimer();
+          return j;
+        }
         if (!j.question) { say('err', 'Savol yuklanmadi'); return null; }
+        state.onBreak = false;
+        toggleStage(false);
         state.index = Number(j.qIndex) || 0;
         state.total = Number(j.qTotal) || state.total;
         state.deadline = Number(j.qDeadline) || 0;
@@ -380,6 +431,21 @@
         renderQuestion(j.question);
         startTimer();
         return j;
+      }
+
+      function resumeBreak() {
+        if (state.busy || state.done) return;
+        state.busy = true;
+        if (breakResumeBtn) breakResumeBtn.disabled = true;
+        postJson('/api/midterm/resume-break', { id: MT.id, token: MT.token }).then(function (j) {
+          state.busy = false;
+          if (breakResumeBtn) breakResumeBtn.disabled = false;
+          if (!j || (!j.ok && !j.done)) { say('err', (j && j.message) || 'Xatolik'); return; }
+          handlePayload(j);
+        }).catch(function () {
+          state.busy = false;
+          if (breakResumeBtn) breakResumeBtn.disabled = false;
+        });
       }
 
       function advance(withAnswer) {
@@ -503,10 +569,17 @@
 
       if (startBtn) startBtn.addEventListener('click', start);
       if (nextBtn) nextBtn.addEventListener('click', function () { advance(true); });
+      if (breakResumeBtn) breakResumeBtn.addEventListener('click', resumeBreak);
 
       if (MT.started) {
         if (state.index > 0 || state.total > 0) setProgress(state.index, state.total);
-        if (MT.current) {
+        if (state.onBreak) {
+          if (breakTitleEl) breakTitleEl.textContent = state.index + ' / ' + state.total + ' savol yakunlandi';
+          setProgress(Math.max(0, state.index - 1), state.total);
+          toggleStage(true);
+          startTimer();
+        } else if (MT.current) {
+          toggleStage(false);
           renderQuestion(MT.current);
           setProgress(state.index, state.total);
           startTimer();

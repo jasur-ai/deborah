@@ -83,16 +83,42 @@ export async function mergeDuplicateGroups(actor = 'system') {
         }
       }
       for (const [midId, m] of Object.entries(midterms)) {
-        if (m && m.groupId === dupId) {
+        if (!m) continue;
+        if (Array.isArray(m.groupIds) && m.groupIds.includes(dupId)) {
+          const nextIds = [...new Set(m.groupIds.map((gid) => (gid === dupId ? canonId : gid)).filter(Boolean))];
+          const savedMap = new Map(
+            (Array.isArray(m.groups) ? m.groups : [])
+              .filter((g) => g && g.id)
+              .map((g) => [String(g.id), String(g.title || g.id)])
+          );
+          const nextGroups = nextIds.map((gid) => ({
+            id: gid,
+            title: gid === canonId ? (canon.title || canonId) : (groups[gid]?.title || savedMap.get(gid) || gid),
+          }));
+          const nextPrimaryId = nextIds[0] || canonId;
+          const nextGroupTitle = nextGroups.map((g) => g.title).join(', ') || canon.title || canonId;
+          await fb.update(`midterms/${midId}`, {
+            groupId: nextPrimaryId,
+            groupTitle: nextGroupTitle,
+            groupIds: nextIds,
+            groups: nextGroups,
+          }).catch(() => {});
+          m.groupId = nextPrimaryId;
+          m.groupTitle = nextGroupTitle;
+          m.groupIds = nextIds;
+          m.groups = nextGroups;
+        } else if (m.groupId === dupId) {
           await fb.update(`midterms/${midId}`, { groupId: canonId, groupTitle: canon.title || canonId }).catch(() => {});
           m.groupId = canonId;
+          m.groupTitle = canon.title || canonId;
         }
       }
       for (const [midId, attMap] of Object.entries(attempts)) {
         for (const [tok, att] of Object.entries(attMap || {})) {
           if (att && att.groupId === dupId) {
-            await fb.update(`midterm_attempts/${midId}/${tok}`, { groupId: canonId }).catch(() => {});
+            await fb.update(`midterm_attempts/${midId}/${tok}`, { groupId: canonId, groupTitle: canon.title || canonId }).catch(() => {});
             att.groupId = canonId;
+            att.groupTitle = canon.title || canonId;
           }
         }
       }

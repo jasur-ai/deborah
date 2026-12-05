@@ -148,6 +148,64 @@ function attemptSummary(attempts) {
   return { total: list.length, submitted: closed.length, avg };
 }
 
+function midtermGroupIds(mid) {
+  if (Array.isArray(mid?.groupIds) && mid.groupIds.length) {
+    return [...new Set(mid.groupIds.map((g) => clean(g, 120)).filter(Boolean))];
+  }
+  const single = clean(mid?.groupId, 120);
+  return single ? [single] : [];
+}
+
+function midtermGroupList(mid, groupsMap = {}) {
+  const ids = midtermGroupIds(mid);
+  const savedMap = new Map(
+    (Array.isArray(mid?.groups) ? mid.groups : [])
+      .filter((g) => g && g.id)
+      .map((g) => [String(g.id), String(g.title || g.id)])
+  );
+  return ids.map((gid) => ({
+    id: gid,
+    title: groupsMap[gid]?.title || savedMap.get(gid) || (ids.length === 1 && mid?.groupTitle ? String(mid.groupTitle) : gid),
+  }));
+}
+
+function clampBreakEvery(v) {
+  const n = Math.round(Number(v) || 0);
+  if (n <= 0) return 0;
+  return Math.max(5, Math.min(50, n));
+}
+
+function clampBreakSeconds(v, breakEvery) {
+  if (!breakEvery || breakEvery <= 0) return 0;
+  const n = Math.round(Number(v) || 120);
+  return Math.max(30, Math.min(600, n));
+}
+
+function countScheduledBreaks(questionCount, breakEvery) {
+  if (!breakEvery || breakEvery <= 0 || questionCount <= breakEvery) return 0;
+  return Math.floor((questionCount - 1) / breakEvery);
+}
+
+/**
+ * 200 talik (yoki istalgan) test bankidan savollarni barcha talabalar orasida
+ * teng taqsimlaydi: eng kam tushgan savollar birinchi tanlanadi, variantlar (A-D)
+ * aralashtirilmaydi, savollar tartibi esa har talabaga alohida crypto-random bo'ladi.
+ */
+function selectBalancedQuestions(bankIndices, want, existingAttemptsMap, currentToken = '') {
+  const usage = new Map();
+  Object.values(existingAttemptsMap || {}).forEach((a) => {
+    if (!a || (currentToken && a.token === currentToken) || !Array.isArray(a.qOrder)) return;
+    a.qOrder.forEach((idx) => {
+      const n = Number(idx);
+      if (Number.isInteger(n)) usage.set(n, (usage.get(n) || 0) + 1);
+    });
+  });
+  const candidates = shuffleCopy(bankIndices);
+  candidates.sort((a, b) => (usage.get(a) || 0) - (usage.get(b) || 0));
+  const chosen = candidates.slice(0, want);
+  return shuffleCopy(chosen);
+}
+
 // ══════════════════════════════════════════════════════════════════
 // 1. O'qituvchi boshqaruv sahifasi
 // ══════════════════════════════════════════════════════════════════
@@ -180,7 +238,8 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
       if (s && s.group_id) perGroup[s.group_id] = (perGroup[s.group_id] || 0) + 1;
     });
 
-    const groups = Object.entries(groupsSnap.exists() ? groupsSnap.val() || {} : {})
+    const groupsRaw = groupsSnap.exists() ? groupsSnap.val() || {} : {};
+    const groups = Object.entries(groupsRaw)
       .filter(([, g]) => teacherOwnsGroup(user, g))
       .map(([id, g]) => ({
         id,
@@ -194,12 +253,18 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
     const attemptsAll = attemptsSnap.exists() ? attemptsSnap.val() || {} : {};
     const midterms = Object.entries(midSnap.exists() ? midSnap.val() || {} : {})
       .filter(([, m]) => m && teacherCanManage(user, m))
-      .map(([id, m]) => ({
-        id,
-        ...m,
-        summary: attemptSummary(attemptsAll[id]),
-        disqualifiedCount: Object.values(attemptsAll[id] || {}).filter((a) => a && a.disqualified).length,
-      }))
+      .map(([id, m]) => {
+        const groupsList = midtermGroupList(m, groupsRaw);
+        const groupTitle = groupsList.map((g) => g.title).join(', ') || m.groupTitle || '';
+        return {
+          id,
+          ...m,
+          groupsList,
+          groupTitle,
+          summary: attemptSummary(attemptsAll[id]),
+          disqualifiedCount: Object.values(attemptsAll[id] || {}).filter((a) => a && a.disqualified).length,
+        };
+      })
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
     res.render('user/midterm', {
@@ -234,13 +299,21 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
     if (!testSnap.exists()) return res.status(404).json({ ok: false, error: 'test_not_found', message: 'Test topilmadi' });
     const test = testSnap.val() || {};
 
-    const groupId = clean(body.groupId, 120);
-    if (!groupId) return res.status(400).json({ ok: false, error: 'group_required', message: 'Guruhni tanlang' });
-    const groupSnap = await fb.get(`groups/${groupId}`);
-    if (!groupSnap.exists()) return res.status(404).json({ ok: false, error: 'group_not_found', message: 'Guruh topilmadi' });
-    const group = groupSnap.val() || {};
-    if (!teacherOwnsGroup(user, group)) {
-      return res.status(403).json({ ok: false, error: 'group_forbidden', message: 'Bu guruh sizga biriktirilmagan' });
+    const rawGroupIds = Array.isArray(body.groupIds)
+      ? body.groupIds
+      : (body.groupId ? [body.groupId] : []);
+    const groupIds = [...new Set(rawGroupIds.map((g) => clean(g, 120)).filter(Boolean))].slice(0, 30);
+    if (!groupIds.length) return res.status(400).json({ ok: false, error: 'group_required', message: 'Kamida bitta guruhni tanlang' });
+    const groupsSnap = await fb.get('groups');
+    const allGroups = groupsSnap.exists() ? groupsSnap.val() || {} : {};
+    const resolvedGroups = [];
+    for (const gid of groupIds) {
+      const g = allGroups[gid];
+      if (!g) return res.status(404).json({ ok: false, error: 'group_not_found', message: `Guruh topilmadi: ${gid}` });
+      if (!teacherOwnsGroup(user, g)) {
+        return res.status(403).json({ ok: false, error: 'group_forbidden', message: `«${g.title || gid}» guruhi sizga biriktirilmagan` });
+      }
+      resolvedGroups.push({ id: gid, title: String(g.title || gid) });
     }
 
     const lat = Number(body.lat);
@@ -251,7 +324,7 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
 
     const radiusM = Math.max(MIN_RADIUS_M, Math.min(MAX_RADIUS_M, Math.round(Number(body.radiusM) || 150)));
 
-    // O'qituvchi belgilaydi: nechta savol beriladi, har savolga vaqt (soniya yoki daqiqa) va kirish oynasi.
+    // O'qituvchi belgilaydi: nechta savol beriladi, har savolga vaqt, mini-tanaffus va kirish oynasi (1 para = 80 min).
     const bankQuestions = Array.isArray(test.questions) ? test.questions.length : 0;
     const rawSec = Number(body.secondsPerQuestion);
     const perQuestionSec = clampSecPerQ(
@@ -263,9 +336,12 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
       1,
       Math.min(MAX_QUESTIONS_PER_ATTEMPT, bankQuestions, Math.round(Number(body.questionCount) || bankQuestions || 1))
     );
-    const examDurationMin = Math.max(1, Math.ceil((questionCount * perQuestionSec) / 60));
-    const rawOpenMin = Math.round(Number(body.openMinutes) || 60);
-    const durationMin = Math.max(Math.max(15, examDurationMin + 15), Math.min(1440, rawOpenMin));
+    const breakEvery = clampBreakEvery(body.breakEvery);
+    const breakSeconds = clampBreakSeconds(body.breakSeconds, breakEvery);
+    const numBreaks = countScheduledBreaks(questionCount, breakEvery);
+    const examDurationMin = Math.max(1, Math.ceil((questionCount * perQuestionSec + numBreaks * breakSeconds) / 60));
+    const rawOpenMin = Math.round(Number(body.openMinutes) || 80);
+    const durationMin = Math.max(Math.max(15, examDurationMin), Math.min(1440, rawOpenMin));
 
     // Kod unikalligi
     let code = '';
@@ -287,15 +363,19 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
       testKey,
       testName: String(test.name || 'Test'),
       bankQuestionCount: bankQuestions,
-      // Har bir talabaga shu sondagi random savollar beriladi.
+      // Har bir talabaga shu sondagi balanslangan savollar tushadi (variantlar aralashtirilmaydi).
       questionCount,
       secondsPerQuestion: perQuestionSec,
       minutesPerQuestion: +(perQuestionSec / 60).toFixed(2),
+      breakEvery,
+      breakSeconds,
       examDurationMin,
       ownerId: user.safeKey,
       ownerName: user.username,
-      groupId,
-      groupTitle: group.title || groupId,
+      groupId: resolvedGroups[0].id,
+      groupTitle: resolvedGroups.map((g) => g.title).join(', '),
+      groupIds: resolvedGroups.map((g) => g.id),
+      groups: resolvedGroups,
       center: { lat, lng },
       radiusM,
       opensAt: activateNow ? now : 0,
@@ -445,8 +525,20 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
     const mid = snap.val() || {};
     if (!teacherCanManage(user, mid)) return res.status(403).json({ ok: false, error: 'forbidden' });
 
-    let attemptsSnap = await fb.get(`midterm_attempts/${id}`);
+    let [attemptsSnap, groupsSnap] = await Promise.all([
+      fb.get(`midterm_attempts/${id}`),
+      fb.get('groups').catch(() => null),
+    ]);
     let attemptsMap = attemptsSnap.exists() ? attemptsSnap.val() || {} : {};
+    const groupsMap = groupsSnap && groupsSnap.exists() ? groupsSnap.val() || {} : {};
+    const groupsList = midtermGroupList(mid, groupsMap);
+    const groupTitleById = new Map(groupsList.map((g) => [g.id, g.title]));
+    const resolveAttemptGroup = (a) => {
+      const gid = a?.groupId || mid.groupId || '';
+      const gtitle = a?.groupTitle || groupsMap[gid]?.title || groupTitleById.get(gid) || (groupsList.length === 1 ? groupsList[0].title : gid);
+      return { groupId: gid, groupTitle: gtitle };
+    };
+
     const now = Date.now();
     let reconciledAny = false;
     for (const [tok, a] of Object.entries(attemptsMap)) {
@@ -465,8 +557,11 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
       .map((a) => {
         const failed = !!a.disqualified || !!a.zeroed;
         const plannedTotal = a.total ?? (Array.isArray(a.qOrder) ? a.qOrder.length : (Number(mid.questionCount) || null));
+        const grp = resolveAttemptGroup(a);
         return {
           name: a.name || '—',
+          groupId: grp.groupId,
+          groupTitle: grp.groupTitle,
           submitted: !!a.submitted,
           disqualified: !!a.disqualified,
           zeroed: !!a.zeroed,
@@ -484,7 +579,7 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
       .sort((a, b) => (b.joinedAt || 0) - (a.joinedAt || 0));
 
     const feedback = await listFeedback({ scope: 'midterm', refId: id }).catch(() => []);
-    const scoreboard = buildMidtermScoreboard(attemptsMap);
+    const scoreboard = buildMidtermScoreboard(attemptsMap, resolveAttemptGroup);
     // Oraliq nazoratda +7 shohsupa bonusi berilmaydi (faqat kundalik Cast'larda)
     return res.json({
       ok: true,
@@ -492,6 +587,10 @@ router.get('/user/api/midterm/:id/results', requireAuth, async (req, res) => {
       opensAt: mid.opensAt || 0,
       closesAt: mid.closesAt || 0,
       code: mid.code || '',
+      groups: groupsList,
+      groupTitle: groupsList.map((g) => g.title).join(', ') || mid.groupTitle || '',
+      breakEvery: Number(mid.breakEvery) || 0,
+      breakSeconds: Number(mid.breakSeconds) || 0,
       attempts: list,
       summary: attemptSummary(attemptsMap),
       scoreboard,
@@ -564,21 +663,45 @@ router.post('/api/midterm/join', async (req, res) => {
       return res.status(403).json({ ok: false, error: 'closed', message: 'Nazorat vaqti tugagan' });
     }
 
-    // Guruh ro'yxati — faqat biriktirilgan talaba
-    const studentsSnap = await fb.get('students');
+    // Guruh ro'yxati — faqat nazoratga biriktirilgan guruhlar talabalari (potok qo'llab-quvvatlanadi)
+    const allowedGroupIds = midtermGroupIds(mid);
+    const requestedGroupId = clean(body.groupId, 120);
+    const [studentsSnap, groupsSnap] = await Promise.all([
+      fb.get('students'),
+      fb.get('groups').catch(() => null),
+    ]);
     const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};
+    const groupsMap = groupsSnap && groupsSnap.exists() ? groupsSnap.val() || {} : {};
     const groupStudents = Object.entries(students)
-      .filter(([, s]) => s && s.group_id === mid.groupId)
+      .filter(([, s]) => s && allowedGroupIds.includes(s.group_id))
       .map(([id, s]) => ({ id, ...s }));
 
-    const student = groupStudents.find((s) => nameMatches(name, s));
-    if (!student) {
+    let matched = groupStudents.filter((s) => nameMatches(name, s));
+    if (requestedGroupId) {
+      matched = matched.filter((s) => s.group_id === requestedGroupId);
+    }
+    if (!matched.length) {
       return res.status(403).json({
         ok: false,
         error: 'not_in_group',
         message: 'Siz bu guruhga biriktirilmagan ekansiz — ism-familiyani guruh ro\'yxatidagidek kiriting yoki o\'qituvchiga murojaat qiling',
       });
     }
+    const distinctGroupIds = [...new Set(matched.map((s) => s.group_id).filter(Boolean))];
+    if (!requestedGroupId && distinctGroupIds.length > 1) {
+      const ambiguousGroups = distinctGroupIds.map((gid) => ({
+        id: gid,
+        title: groupsMap[gid]?.title || gid,
+      }));
+      return res.status(409).json({
+        ok: false,
+        error: 'ambiguous_group',
+        groups: ambiguousGroups,
+        message: "Ism-familiyangiz bir nechta guruhda topildi — ro'yxatdan o'z guruhingizni tanlang",
+      });
+    }
+    const student = matched[0];
+    const studentGroupTitle = groupsMap[student.group_id]?.title || student.guruh || (allowedGroupIds.length === 1 ? (mid.groupTitle || student.group_id) : student.group_id);
 
     // Geofence: faqat belgilangan hudud
     const center = mid.center || {};
@@ -606,6 +729,8 @@ router.post('/api/midterm/join', async (req, res) => {
     if (existing) {
       // Mavjud urinish ustidan yozmaymiz — qOrder, qIndex, qDeadline va javoblar saqlanadi!
       await fb.update(`midterm_attempts/${midtermId}/${token}`, {
+        groupId: existing[1].groupId || student.group_id,
+        groupTitle: existing[1].groupTitle || studentGroupTitle,
         lastJoinAt: now,
         lat,
         lng,
@@ -618,7 +743,8 @@ router.post('/api/midterm/join', async (req, res) => {
         token,
         studentId: student.id,
         name: `${student.ism || ''} ${student.familiya || ''}`.trim(),
-        groupId: mid.groupId,
+        groupId: student.group_id,
+        groupTitle: studentGroupTitle,
         joinedAt: now,
         lat,
         lng,
@@ -750,20 +876,27 @@ async function loadExam(mid) {
 }
 
 // ── Oraliq nazoratda shohsupa (+7) bonusi BERILMAYDI — faqat haqiqiy ballar tartibi ──
-function buildMidtermScoreboard(attemptsObj) {
+function buildMidtermScoreboard(attemptsObj, resolveGroup) {
   return Object.values(attemptsObj || {})
     .filter((a) => a && a.submitted && !a.disqualified && !a.zeroed)
     .sort((a, b) => (Number(b.correct) || 0) - (Number(a.correct) || 0)
       || (Number(b.percent) || 0) - (Number(a.percent) || 0)
       || (Number(a.submittedAt) || 0) - (Number(b.submittedAt) || 0))
-    .map((a, i) => ({
-      rank: i + 1,
-      studentId: a.studentId || '',
-      name: a.name || '—',
-      correct: Number(a.correct) || 0,
-      total: Number(a.total) || 0,
-      percent: Number(a.percent) || 0,
-    }));
+    .map((a, i) => {
+      const grp = typeof resolveGroup === 'function'
+        ? resolveGroup(a)
+        : { groupId: a.groupId || '', groupTitle: a.groupTitle || '' };
+      return {
+        rank: i + 1,
+        studentId: a.studentId || '',
+        name: a.name || '—',
+        groupId: grp.groupId,
+        groupTitle: grp.groupTitle,
+        correct: Number(a.correct) || 0,
+        total: Number(a.total) || 0,
+        percent: Number(a.percent) || 0,
+      };
+    });
 }
 
 function attemptDeadline(mid, attempt) {
@@ -795,24 +928,70 @@ function publicQuestion(exam, originalIndex) {
 }
 
 /**
- * Har savolga alohida vaqt: qIndex/qStartedAt/qDeadline ni server vaqti
- * bo'yicha yurgizadi. Vaqti o'tgan savollar o'tkazib yuboriladi (orqaga yo'q).
+ * Har savolga alohida vaqt + blokli mini-tanaffus: qIndex/onBreak/breakDeadline/qDeadline ni
+ * server vaqti bo'yicha yurgizadi. Vaqti o'tgan savollar o'tkazib yuboriladi (orqaga yo'q).
  */
-function reconcilePlan(attempt, exam, secs, now) {
+function reconcilePlan(attempt, exam, secs, now, mid = {}) {
   const order = Array.isArray(attempt.qOrder) && attempt.qOrder.length
     ? attempt.qOrder.map(Number)
     : (exam || []).map((e) => Number(e.index));
+  const breakEvery = clampBreakEvery(attempt.breakEvery ?? mid.breakEvery);
+  const breakSeconds = clampBreakSeconds(attempt.breakSeconds ?? mid.breakSeconds, breakEvery);
   let qIndex = Number(attempt.qIndex) || 0;
+  let onBreak = !!attempt.onBreak;
+  let breakDeadline = Number(attempt.breakDeadline) || 0;
   let qStartedAt = Number(attempt.qStartedAt) || Number(attempt.startedAt) || now;
   let qDeadline = Number(attempt.qDeadline) || (qStartedAt + secs * 1000);
-  let changed = !Array.isArray(attempt.qOrder) || !attempt.qOrder.length || !Number(attempt.qDeadline);
-  while (qIndex < order.length && now > qDeadline) {
-    qIndex += 1;
-    qStartedAt = qDeadline;
-    qDeadline = qStartedAt + secs * 1000;
-    changed = true;
+  let changed = !Array.isArray(attempt.qOrder) || !attempt.qOrder.length || (!onBreak && !Number(attempt.qDeadline));
+
+  while (qIndex < order.length) {
+    if (onBreak) {
+      if (now < breakDeadline) break;
+      onBreak = false;
+      qStartedAt = breakDeadline > 0 ? breakDeadline : now;
+      qDeadline = qStartedAt + secs * 1000;
+      breakDeadline = 0;
+      changed = true;
+    } else {
+      if (now <= qDeadline) break;
+      qIndex += 1;
+      changed = true;
+      if (qIndex >= order.length) break;
+      if (breakEvery > 0 && breakSeconds > 0 && qIndex % breakEvery === 0) {
+        onBreak = true;
+        breakDeadline = qDeadline + breakSeconds * 1000;
+        qStartedAt = breakDeadline;
+        qDeadline = breakDeadline + secs * 1000;
+      } else {
+        qStartedAt = qDeadline;
+        qDeadline = qStartedAt + secs * 1000;
+      }
+    }
   }
-  return { order, qIndex, qStartedAt, qDeadline, changed, finished: qIndex >= order.length };
+  return {
+    order,
+    qIndex,
+    onBreak,
+    breakDeadline,
+    breakEvery,
+    breakSeconds,
+    qStartedAt,
+    qDeadline,
+    changed,
+    finished: qIndex >= order.length,
+  };
+}
+
+function planUpdateFields(plan, secs) {
+  return {
+    qOrder: plan.order,
+    qIndex: plan.qIndex,
+    onBreak: plan.onBreak,
+    breakDeadline: plan.breakDeadline,
+    qStartedAt: plan.qStartedAt,
+    qDeadline: plan.qDeadline,
+    secondsPerQuestion: secs,
+  };
 }
 
 function sanitizeSingle(eq, raw) {
@@ -893,15 +1072,9 @@ router.post('/api/midterm/start', async (req, res) => {
 
     if (attempt.startedAt) {
       // Davom etish: mavjud reja (savollar tartibi) o'zgarmaydi.
-      const plan = reconcilePlan(attempt, exam, secs, now);
+      const plan = reconcilePlan(attempt, exam, secs, now, mid);
       if (plan.changed) {
-        await fb.update(`midterm_attempts/${id}/${token}`, {
-          qOrder: plan.order,
-          qIndex: plan.qIndex,
-          qStartedAt: plan.qStartedAt,
-          qDeadline: plan.qDeadline,
-          secondsPerQuestion: secs,
-        });
+        await fb.update(`midterm_attempts/${id}/${token}`, planUpdateFields(plan, secs));
       }
       if (plan.finished) {
         const r = await finalizeAttempt(id, token, mid, { ...attempt, ...plan, qOrder: plan.order });
@@ -913,6 +1086,9 @@ router.post('/api/midterm/start', async (req, res) => {
         deadline: Number(attempt.deadline) || 0,
         exits: attempt.exits || 0,
         maxExits: MAX_EXITS,
+        onBreak: plan.onBreak,
+        breakDeadline: plan.breakDeadline,
+        breakSeconds: plan.breakSeconds,
         qIndex: plan.qIndex,
         qTotal: plan.order.length,
         qDeadline: plan.qDeadline,
@@ -921,17 +1097,26 @@ router.post('/api/midterm/start', async (req, res) => {
       });
     }
 
-    // Har bir talabaga test bankidan random savollar — hammaga har xil.
+    // 200 talik bankdan eng kam tushgan savollar bo'yicha teng taqsimlash (variantlar aralashtirilmaydi).
     const bank = exam.map((e) => Number(e.index));
     const want = Math.max(1, Math.min(Number(mid.questionCount) || bank.length, bank.length, MAX_QUESTIONS_PER_ATTEMPT));
-    const order = shuffleCopy(bank).slice(0, want);
-    const totalMs = want * secs * 1000;
+    const allAttSnap = await fb.get(`midterm_attempts/${id}`).catch(() => null);
+    const existingAttempts = allAttSnap && allAttSnap.exists() ? allAttSnap.val() || {} : {};
+    const order = selectBalancedQuestions(bank, want, existingAttempts, token);
+    const breakEvery = clampBreakEvery(mid.breakEvery);
+    const breakSeconds = clampBreakSeconds(mid.breakSeconds, breakEvery);
+    const numBreaks = countScheduledBreaks(want, breakEvery);
+    const totalMs = (want * secs + numBreaks * breakSeconds) * 1000;
     const deadline = now + totalMs;
     const patch = {
       startedAt: now,
       deadline,
       qOrder: order,
       qIndex: 0,
+      onBreak: false,
+      breakDeadline: 0,
+      breakEvery,
+      breakSeconds,
       qStartedAt: now,
       qDeadline: now + secs * 1000,
       secondsPerQuestion: secs,
@@ -945,6 +1130,9 @@ router.post('/api/midterm/start', async (req, res) => {
       deadline,
       exits: 0,
       maxExits: MAX_EXITS,
+      onBreak: false,
+      breakDeadline: 0,
+      breakSeconds,
       qIndex: 0,
       qTotal: want,
       qDeadline: patch.qDeadline,
@@ -980,18 +1168,34 @@ router.get('/api/midterm/question', async (req, res) => {
     if (!loadedExam) return res.status(404).json({ ok: false, error: 'not_found' });
     const secs = clampSecPerQ(attempt.secondsPerQuestion || mid.secondsPerQuestion || 60);
     const now = Date.now();
-    const plan = reconcilePlan(attempt, loadedExam.exam, secs, now);
+    const plan = reconcilePlan(attempt, loadedExam.exam, secs, now, mid);
     if (plan.changed) {
-      await fb.update(`midterm_attempts/${id}/${token}`, {
-        qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
-      });
+      await fb.update(`midterm_attempts/${id}/${token}`, planUpdateFields(plan, secs));
     }
     if (plan.finished) {
       const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
       return res.json({ ok: true, done: true, ...r });
     }
+    if (plan.onBreak) {
+      return res.json({
+        ok: true,
+        onBreak: true,
+        breakDeadline: plan.breakDeadline,
+        breakSeconds: plan.breakSeconds,
+        qIndex: plan.qIndex,
+        qTotal: plan.order.length,
+        question: null,
+        qDeadline: plan.qDeadline,
+        secondsPerQuestion: secs,
+        serverNow: now,
+        zeroed: !!attempt.zeroed,
+        exits: Number(attempt.exits) || 0,
+        maxExits: MAX_EXITS,
+      });
+    }
     return res.json({
       ok: true,
+      onBreak: false,
       qIndex: plan.qIndex,
       qTotal: plan.order.length,
       question: publicQuestion(loadedExam.exam, plan.order[plan.qIndex]),
@@ -1033,36 +1237,72 @@ router.post('/api/midterm/advance', async (req, res) => {
     const exam = loadedExam.exam;
     const secs = clampSecPerQ(attempt.secondsPerQuestion || mid.secondsPerQuestion || 60);
     const now = Date.now();
-    const plan = reconcilePlan(attempt, exam, secs, now);
-    if (plan.changed) {
+    const prevQIndex = Number(attempt.qIndex) || 0;
+    const prevQDeadline = Number(attempt.qDeadline) || 0;
+    const plan = reconcilePlan(attempt, exam, secs, now, mid);
+
+    const answers = { ...(attempt.answers || {}) };
+    let answerUpdated = false;
+    const sentIndex = Number(body.qIndex);
+    if (body.answer !== undefined && Number.isInteger(sentIndex)) {
+      const targetIndex = sentIndex === plan.qIndex && !plan.onBreak
+        ? plan.qIndex
+        : (sentIndex === prevQIndex && !attempt.onBreak && now <= prevQDeadline + 2500 ? prevQIndex : -1);
+      if (targetIndex >= 0 && targetIndex < plan.order.length) {
+        const deadlineForTarget = targetIndex === plan.qIndex ? plan.qDeadline : prevQDeadline;
+        const eq = exam.find((e) => Number(e.index) === Number(plan.order[targetIndex]));
+        if (eq && now <= deadlineForTarget + 2500) {
+          const value = sanitizeSingle(eq, body.answer);
+          if (value === undefined) delete answers[eq.index];
+          else answers[eq.index] = value;
+          answerUpdated = true;
+        }
+      }
+    }
+
+    if (plan.changed || answerUpdated) {
       await fb.update(`midterm_attempts/${id}/${token}`, {
-        qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
+        ...planUpdateFields(plan, secs),
+        ...(answerUpdated ? { answers } : {}),
       });
     }
     if (plan.finished) {
-      const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
+      const r = await finalizeAttempt(id, token, mid, { ...attempt, answers, qOrder: plan.order });
       return res.json({ ok: true, done: true, ...r });
     }
 
-    // Takroriy so'rov (masalan, ikki marta bosish) — hozirgi savolni qaytaramiz.
-    const sentIndex = Number(body.qIndex);
-    if (Number.isInteger(sentIndex) && sentIndex !== plan.qIndex) {
-      return res.json({
-        ok: true, qIndex: plan.qIndex, qTotal: plan.order.length,
-        question: publicQuestion(exam, plan.order[plan.qIndex]),
-        qDeadline: plan.qDeadline, secondsPerQuestion: secs, zeroed: !!attempt.zeroed,
-      });
-    }
-
-    const answers = { ...(attempt.answers || {}) };
-    if (body.answer !== undefined) {
-      const eq = exam.find((e) => Number(e.index) === Number(plan.order[plan.qIndex]));
-      // Vaqt o'tib ketgan bo'lsa javob qabul qilinmaydi (savol yopilgan).
-      if (eq && now <= plan.qDeadline + 2000) {
-        const value = sanitizeSingle(eq, body.answer);
-        if (value === undefined) delete answers[eq.index];
-        else answers[eq.index] = value;
+    // Takroriy so'rov (ikki marta bosish) yoki tanaffus holati — joriy holatni qaytaramiz.
+    if (plan.onBreak || (Number.isInteger(sentIndex) && sentIndex !== plan.qIndex)) {
+      if (plan.onBreak) {
+        return res.json({
+          ok: true,
+          onBreak: true,
+          breakDeadline: plan.breakDeadline,
+          breakSeconds: plan.breakSeconds,
+          qIndex: plan.qIndex,
+          qTotal: plan.order.length,
+          question: null,
+          qDeadline: plan.qDeadline,
+          secondsPerQuestion: secs,
+          zeroed: !!attempt.zeroed,
+          exits: Number(attempt.exits) || 0,
+          maxExits: MAX_EXITS,
+          serverNow: now,
+        });
       }
+      return res.json({
+        ok: true,
+        onBreak: false,
+        qIndex: plan.qIndex,
+        qTotal: plan.order.length,
+        question: publicQuestion(exam, plan.order[plan.qIndex]),
+        qDeadline: plan.qDeadline,
+        secondsPerQuestion: secs,
+        zeroed: !!attempt.zeroed,
+        exits: Number(attempt.exits) || 0,
+        maxExits: MAX_EXITS,
+        serverNow: now,
+      });
     }
 
     const nextIndex = plan.qIndex + 1;
@@ -1072,13 +1312,44 @@ router.post('/api/midterm/advance', async (req, res) => {
       return res.json({ ok: true, done: true, ...r });
     }
 
+    if (plan.breakEvery > 0 && plan.breakSeconds > 0 && nextIndex % plan.breakEvery === 0) {
+      const breakDeadline = now + plan.breakSeconds * 1000;
+      const qStartedAt = breakDeadline;
+      const qDeadline = breakDeadline + secs * 1000;
+      await fb.update(`midterm_attempts/${id}/${token}`, {
+        answers,
+        qIndex: nextIndex,
+        onBreak: true,
+        breakDeadline,
+        qStartedAt,
+        qDeadline,
+        savedAt: now,
+      });
+      return res.json({
+        ok: true,
+        onBreak: true,
+        breakDeadline,
+        breakSeconds: plan.breakSeconds,
+        qIndex: nextIndex,
+        qTotal: plan.order.length,
+        question: null,
+        qDeadline,
+        secondsPerQuestion: secs,
+        zeroed: !!attempt.zeroed,
+        exits: Number(attempt.exits) || 0,
+        maxExits: MAX_EXITS,
+        serverNow: now,
+      });
+    }
+
     const qStartedAt = now;
     const qDeadline = now + secs * 1000;
     await fb.update(`midterm_attempts/${id}/${token}`, {
-      answers, qIndex: nextIndex, qStartedAt, qDeadline, savedAt: now,
+      answers, qIndex: nextIndex, onBreak: false, breakDeadline: 0, qStartedAt, qDeadline, savedAt: now,
     });
     return res.json({
       ok: true,
+      onBreak: false,
       qIndex: nextIndex,
       qTotal: plan.order.length,
       question: publicQuestion(exam, plan.order[nextIndex]),
@@ -1091,6 +1362,66 @@ router.post('/api/midterm/advance', async (req, res) => {
     });
   } catch (err) {
     console.error('[MIDTERM] advance error:', err);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+});
+
+// ── POST /api/midterm/resume-break — mini-tanaffusni yakunlab keyingi blokni ochish ──
+router.post('/api/midterm/resume-break', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = clean(body.id, 120);
+    const token = clean(body.token, 64);
+    const loaded = id && /^[a-f0-9]{32}$/.test(token) ? await loadAttempt(id, token) : null;
+    if (!loaded) return res.status(404).json({ ok: false, error: 'not_found' });
+    const { mid, attempt } = loaded;
+    if (attempt.submitted) {
+      return res.json({
+        ok: true, done: true, submitted: true,
+        disqualified: !!attempt.disqualified, zeroed: !!attempt.zeroed,
+        percent: Number(attempt.percent) || 0, correct: Number(attempt.correct) || 0, total: Number(attempt.total) || 0,
+      });
+    }
+    if (attempt.disqualified) return res.status(409).json({ ok: false, error: 'disqualified' });
+    if (!attempt.startedAt) return res.status(409).json({ ok: false, error: 'not_started' });
+    if (mid.status !== 'open') return res.status(410).json({ ok: false, error: 'closed' });
+
+    const loadedExam = await loadExam(mid);
+    if (!loadedExam) return res.status(404).json({ ok: false, error: 'not_found' });
+    const exam = loadedExam.exam;
+    const secs = clampSecPerQ(attempt.secondsPerQuestion || mid.secondsPerQuestion || 60);
+    const now = Date.now();
+    const plan = reconcilePlan(attempt, exam, secs, now, mid);
+    if (plan.finished) {
+      const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
+      return res.json({ ok: true, done: true, ...r });
+    }
+    const qStartedAt = plan.onBreak ? now : plan.qStartedAt;
+    const qDeadline = plan.onBreak ? (now + secs * 1000) : plan.qDeadline;
+    await fb.update(`midterm_attempts/${id}/${token}`, {
+      qOrder: plan.order,
+      qIndex: plan.qIndex,
+      onBreak: false,
+      breakDeadline: 0,
+      qStartedAt,
+      qDeadline,
+      secondsPerQuestion: secs,
+    });
+    return res.json({
+      ok: true,
+      onBreak: false,
+      qIndex: plan.qIndex,
+      qTotal: plan.order.length,
+      question: publicQuestion(exam, plan.order[plan.qIndex]),
+      qDeadline,
+      secondsPerQuestion: secs,
+      zeroed: !!attempt.zeroed,
+      exits: Number(attempt.exits) || 0,
+      maxExits: MAX_EXITS,
+      serverNow: now,
+    });
+  } catch (err) {
+    console.error('[MIDTERM] resume-break error:', err);
     return res.status(500).json({ ok: false, error: 'server' });
   }
 });
@@ -1114,15 +1445,16 @@ router.post('/api/midterm/answer', async (req, res) => {
     const exam = loadedExam.exam;
     const secs = clampSecPerQ(attempt.secondsPerQuestion || mid.secondsPerQuestion || 60);
     const now = Date.now();
-    const plan = reconcilePlan(attempt, exam, secs, now);
+    const plan = reconcilePlan(attempt, exam, secs, now, mid);
     if (plan.changed) {
-      await fb.update(`midterm_attempts/${id}/${token}`, {
-        qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
-      });
+      await fb.update(`midterm_attempts/${id}/${token}`, planUpdateFields(plan, secs));
     }
     if (plan.finished) {
       const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
       return res.json({ ok: true, done: true, ...r });
+    }
+    if (plan.onBreak) {
+      return res.status(409).json({ ok: false, error: 'on_break', onBreak: true, breakDeadline: plan.breakDeadline, qIndex: plan.qIndex });
     }
 
     // Eski format (barcha javoblar bir yo'la) — faqat tanlangan savollar doirasida.
@@ -1286,14 +1618,14 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
     }
     const secs = clampSecPerQ(mid.secondsPerQuestion || (Number(mid.minutesPerQuestion) || 1) * 60);
     const plannedCount = Math.max(1, Math.min(Number(mid.questionCount) || exam.length, exam.length, MAX_QUESTIONS_PER_ATTEMPT));
+    const breakEvery = clampBreakEvery(attempt.breakEvery ?? mid.breakEvery);
+    const breakSeconds = clampBreakSeconds(attempt.breakSeconds ?? mid.breakSeconds, breakEvery);
 
     if (attempt.startedAt) {
       const now = Date.now();
-      const plan = reconcilePlan(attempt, exam, secs, now);
+      const plan = reconcilePlan(attempt, exam, secs, now, mid);
       if (plan.changed) {
-        await fb.update(`midterm_attempts/${id}/${token}`, {
-          qOrder: plan.order, qIndex: plan.qIndex, qStartedAt: plan.qStartedAt, qDeadline: plan.qDeadline, secondsPerQuestion: secs,
-        });
+        await fb.update(`midterm_attempts/${id}/${token}`, planUpdateFields(plan, secs));
       }
       if (plan.finished) {
         const r = await finalizeAttempt(id, token, mid, { ...attempt, qOrder: plan.order });
@@ -1305,6 +1637,10 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
           current: null,
           qIndex: plan.order.length,
           qTotal: plan.order.length,
+          onBreak: false,
+          breakDeadline: 0,
+          breakEvery,
+          breakSeconds,
           done: true,
           disqualified: !!r.disqualified,
           zeroed: !!r.zeroed,
@@ -1321,10 +1657,14 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
         mid,
         midtermId: id,
         attempt,
-        current: publicQuestion(exam, plan.order[plan.qIndex]),
+        current: plan.onBreak ? null : publicQuestion(exam, plan.order[plan.qIndex]),
         qIndex: plan.qIndex,
         qTotal: plan.order.length,
-        qDeadline: plan.qDeadline,
+        qDeadline: plan.onBreak ? plan.breakDeadline : plan.qDeadline,
+        onBreak: plan.onBreak,
+        breakDeadline: plan.breakDeadline,
+        breakEvery,
+        breakSeconds,
         secondsPerQuestion: secs,
         done: false,
         disqualified: !!attempt.disqualified,
@@ -1332,7 +1672,7 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
         started: true,
         exits: Number(attempt.exits) || 0,
         maxExits: MAX_EXITS,
-        durationMin: Number(mid.durationMin) || 45,
+        durationMin: Number(mid.durationMin) || 80,
         deadline: attemptDeadline(mid, attempt),
         result: null,
         closesAt: mid.closesAt || 0,
@@ -1349,6 +1689,10 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
       qIndex: 0,
       qTotal: plannedCount,
       qDeadline: 0,
+      onBreak: false,
+      breakDeadline: 0,
+      breakEvery,
+      breakSeconds,
       questionCount: plannedCount,
       secondsPerQuestion: secs,
       done: false,
@@ -1357,7 +1701,7 @@ router.get('/midterm/exam/:id/:token', async (req, res) => {
       started: false,
       exits: Number(attempt.exits) || 0,
       maxExits: MAX_EXITS,
-      durationMin: Number(mid.durationMin) || 45,
+      durationMin: Number(mid.durationMin) || 80,
       deadline: 0,
       result: null,
       closesAt: mid.closesAt || 0,

@@ -33,6 +33,13 @@
     .mtq-time-pair{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;color:var(--deborah-semantic-color-text-muted);}
     .mtq-time-pair input{width:74px;min-height:38px;text-align:center;}
     .mtq-time-total{margin-left:auto;font-size:.8rem;font-weight:800;color:var(--deborah-semantic-color-action-primary);}
+    .mtq-groups-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
+    .mtq-groups{display:flex;flex-wrap:wrap;gap:8px;}
+    .mtq-gchip{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--deborah-semantic-color-border-default);background:var(--deborah-semantic-color-surface-raised);color:var(--deborah-semantic-color-text-primary);font-size:.82rem;font-weight:700;cursor:pointer;user-select:none;transition:all .14s ease;}
+    .mtq-gchip:hover{border-color:var(--deborah-semantic-color-action-primary);}
+    .mtq-gchip input{accent-color:#a37f3a;width:15px;height:15px;margin:0;cursor:pointer;}
+    .mtq-gchip.active{background:rgba(201,165,101,.18);border-color:var(--deborah-semantic-color-action-primary);}
+    .mtq-para-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;}
     .mtq-inp--pre{border-color:var(--deborah-semantic-color-action-primary);box-shadow:0 0 0 2px var(--deborah-semantic-color-action-primary-soft);}
     .mtq-msg{margin-top:12px;padding:12px 14px;border-radius:11px;font-size:.84rem;font-weight:700;line-height:1.45;display:none;}
     .mtq-msg.show{display:block;}
@@ -60,7 +67,7 @@
     .mtq-empty{padding:26px 18px;text-align:center;font-size:.84rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
     .mtq-modal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(12,9,5,.72);backdrop-filter:blur(6px);}
     .mtq-modal.show{display:flex;}
-    .mtq-modal-box{width:100%;max-width:560px;max-height:85vh;overflow:auto;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;padding:20px;}
+    .mtq-modal-box{width:100%;max-width:680px;max-height:85vh;overflow:auto;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;padding:20px;}
     .mtq-modal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
     .mtq-modal-t{font-family:'Manrope',cursive;font-size:1.02rem;font-weight:800;margin:0;}
     .mtq-close{border:0;background:transparent;color:var(--deborah-semantic-color-text-muted);font-size:1.4rem;line-height:1;cursor:pointer;min-width:40px;min-height:40px;border-radius:10px;}
@@ -116,13 +123,19 @@
                 <% }); %>
               </select>
             </div>
-            <div>
-              <label class="mtq-lbl" for="mtq-group">Guruh</label>
-              <select class="mtq-inp" id="mtq-group">
-                <% groups.forEach(function (g) { %>
-                <option value="<%= g.id %>"><%= g.title %> — <%= g.studentCount %> talaba</option>
+            <div class="full">
+              <div class="mtq-groups-head">
+                <label class="mtq-lbl" style="margin:0">Guruhlar (bitta yoki bir nechta potok guruhlari)</label>
+                <button type="button" class="mtq-tchip" id="mtq-groups-toggle-all">Barchasini tanlash</button>
+              </div>
+              <div class="mtq-groups" id="mtq-groups-box">
+                <% groups.forEach(function (g, idx) { %>
+                <label class="mtq-gchip<%= idx === 0 ? ' active' : '' %>">
+                  <input type="checkbox" class="mtq-gcheck" value="<%= g.id %>"<%= idx === 0 ? ' checked' : '' %>>
+                  <span><%= g.title %> · <%= g.studentCount %> talaba</span>
+                </label>
                 <% }); %>
-              </select>
+              </div>
             </div>
             <div>
               <label class="mtq-lbl" for="mtq-count">Nechta savol beriladi</label>
@@ -130,11 +143,24 @@
             </div>
             <div>
               <label class="mtq-lbl" for="mtq-open-min">Kirish oynasi (daqiqa)</label>
-              <input class="mtq-inp" id="mtq-open-min" type="number" min="15" max="1440" step="5" value="60">
+              <input class="mtq-inp" id="mtq-open-min" type="number" min="15" max="1440" step="5" value="80">
+              <div class="mtq-para-row">
+                <button type="button" class="mtq-tchip" id="mtq-preset-para">⚡ 1 para (80 daqiqa) standarti</button>
+              </div>
             </div>
             <div>
               <label class="mtq-lbl" for="mtq-radius">Hudud radiusi (metr)</label>
               <input class="mtq-inp" id="mtq-radius" type="number" min="30" max="5000" step="10" value="150">
+            </div>
+            <div class="full">
+              <label class="mtq-lbl" for="mtq-break-every">Oraliq mini-tanaffus (uzoq nazorat uchun)</label>
+              <select class="mtq-inp" id="mtq-break-every">
+                <option value="0">Tanaffussiz (uzluksiz)</option>
+                <option value="15">Har 15 savolda · 2 daqiqa nafas rostlash</option>
+                <option value="20">Har 20 savolda · 2 daqiqa nafas rostlash (1 para uchun tavsiya)</option>
+                <option value="25">Har 25 savolda · 2 daqiqa nafas rostlash</option>
+                <option value="30">Har 30 savolda · 2 daqiqa nafas rostlash</option>
+              </select>
             </div>
             <div class="full">
               <span class="mtq-lbl">Har savolga beriladigan vaqt</span>
@@ -167,7 +193,7 @@
             </div>
           </div>
 
-          <div class="mtq-hint">Auditoriyada turing va «Joriy joylashuvimni olish»ni bosing — markaz shu nuqta bo'ladi. Talaba faqat shu radius ichidan kira oladi.</div>
+          <div class="mtq-hint">Auditoriyada turing va «Joriy joylashuvimni olish»ni bosing — markaz shu nuqta bo'ladi. Savollar bankdan eng kam tushganlari bo'yicha teng taqsimlanadi, variantlar (A-D) aralashtirilmaydi.</div>
 
           <div class="mtq-actions">
             <button type="button" class="mtq-btn" id="mtq-loc"><%- icon('target', 14) %> Joriy joylashuvimni olish</button>
@@ -213,6 +239,9 @@
               <div class="mtq-row-meta">
                 <span><%- icon('users', 12) %> <%= m.groupTitle %></span>
                 <span><%- icon('target', 12) %> <%= m.radiusM %> m</span>
+                <% if (Number(m.breakEvery) > 0) { %>
+                  <span>☕ Har <%= m.breakEvery %> savolda tanaffus</span>
+                <% } %>
                 <% if (isDraft) { %>
                   <span><%- icon('clock', 12) %> Oyna: <%= m.durationMin || 60 %> daqiqa (faollashtirilganda boshlanadi)</span>
                 <% } else { %>
@@ -262,11 +291,41 @@
       var latEl = document.getElementById('mtq-lat');
       var lngEl = document.getElementById('mtq-lng');
       var countEl = document.getElementById('mtq-count');
+      var openMinEl = document.getElementById('mtq-open-min');
+      var breakEveryEl = document.getElementById('mtq-break-every');
+      var paraPresetBtn = document.getElementById('mtq-preset-para');
+      var groupsToggleAllBtn = document.getElementById('mtq-groups-toggle-all');
+      var testSelEl = document.getElementById('mtq-test');
       var minEl = document.getElementById('mtq-perq-min');
       var secEl = document.getElementById('mtq-perq-sec');
       var perqHidden = document.getElementById('mtq-perq');
       var secHidden = document.getElementById('mtq-sec-perq');
       var totalEl = document.getElementById('mtq-time-total');
+
+      function syncGroupChips() {
+        var checks = document.querySelectorAll('.mtq-gcheck');
+        var allChecked = checks.length > 0;
+        checks.forEach(function (ch) {
+          var lbl = ch.closest('.mtq-gchip');
+          if (lbl) lbl.classList.toggle('active', !!ch.checked);
+          if (!ch.checked) allChecked = false;
+        });
+        if (groupsToggleAllBtn) {
+          groupsToggleAllBtn.textContent = allChecked ? 'Barchasini yechish' : 'Barchasini tanlash';
+        }
+      }
+      document.querySelectorAll('.mtq-gcheck').forEach(function (ch) {
+        ch.addEventListener('change', syncGroupChips);
+      });
+      if (groupsToggleAllBtn) {
+        groupsToggleAllBtn.addEventListener('click', function () {
+          var checks = document.querySelectorAll('.mtq-gcheck');
+          var anyUnchecked = Array.prototype.some.call(checks, function (ch) { return !ch.checked; });
+          checks.forEach(function (ch) { ch.checked = anyUnchecked; });
+          syncGroupChips();
+        });
+      }
+      syncGroupChips();
 
       function fmtDur(totalSec) {
         var mm = Math.floor(totalSec / 60);
@@ -287,7 +346,13 @@
         });
         if (totalEl) {
           var qCnt = Math.max(1, Number(countEl && countEl.value) || 10);
-          totalEl.textContent = 'Jami: ' + qCnt + ' savol × ' + fmtDur(s) + ' = ' + fmtDur(qCnt * s);
+          var bEvery = Number(breakEveryEl && breakEveryEl.value) || 0;
+          var nBreaks = (bEvery > 0 && qCnt > bEvery) ? Math.floor((qCnt - 1) / bEvery) : 0;
+          if (nBreaks > 0) {
+            totalEl.textContent = 'Jami: ' + qCnt + ' savol × ' + fmtDur(s) + ' + ' + nBreaks + ' tanaffus (' + (nBreaks * 2) + ' daq) = ' + fmtDur(qCnt * s + nBreaks * 120);
+          } else {
+            totalEl.textContent = 'Jami: ' + qCnt + ' savol × ' + fmtDur(s) + ' = ' + fmtDur(qCnt * s);
+          }
         }
       }
 
@@ -308,6 +373,22 @@
       if (countEl) countEl.addEventListener('input', function () {
         syncQuestionTime(Number(secHidden && secHidden.value) || 60);
       });
+      if (breakEveryEl) breakEveryEl.addEventListener('change', function () {
+        syncQuestionTime(Number(secHidden && secHidden.value) || 60);
+      });
+      if (paraPresetBtn) {
+        paraPresetBtn.addEventListener('click', function () {
+          if (openMinEl) openMinEl.value = '80';
+          if (countEl && Number(countEl.value) <= 10) {
+            var optTxt = (testSelEl && testSelEl.options[testSelEl.selectedIndex]) ? testSelEl.options[testSelEl.selectedIndex].textContent : '';
+            var m = optTxt.match(/\((\d+)\s+savol\)/i);
+            var maxBank = m ? Number(m[1]) : 50;
+            countEl.value = String(Math.max(10, Math.min(50, maxBank || 50)));
+          }
+          if (breakEveryEl && Number(breakEveryEl.value) === 0) breakEveryEl.value = '20';
+          syncQuestionTime(Number(secHidden && secHidden.value) || 60);
+        });
+      }
       syncQuestionTime(60);
 
       <% if (preselectTest) { %>
@@ -368,23 +449,32 @@
             say('err', 'Avval hudud markazini belgilang — «Joriy joylashuvimni olish»ni bosing.');
             return;
           }
+          var selectedGroupIds = Array.prototype.slice.call(document.querySelectorAll('.mtq-gcheck:checked')).map(function (c) { return c.value; });
+          if (!selectedGroupIds.length) {
+            say('err', 'Kamida bitta guruhni tanlang.');
+            return;
+          }
           var btn = document.getElementById('mtq-create');
           var old = btn.innerHTML;
           btn.disabled = true;
           btn.textContent = 'Yaratilmoqda…';
           try {
             var perSec = Math.max(15, Math.min(1800, Number(secHidden && secHidden.value) || 60));
+            var bEveryVal = Number(breakEveryEl && breakEveryEl.value) || 0;
             var res = await fetch('/user/api/midterm/create', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
               body: JSON.stringify({
                 title: document.getElementById('mtq-title').value.trim(),
                 testKey: document.getElementById('mtq-test').value,
-                groupId: document.getElementById('mtq-group').value,
+                groupId: selectedGroupIds[0],
+                groupIds: selectedGroupIds,
                 questionCount: Number(document.getElementById('mtq-count').value) || 10,
                 secondsPerQuestion: perSec,
                 minutesPerQuestion: +(perSec / 60).toFixed(4),
-                openMinutes: Number(document.getElementById('mtq-open-min').value) || 60,
+                breakEvery: bEveryVal,
+                breakSeconds: bEveryVal > 0 ? 120 : 0,
+                openMinutes: Number(document.getElementById('mtq-open-min').value) || 80,
                 radiusM: Number(document.getElementById('mtq-radius').value) || 150,
                 lat: lat,
                 lng: lng
@@ -457,8 +547,97 @@
           .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       }
 
+      var currentResultsData = null;
+      var currentResultsGroup = 'all';
+
+      function renderResultsModal(j, groupFilter) {
+        var body = document.getElementById('mtq-modal-body');
+        if (!body || !j) return;
+        var groups = Array.isArray(j.groups) ? j.groups : [];
+        var multi = groups.length > 1;
+        var gf = groupFilter || 'all';
+        var allAttempts = Array.isArray(j.attempts) ? j.attempts : [];
+        var attempts = gf === 'all' ? allAttempts : allAttempts.filter(function (a) { return a.groupId === gf; });
+        var allBoard = Array.isArray(j.scoreboard) ? j.scoreboard : [];
+        var board = gf === 'all'
+          ? allBoard
+          : allBoard.filter(function (s) { return s.groupId === gf; }).map(function (s, idx) {
+              return { rank: idx + 1, studentId: s.studentId, name: s.name, groupId: s.groupId, groupTitle: s.groupTitle, correct: s.correct, total: s.total, percent: s.percent };
+            });
+
+        var html = '';
+        if (multi) {
+          html += '<div class="mtq-time-chips" style="margin-bottom:12px">';
+          html += '<button type="button" class="mtq-tchip' + (gf === 'all' ? ' active' : '') + '" data-res-group="all">Barchasi (' + allAttempts.length + ')</button>';
+          groups.forEach(function (g) {
+            var cnt = allAttempts.filter(function (a) { return a.groupId === g.id; }).length;
+            html += '<button type="button" class="mtq-tchip' + (gf === g.id ? ' active' : '') + '" data-res-group="' + esc(g.id) + '">' + esc(g.title) + ' (' + cnt + ')</button>';
+          });
+          html += '</div>';
+        }
+
+        var closed = attempts.filter(function (a) { return a.submitted; });
+        var counted = closed.filter(function (a) { return !a.disqualified && !a.zeroed && a.percent !== null; });
+        var avg = counted.length ? Math.round(counted.reduce(function (sum, a) { return sum + (Number(a.percent) || 0); }, 0) / counted.length) : null;
+        html += '<div style="margin-bottom:10px;font-size:.82rem;font-weight:700;color:var(--deborah-semantic-color-text-muted)">Kirganlar: ' + attempts.length + ' · Topshirganlar: ' + closed.length + (avg !== null ? ' · O\'rtacha: ' + avg + '%' : '') + '</div>';
+
+        if (!attempts.length) {
+          html += '<div class="mtq-empty">Bu guruhdan hali hech kim kirmagan.</div>';
+        } else {
+          html += '<table class="mtq-table"><thead><tr><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Holat</th><th>Ball</th><th>Foiz</th><th>Masofa</th><th>Vaqt</th></tr></thead><tbody>';
+          attempts.forEach(function (a) {
+            var isBad = !!a.disqualified || !!a.zeroed;
+            var pct = a.percent === null ? '—' : (a.percent + '%');
+            var ballTxt = (a.correct !== null && a.total !== null) ? (a.correct + ' / ' + a.total) : (a.total ? ('0 / ' + a.total) : '—');
+            if (a.percent === null && !isBad) ballTxt = '—';
+            var cls = (a.percent === null && !isBad) ? '' : ((a.percent >= 60 && !isBad) ? 'mtq-pct--ok' : 'mtq-pct--bad');
+            var statusTxt = a.disqualified
+              ? ('Diskvalifikatsiya (' + (a.exits || 3) + '/' + (a.maxExits || 3) + ')')
+              : (a.zeroed
+                ? ('Chiqib ketgan (' + (a.exits || 1) + '/' + (a.maxExits || 3) + ')')
+                : (a.submitted
+                  ? 'Topshirgan'
+                  : 'Ishlamoqda'));
+            html += '<tr><td>' + esc(a.name) + '</td>' +
+              (multi ? '<td>' + esc(a.groupTitle || '—') + '</td>' : '') +
+              '<td>' + esc(statusTxt) + '</td>' +
+              '<td class="mtq-pct">' + esc(ballTxt) + '</td>' +
+              '<td class="mtq-pct ' + cls + '">' + esc(pct) + '</td>' +
+              '<td>' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +
+              '<td>' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+
+        if (board.length) {
+          html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">📊 Natijalar reytingi (Ballar)</div>';
+          html += '<table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Ball</th><th>Foiz</th></tr></thead><tbody>';
+          board.forEach(function (s) {
+            html += '<tr><td>' + esc(s.rank) + '</td><td>' + esc(s.name) + '</td>' + (multi ? '<td>' + esc(s.groupTitle || '—') + '</td>' : '') + '<td class="mtq-pct mtq-pct--ok">' + Number(s.correct) + ' / ' + Number(s.total) + '</td><td>' + Number(s.percent) + '%</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+
+        if (j.feedback && j.feedback.length) {
+          html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">Fikr-mulohaza (' + j.feedback.length + ')</div>';
+          j.feedback.forEach(function (f) {
+            html += '<div style="border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
+              '<div style="font-size:.8rem;font-weight:800">' + esc(f.name || 'Anonim') + ' · ' + '★'.repeat(Math.max(0, Math.min(5, Number(f.rating) || 0))) + '</div>' +
+              '<div style="font-size:.8rem;line-height:1.5;margin-top:4px">' + esc(f.comment || '—') + '</div></div>';
+          });
+        }
+
+        body.innerHTML = html;
+      }
+
       // Faollashtirish / Natijalar / yopish / o'chirish — CSP-safe delegate
       document.addEventListener('click', async function (e) {
+        var resTab = e.target.closest('[data-res-group]');
+        if (resTab && currentResultsData) {
+          currentResultsGroup = resTab.getAttribute('data-res-group') || 'all';
+          renderResultsModal(currentResultsData, currentResultsGroup);
+          return;
+        }
         var actBtn = e.target.closest('[data-activate]');
         if (actBtn) {
           var aid = actBtn.getAttribute('data-activate');
@@ -495,47 +674,9 @@
             var j = await r.json().catch(function () { return {}; });
             if (!j.ok) { body.innerHTML = '<div class="mtq-empty">Yuklab bo\'lmadi</div>'; return; }
             if (!j.attempts.length) { body.innerHTML = '<div class="mtq-empty">Hali hech kim kirmagan.</div>'; return; }
-            var html = '<table class="mtq-table"><thead><tr><th>Talaba</th><th>Holat</th><th>Ball</th><th>Foiz</th><th>Masofa</th><th>Vaqt</th></tr></thead><tbody>';
-            j.attempts.forEach(function (a) {
-              var isBad = !!a.disqualified || !!a.zeroed;
-              var pct = a.percent === null ? '—' : (a.percent + '%');
-              var ballTxt = (a.correct !== null && a.total !== null) ? (a.correct + ' / ' + a.total) : (a.total ? ('0 / ' + a.total) : '—');
-              if (a.percent === null && !isBad) ballTxt = '—';
-              var cls = (a.percent === null && !isBad) ? '' : ((a.percent >= 60 && !isBad) ? 'mtq-pct--ok' : 'mtq-pct--bad');
-              var statusTxt = a.disqualified
-                ? ('Diskvalifikatsiya (' + (a.exits || 3) + '/' + (a.maxExits || 3) + ')')
-                : (a.zeroed
-                  ? ('Chiqib ketgan (' + (a.exits || 1) + '/' + (a.maxExits || 3) + ')')
-                  : (a.submitted
-                    ? 'Topshirgan'
-                    : 'Ishlamoqda'));
-              html += '<tr><td>' + esc(a.name) + '</td><td>' + esc(statusTxt) + '</td>' +
-                '<td class="mtq-pct">' + esc(ballTxt) + '</td>' +
-                '<td class="mtq-pct ' + cls + '">' + esc(pct) + '</td>' +
-                '<td>' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +
-                '<td>' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td></tr>';
-            });
-            html += '</tbody></table>';
-
-            if (j.scoreboard && j.scoreboard.length) {
-              html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">📊 Natijalar reytingi (Ballar)</div>';
-              html += '<table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th><th>Ball</th><th>Foiz</th></tr></thead><tbody>';
-              j.scoreboard.forEach(function (s) {
-                html += '<tr><td>' + esc(s.rank) + '</td><td>' + esc(s.name) + '</td><td class="mtq-pct mtq-pct--ok">' + Number(s.correct) + ' / ' + Number(s.total) + '</td><td>' + Number(s.percent) + '%</td></tr>';
-              });
-              html += '</tbody></table>';
-            }
-
-            if (j.feedback && j.feedback.length) {
-              html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">Fikr-mulohaza (' + j.feedback.length + ')</div>';
-              j.feedback.forEach(function (f) {
-                html += '<div style="border:1px solid var(--deborah-semantic-color-border-default);border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
-                  '<div style="font-size:.8rem;font-weight:800">' + esc(f.name || 'Anonim') + ' · ' + '★'.repeat(Math.max(0, Math.min(5, Number(f.rating) || 0))) + '</div>' +
-                  '<div style="font-size:.8rem;line-height:1.5;margin-top:4px">' + esc(f.comment || '—') + '</div></div>';
-              });
-            }
-
-            body.innerHTML = html;
+            currentResultsData = j;
+            currentResultsGroup = 'all';
+            renderResultsModal(j, 'all');
           } catch (err) {
             body.innerHTML = '<div class="mtq-empty">Tarmoq xatosi</div>';
           }

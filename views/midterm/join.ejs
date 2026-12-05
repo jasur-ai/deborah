@@ -4,7 +4,7 @@
   <%- include('../partials/head') %>
   <style>
     body{background:var(--deborah-semantic-color-surface-default);min-height:100vh;}
-    body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 55% 40% at 15% 15%,rgba(37,99,235,.10) 0%,transparent 65%),radial-gradient(ellipse 45% 35% at 85% 80%,rgba(201,165,101,.12) 0%,transparent 65%);}
+    body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 55% 40% at 15% 15%,rgba(201,165,101,.12) 0%,transparent 65%),radial-gradient(ellipse 45% 35% at 85% 80%,rgba(163,127,58,.10) 0%,transparent 65%);}
     .mt-nav{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--deborah-semantic-color-border-default);background:var(--bg-overlay);backdrop-filter:blur(14px);}
     .mt-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-family:'Manrope',cursive;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
     .mt-brand img{height:30px;width:auto;}
@@ -22,12 +22,13 @@
     #mt-code{text-transform:uppercase;letter-spacing:.22em;font-family:ui-monospace,'Cascadia Mono',monospace;font-size:1.15rem;}
     .mt-hint{display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:.78rem;line-height:1.5;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
     .mt-hint svg{flex:0 0 auto;margin-top:1px;}
-    .mt-btn{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--deborah-semantic-color-action-primary),#3b82f6);color:#fff;font-family:inherit;font-size:.95rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:opacity .2s,transform .15s;}
+    .mt-btn{width:100%;min-height:52px;margin-top:18px;border:1px solid rgba(201,165,101,.55);border-radius:12px;background:linear-gradient(135deg,#d9b465 0%,#c9a565 55%,#a37f3a 100%);color:#1a1305;font-family:inherit;font-size:.95rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:opacity .2s,transform .15s,filter .15s;box-shadow:0 4px 14px rgba(10,8,4,.22);}
+    .mt-btn:hover{filter:brightness(1.06);}
     .mt-btn:active{transform:scale(.99);}
     .mt-btn[disabled]{opacity:.6;cursor:progress;}
     .mt-status{margin-top:14px;padding:12px 14px;border-radius:12px;font-size:.84rem;font-weight:700;line-height:1.45;display:none;}
     .mt-status.show{display:block;}
-    .mt-status.info{background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.28);color:var(--deborah-semantic-color-text-primary);}
+    .mt-status.info{background:rgba(201,165,101,.14);border:1px solid rgba(201,165,101,.38);color:var(--deborah-semantic-color-text-primary);}
     .mt-status.err{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#b91c1c;}
     .mt-status.ok{background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.3);color:#15803d;}
     html[data-theme="dark"] .mt-status.err{color:#f87171;}
@@ -56,6 +57,12 @@
         <label class="mt-label" for="mt-name">Ism va familiya</label>
         <input class="mt-inp" id="mt-name" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Ali Valiyev" value="<%= prefillName || '' %>" required aria-required="true">
       </div>
+      <div class="mt-field" id="mt-group-field" hidden>
+        <label class="mt-label" for="mt-group-sel">Guruhingizni tanlang</label>
+        <select class="mt-inp" id="mt-group-sel">
+          <option value="">— Guruhingizni tanlang —</option>
+        </select>
+      </div>
 
       <div class="mt-hint">
         <%- icon('shieldCheck', 15) %>
@@ -76,7 +83,16 @@
       var btn = document.getElementById('mt-go');
       var codeEl = document.getElementById('mt-code');
       var nameEl = document.getElementById('mt-name');
+      var groupField = document.getElementById('mt-group-field');
+      var groupSel = document.getElementById('mt-group-sel');
       var csrf = window.__CSRF_TOKEN || '';
+
+      function resetGroupPicker() {
+        if (groupField) groupField.hidden = true;
+        if (groupSel) groupSel.innerHTML = '<option value="">— Guruhingizni tanlang —</option>';
+      }
+      if (codeEl) codeEl.addEventListener('input', resetGroupPicker);
+      if (nameEl) nameEl.addEventListener('input', resetGroupPicker);
 
       function say(kind, text) {
         statusEl.className = 'mt-status show ' + kind;
@@ -106,6 +122,12 @@
         var name = (nameEl.value || '').trim();
         if (!code) { say('err', 'Nazorat kodini kiriting'); codeEl.focus(); return; }
         if (name.length < 3) { say('err', 'Ism va familiyani to\'liq kiriting'); nameEl.focus(); return; }
+        var pickedGroupId = (!groupField.hidden && groupSel && groupSel.value) ? groupSel.value : '';
+        if (!groupField.hidden && !pickedGroupId) {
+          say('err', 'Ro\'yxatdan o\'z guruhingizni tanlang');
+          if (groupSel) groupSel.focus();
+          return;
+        }
 
         btn.disabled = true;
         say('info', 'Joylashuv aniqlanmoqda…');
@@ -117,7 +139,7 @@
               method: 'POST',
               credentials: 'same-origin',
               headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-              body: JSON.stringify({ code: code, name: name, lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy })
+              body: JSON.stringify({ code: code, name: name, groupId: pickedGroupId, lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy })
             });
             var json = await res.json().catch(function () { return {}; });
             if (res.status === 403 && !retried && (!json || /csrf/i.test(String(json.error || '')))) {
@@ -139,6 +161,19 @@
           if (res.ok && json.ok) {
             say('ok', 'Tasdiqlandi (' + json.distance + ' m). Imtihon ochilmoqda…');
             window.location.href = json.url;
+            return;
+          }
+          if (res.status === 409 && json && json.error === 'ambiguous_group' && Array.isArray(json.groups) && groupField && groupSel) {
+            groupSel.innerHTML = '<option value="">— Guruhingizni tanlang —</option>';
+            json.groups.forEach(function (g) {
+              var opt = document.createElement('option');
+              opt.value = g.id;
+              opt.textContent = g.title || g.id;
+              groupSel.appendChild(opt);
+            });
+            groupField.hidden = false;
+            groupSel.focus();
+            say('info', json.message || 'Bir nechta guruhda topildi — guruhingizni tanlab qayta bosing');
             return;
           }
           say('err', json.message || 'Kirish rad etildi');

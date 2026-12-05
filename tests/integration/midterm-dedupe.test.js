@@ -488,4 +488,200 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     const panelOk = await stuAgent.get('/user/panel');
     expect(panelOk.status).toBe(200);
   });
+
+  it('Multi-group (Potok) midterm, 1 para (80 min), homonym disambiguation, balanced zero-overlap bank & block mini-breaks', async () => {
+    const uniq = Date.now() % 100000;
+    const tName = `potok_teach_${uniq}`;
+    const tKey = safeKey(tName);
+    await fb.set(`users/${tKey}`, {
+      username: tName,
+      email: `${tName}@test.uz`,
+      email_verified: true,
+      password: await hashPassword('TeachPass2026!'),
+      created_at: Date.now(),
+      role: 'teacher',
+      role_version: 1,
+    });
+
+    // 8 savollik bank (A-D tartib saqlanishi kerak: aralashtirishsiz!)
+    const bank8 = Array.from({ length: 8 }, (_, idx) => ({
+      text: `Savol #${idx + 1}`,
+      type: 'single_choice',
+      options: [`OptA-${idx + 1}`, `OptB-${idx + 1}`, `OptC-${idx + 1}`, `OptD-${idx + 1}`],
+      correct: 0,
+    }));
+    await fb.set(`users/${tKey}/tests/tpotok`, {
+      name: 'Potok Bank 8',
+      created_at: Date.now(),
+      questions: bank8,
+    });
+
+    const g81 = `g95_${uniq}`;
+    const g82 = `g96_${uniq}`;
+    await fb.set(`groups/${g81}`, { title: '95-KI', teacherId: tKey, studentCount: 2, created_at: Date.now() });
+    await fb.set(`groups/${g82}`, { title: '96-KI', teacherId: tKey, studentCount: 2, created_at: Date.now() });
+    await fb.set(`students/st_malika_${uniq}`, { ism: 'Malika', familiya: 'Usmonova', group_id: g82, guruh: '96-KI', created_at: Date.now() });
+    await fb.set(`students/st_jasur1_${uniq}`, { ism: 'Jasur', familiya: 'Karimov', group_id: g81, guruh: '95-KI', created_at: Date.now() });
+    await fb.set(`students/st_jasur2_${uniq}`, { ism: 'Jasur', familiya: 'Karimov', group_id: g82, guruh: '96-KI', created_at: Date.now() });
+    await fb.set(`students/st_nodira_${uniq}`, { ism: 'Nodira', familiya: 'Salimova', group_id: g81, guruh: '95-KI', created_at: Date.now() });
+
+    // Teacher login & create multi-group 80-min (1 para) midterm with 4 questions per student (zero overlap across 2 students!)
+    const tAgent = supertest.agent(app);
+    const home = await tAgent.get('/').set('x-forwarded-for', nextIp());
+    await tAgent.post('/user/login')
+      .set('x-forwarded-for', nextIp())
+      .type('form')
+      .send({ _csrf: csrfFrom(home.text), mode: 'login', username: tName, password: 'TeachPass2026!', lang: 'uz' });
+
+    const mtPage = await tAgent.get('/user/midterm');
+    expect(mtPage.status).toBe(200);
+    expect(mtPage.text).toContain('mtq-preset-para');
+    expect(mtPage.text).toContain('mtq-break-every');
+    expect(mtPage.text).toContain('mtq-groups-toggle-all');
+    const tCsrf = csrfFrom(mtPage.text);
+
+    const createPotok = await tAgent.post('/user/api/midterm/create')
+      .set('x-csrf-token', tCsrf)
+      .send({
+        title: 'Potok 81+82 Oraliq',
+        testKey: 'tpotok',
+        groupId: g81,
+        groupIds: [g81, g82],
+        questionCount: 4,
+        secondsPerQuestion: 60,
+        openMinutes: 80,
+        radiusM: 200,
+        lat: 41.311081,
+        lng: 69.240562,
+        activateNow: true,
+      });
+    expect(createPotok.status).toBe(200);
+    const { id: pMidId, code: pCode } = createPotok.body;
+    const pMidDoc = (await fb.get(`midterms/${pMidId}`)).val();
+    expect(pMidDoc.durationMin).toBe(80);
+    expect(pMidDoc.groupIds).toEqual([g81, g82]);
+    expect(pMidDoc.groupTitle).toBe('95-KI, 96-KI');
+
+    // Join Malika (82-II, unique name) -> 200 ok
+    const sAgent = supertest.agent(app);
+    const joinHtml = await sAgent.get(`/midterm?code=${pCode}`).set('x-forwarded-for', nextIp());
+    expect(joinHtml.text).toContain('mt-group-field');
+    expect(joinHtml.text).not.toContain('#3b82f6');
+    const sCsrf = csrfFrom(joinHtml.text);
+
+    const jMalika = await sAgent.post('/api/midterm/join')
+      .set('x-forwarded-for', nextIp())
+      .set('x-csrf-token', sCsrf)
+      .send({ code: pCode, name: 'Malika Usmonova', lat: 41.3111, lng: 69.2406, accuracy: 8 });
+    expect(jMalika.status).toBe(200);
+    const tokMalika = jMalika.body.url.split('/').pop();
+
+    // Join homonym Jasur Karimov without groupId -> 409 ambiguous_group with [81-II, 82-II]
+    const jAmbig = await sAgent.post('/api/midterm/join')
+      .set('x-forwarded-for', nextIp())
+      .set('x-csrf-token', sCsrf)
+      .send({ code: pCode, name: 'Jasur Karimov', lat: 41.3111, lng: 69.2406, accuracy: 8 });
+    expect(jAmbig.status).toBe(409);
+    expect(jAmbig.body.error).toBe('ambiguous_group');
+    expect(jAmbig.body.groups).toHaveLength(2);
+
+    // Re-submit Jasur Karimov with groupId = g81 -> 200 ok
+    const jJasur81 = await sAgent.post('/api/midterm/join')
+      .set('x-forwarded-for', nextIp())
+      .set('x-csrf-token', sCsrf)
+      .send({ code: pCode, name: 'Jasur Karimov', groupId: g81, lat: 41.3111, lng: 69.2406, accuracy: 8 });
+    expect(jJasur81.status).toBe(200);
+    const tokJasur = jJasur81.body.url.split('/').pop();
+
+    // Balanced least-used question allocation across Malika (4 Qs) and Jasur (4 Qs) -> ZERO overlap + authored A-D options!
+    await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: pMidId, token: tokMalika });
+    await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: pMidId, token: tokJasur });
+    const qOrder1 = (await fb.get(`midterm_attempts/${pMidId}/${tokMalika}`)).val().qOrder;
+    const qOrder2 = (await fb.get(`midterm_attempts/${pMidId}/${tokJasur}`)).val().qOrder;
+    expect(qOrder1).toHaveLength(4);
+    expect(qOrder2).toHaveLength(4);
+    expect(qOrder1.filter((x) => qOrder2.includes(x))).toHaveLength(0);
+    expect(new Set([...qOrder1, ...qOrder2]).size).toBe(8);
+
+    const qRes1 = await sAgent.get(`/api/midterm/question?id=${pMidId}&token=${tokJasur}`);
+    expect(qRes1.status).toBe(200);
+    const idxShown = qOrder2[0];
+    expect(qRes1.body.question.options).toEqual([
+      `OptA-${idxShown + 1}`,
+      `OptB-${idxShown + 1}`,
+      `OptC-${idxShown + 1}`,
+      `OptD-${idxShown + 1}`,
+    ]);
+
+    // Check /results returns groups metadata and accurate groupId/groupTitle on each attempt
+    const resPotok = await tAgent.get(`/user/api/midterm/${pMidId}/results`);
+    expect(resPotok.status).toBe(200);
+    expect(resPotok.body.groups).toHaveLength(2);
+    const malikaRow = resPotok.body.attempts.find((a) => a.name === 'Malika Usmonova');
+    const jasurRow = resPotok.body.attempts.find((a) => a.name === 'Jasur Karimov');
+    expect(malikaRow.groupId).toBe(g82);
+    expect(malikaRow.groupTitle).toBe('96-KI');
+    expect(jasurRow.groupId).toBe(g81);
+    expect(jasurRow.groupTitle).toBe('95-KI');
+
+    // Mini-break flow: 6 questions, breakEvery: 5, breakSeconds: 120
+    const createBreak = await tAgent.post('/user/api/midterm/create')
+      .set('x-csrf-token', tCsrf)
+      .send({
+        title: 'Mini-tanaffus Nazorat',
+        testKey: 'tpotok',
+        groupIds: [g81],
+        questionCount: 6,
+        secondsPerQuestion: 60,
+        breakEvery: 5,
+        breakSeconds: 120,
+        openMinutes: 80,
+        radiusM: 200,
+        lat: 41.311081,
+        lng: 69.240562,
+        activateNow: true,
+      });
+    expect(createBreak.status).toBe(200);
+    const { id: bMidId, code: bCode } = createBreak.body;
+    const jNodira = await sAgent.post('/api/midterm/join')
+      .set('x-forwarded-for', nextIp())
+      .set('x-csrf-token', sCsrf)
+      .send({ code: bCode, name: 'Nodira Salimova', lat: 41.3111, lng: 69.2406, accuracy: 8 });
+    expect(jNodira.status).toBe(200);
+    const tokNodira = jNodira.body.url.split('/').pop();
+    await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira });
+
+    // Answer Q1..Q5 (qIndex 0..4) -> after 5th question enters mini-break before Q6
+    for (let qi = 0; qi < 4; qi += 1) {
+      const aStep = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: qi, answer: 0 });
+      expect(aStep.body.onBreak).toBe(false);
+    }
+    const enterBreak = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: 4, answer: 0 });
+    expect(enterBreak.status).toBe(200);
+    expect(enterBreak.body.onBreak).toBe(true);
+    expect(enterBreak.body.question).toBeNull();
+    expect(enterBreak.body.qIndex).toBe(5);
+
+    // GET /api/midterm/question during break must NOT leak Q6
+    const qDuringBreak = await sAgent.get(`/api/midterm/question?id=${bMidId}&token=${tokNodira}`);
+    expect(qDuringBreak.body.onBreak).toBe(true);
+    expect(qDuringBreak.body.question).toBeNull();
+
+    // Exiting browser during break STILL triggers 0% penalty!
+    const exitBreak = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, clientEventId: 'brk_ev_1' });
+    expect(exitBreak.body.zeroed).toBe(true);
+    expect(exitBreak.body.exits).toBe(1);
+
+    // Resuming break opens Q6 (qIndex: 5) and finishing reports percent: 0 (zeroed)
+    const resume = await sAgent.post('/api/midterm/resume-break').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira });
+    expect(resume.status).toBe(200);
+    expect(resume.body.onBreak).toBe(false);
+    expect(resume.body.qIndex).toBe(5);
+    expect(resume.body.question.text).toBeTruthy();
+
+    const finishBreakMid = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: 5, answer: 0 });
+    expect(finishBreakMid.body.done).toBe(true);
+    expect(finishBreakMid.body.zeroed).toBe(true);
+    expect(finishBreakMid.body.percent).toBe(0);
+  });
 });

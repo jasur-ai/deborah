@@ -100,6 +100,9 @@
           %>
           <span class="ml-chip"><%- icon('users', 14) %> <%= _m.groupTitle || 'Guruh' %></span>
           <span class="ml-chip"><%- icon('fileText', 14) %> <%= _m.questionCount || 0 %> savol · <%= _timeLabel %></span>
+          <% if (Number(_m.breakEvery) > 0) { %>
+          <span class="ml-chip">☕ Har <%= _m.breakEvery %> savolda tanaffus</span>
+          <% } %>
           <span class="ml-chip"><%- icon('target', 14) %> GPS <%= _m.radiusM || 150 %> m</span>
         </div>
       </div>
@@ -130,6 +133,8 @@
 
     <!-- O'NG: JONLI ISHTIROKCHILAR VA NATIJALAR -->
     <section class="ml-card">
+      <div class="ml-meta" id="ml-group-tabs" hidden></div>
+
       <div class="ml-kpis">
         <div class="ml-kpi"><b id="kpi-joined">0</b><span>Kirganlar</span></div>
         <div class="ml-kpi"><b id="kpi-working">0</b><span>Ishlayotganlar</span></div>
@@ -166,6 +171,9 @@
       var playersWrap = document.getElementById('ml-players-wrap');
       var bonusWrap = document.getElementById('ml-bonus-wrap');
       var bonusList = document.getElementById('ml-bonus-list');
+      var groupTabsEl = document.getElementById('ml-group-tabs');
+      var selectedGroup = 'all';
+      var lastPayload = null;
 
       function tickClock() {
         if (!clockEl) return;
@@ -261,95 +269,141 @@
         });
       }
 
+      function renderLive(j) {
+        if (!j || !j.ok) return;
+        lastPayload = j;
+        if (j.closesAt) closesAt = Number(j.closesAt) || 0;
+        var openNow = j.status === 'open' && (!closesAt || closesAt > Date.now());
+        if (badgeEl && badgeTxt) {
+          badgeEl.className = 'ml-badge ' + (openNow ? 'ml-badge--open' : (j.status === 'draft' ? 'ml-badge--draft' : 'ml-badge--closed'));
+          badgeTxt.textContent = openNow ? 'Faol (ochiq)' : (j.status === 'draft' ? 'Saqlangan — faollashtirilmagan' : 'Yopilgan');
+        }
+
+        var groups = Array.isArray(j.groups) ? j.groups : [];
+        var multi = groups.length > 1;
+        var allAttempts = Array.isArray(j.attempts) ? j.attempts : [];
+        if (groupTabsEl) {
+          groupTabsEl.textContent = '';
+          if (multi) {
+            groupTabsEl.hidden = false;
+            var allBtn = document.createElement('button');
+            allBtn.type = 'button';
+            allBtn.className = 'ml-btn' + (selectedGroup === 'all' ? ' ml-btn--primary' : '');
+            allBtn.textContent = 'Barchasi (' + allAttempts.length + ')';
+            allBtn.addEventListener('click', function () { selectedGroup = 'all'; renderLive(lastPayload); });
+            groupTabsEl.appendChild(allBtn);
+
+            groups.forEach(function (g) {
+              var cnt = allAttempts.filter(function (a) { return a.groupId === g.id; }).length;
+              var gb = document.createElement('button');
+              gb.type = 'button';
+              gb.className = 'ml-btn' + (selectedGroup === g.id ? ' ml-btn--primary' : '');
+              gb.textContent = (g.title || g.id) + ' (' + cnt + ')';
+              gb.addEventListener('click', function () { selectedGroup = g.id; renderLive(lastPayload); });
+              groupTabsEl.appendChild(gb);
+            });
+          } else {
+            groupTabsEl.hidden = true;
+            selectedGroup = 'all';
+          }
+        }
+
+        var list = selectedGroup === 'all'
+          ? allAttempts
+          : allAttempts.filter(function (a) { return a.groupId === selectedGroup; });
+        var doneCount = list.filter(function (a) { return a.submitted; }).length;
+        var workingCount = Math.max(0, list.length - doneCount);
+        var counted = list.filter(function (a) { return a.submitted && !a.disqualified && !a.zeroed && a.percent !== null; });
+        var avgVal = counted.length
+          ? Math.round(counted.reduce(function (sum, a) { return sum + (Number(a.percent) || 0); }, 0) / counted.length)
+          : null;
+        document.getElementById('kpi-joined').textContent = String(list.length);
+        document.getElementById('kpi-working').textContent = String(workingCount);
+        document.getElementById('kpi-done').textContent = String(doneCount);
+        document.getElementById('kpi-avg').textContent = (hideScores || avgVal === null) ? '•••' : (avgVal + '%');
+
+        playersWrap.textContent = '';
+        if (!list.length) {
+          var emp = document.createElement('div');
+          emp.className = 'ml-empty';
+          emp.textContent = multi && selectedGroup !== 'all'
+            ? 'Tanlangan guruhdan hali hech kim kirmagan.'
+            : 'QR kodni ekranda qoldiring — talabalar telefon kamerasi orqali ulanishi bilan shu yerda ko\'rinadi.';
+          playersWrap.appendChild(emp);
+        } else {
+          var grid = document.createElement('div');
+          grid.className = 'ml-players';
+          list.forEach(function (a) {
+            var isBad = !!a.disqualified || !!a.zeroed;
+            var card = document.createElement('div');
+            card.className = 'ml-player' + (isBad ? ' ml-player--bad' : (a.submitted ? ' ml-player--done' : ''));
+            var left = document.createElement('div');
+            left.style.minWidth = '0';
+            var nm = document.createElement('div');
+            nm.className = 'ml-player-name';
+            nm.textContent = a.name || 'Talaba';
+            var sb = document.createElement('div');
+            sb.className = 'ml-player-sub';
+            var stLabel = a.disqualified
+              ? ('🚫 Diskvalifikatsiya (' + (a.exits || 3) + '/3)')
+              : (a.zeroed
+                ? ('⚠ Chiqib ketgan (' + (a.exits || 1) + '/3) · 0%')
+                : (a.submitted ? '✓ Topshirdi' : '● Ishlamoqda'));
+            sb.textContent = (multi && a.groupTitle ? (a.groupTitle + ' · ') : '') + stLabel + (a.distance != null ? (' · ' + a.distance + ' m') : '');
+            left.appendChild(nm);
+            left.appendChild(sb);
+            card.appendChild(left);
+
+            if (a.submitted || isBad) {
+              var sc = document.createElement('div');
+              sc.className = 'ml-player-score';
+              sc.textContent = hideScores ? (isBad ? '0' : '✓') : (isBad ? '0%' : ((a.correct ?? 0) + '/' + (a.total ?? 0) + ' (' + (a.percent ?? 0) + '%)'));
+              card.appendChild(sc);
+            }
+            grid.appendChild(card);
+          });
+          playersWrap.appendChild(grid);
+        }
+
+        var rawBoard = Array.isArray(j.scoreboard) ? j.scoreboard : [];
+        var board = selectedGroup === 'all'
+          ? rawBoard
+          : rawBoard.filter(function (b) { return b.groupId === selectedGroup; }).map(function (b, idx) {
+              return { rank: idx + 1, name: b.name, groupTitle: b.groupTitle, correct: b.correct, total: b.total, percent: b.percent };
+            });
+        if (!hideScores && board.length) {
+          bonusWrap.hidden = false;
+          bonusList.textContent = '';
+          board.forEach(function (b) {
+            var bc = document.createElement('div');
+            bc.className = 'ml-player ml-player--done';
+            var bl = document.createElement('div');
+            var bn = document.createElement('div');
+            bn.className = 'ml-player-name';
+            bn.textContent = '#' + b.rank + ' ' + b.name;
+            var bs = document.createElement('div');
+            bs.className = 'ml-player-sub';
+            bs.textContent = (multi && b.groupTitle ? (b.groupTitle + ' · ') : '') + b.percent + '% natija';
+            bl.appendChild(bn);
+            bl.appendChild(bs);
+            var bp = document.createElement('div');
+            bp.className = 'ml-player-score';
+            bp.textContent = b.correct + '/' + b.total + ' ball';
+            bc.appendChild(bl);
+            bc.appendChild(bp);
+            bonusList.appendChild(bc);
+          });
+        } else {
+          bonusWrap.hidden = true;
+        }
+      }
+
       async function pollResults() {
         if (document.visibilityState === 'hidden') return;
         try {
           var r = await fetch('/user/api/midterm/' + encodeURIComponent(midId) + '/results', { credentials: 'same-origin', cache: 'no-store' });
           var j = await r.json().catch(function () { return {}; });
-          if (!j || !j.ok) return;
-
-          if (j.closesAt) closesAt = Number(j.closesAt) || 0;
-          var openNow = j.status === 'open' && (!closesAt || closesAt > Date.now());
-          if (badgeEl && badgeTxt) {
-            badgeEl.className = 'ml-badge ' + (openNow ? 'ml-badge--open' : (j.status === 'draft' ? 'ml-badge--draft' : 'ml-badge--closed'));
-            badgeTxt.textContent = openNow ? 'Faol (ochiq)' : (j.status === 'draft' ? 'Saqlangan — faollashtirilmagan' : 'Yopilgan');
-          }
-
-          var list = Array.isArray(j.attempts) ? j.attempts : [];
-          var doneCount = list.filter(function (a) { return a.submitted; }).length;
-          var workingCount = Math.max(0, list.length - doneCount);
-          document.getElementById('kpi-joined').textContent = String(list.length);
-          document.getElementById('kpi-working').textContent = String(workingCount);
-          document.getElementById('kpi-done').textContent = String(doneCount);
-          document.getElementById('kpi-avg').textContent = (hideScores || j.summary.avg === null) ? '•••' : (j.summary.avg + '%');
-
-          playersWrap.textContent = '';
-          if (!list.length) {
-            var emp = document.createElement('div');
-            emp.className = 'ml-empty';
-            emp.textContent = 'QR kodni ekranda qoldiring — talabalar telefon kamerasi orqali ulanishi bilan shu yerda ko\'rinadi.';
-            playersWrap.appendChild(emp);
-          } else {
-            var grid = document.createElement('div');
-            grid.className = 'ml-players';
-            list.forEach(function (a) {
-              var isBad = !!a.disqualified || !!a.zeroed;
-              var card = document.createElement('div');
-              card.className = 'ml-player' + (isBad ? ' ml-player--bad' : (a.submitted ? ' ml-player--done' : ''));
-              var left = document.createElement('div');
-              left.style.minWidth = '0';
-              var nm = document.createElement('div');
-              nm.className = 'ml-player-name';
-              nm.textContent = a.name || 'Talaba';
-              var sb = document.createElement('div');
-              sb.className = 'ml-player-sub';
-              var stLabel = a.disqualified
-                ? ('🚫 Diskvalifikatsiya (' + (a.exits || 3) + '/3)')
-                : (a.zeroed
-                  ? ('⚠ Chiqib ketgan (' + (a.exits || 1) + '/3) · 0%')
-                  : (a.submitted ? '✓ Topshirdi' : '● Ishlamoqda'));
-              sb.textContent = stLabel + (a.distance != null ? (' · ' + a.distance + ' m') : '');
-              left.appendChild(nm);
-              left.appendChild(sb);
-              card.appendChild(left);
-
-              if (a.submitted || isBad) {
-                var sc = document.createElement('div');
-                sc.className = 'ml-player-score';
-                sc.textContent = hideScores ? (isBad ? '0' : '✓') : (isBad ? '0%' : ((a.correct ?? 0) + '/' + (a.total ?? 0) + ' (' + (a.percent ?? 0) + '%)'));
-                card.appendChild(sc);
-              }
-              grid.appendChild(card);
-            });
-            playersWrap.appendChild(grid);
-          }
-
-          var board = Array.isArray(j.scoreboard) ? j.scoreboard : [];
-          if (!hideScores && board.length) {
-            bonusWrap.hidden = false;
-            bonusList.textContent = '';
-            board.forEach(function (b) {
-              var bc = document.createElement('div');
-              bc.className = 'ml-player ml-player--done';
-              var bl = document.createElement('div');
-              var bn = document.createElement('div');
-              bn.className = 'ml-player-name';
-              bn.textContent = '#' + b.rank + ' ' + b.name;
-              var bs = document.createElement('div');
-              bs.className = 'ml-player-sub';
-              bs.textContent = b.percent + '% natija';
-              bl.appendChild(bn);
-              bl.appendChild(bs);
-              var bp = document.createElement('div');
-              bp.className = 'ml-player-score';
-              bp.textContent = b.correct + '/' + b.total + ' ball';
-              bc.appendChild(bl);
-              bc.appendChild(bp);
-              bonusList.appendChild(bc);
-            });
-          } else {
-            bonusWrap.hidden = true;
-          }
+          renderLive(j);
         } catch (_) {}
       }
 
