@@ -112,6 +112,22 @@
     #s-end .lb-list::-webkit-scrollbar{width:4px;}
     #s-end .lb-list::-webkit-scrollbar-thumb{background:rgba(201,165,101,.38);border-radius:4px;}
     #s-end .lb-list::-webkit-scrollbar-track{background:rgba(255,255,255,.04);}
+    .qr-box canvas,.qr-box img{max-width:100%;max-height:100%;width:100%!important;height:100%!important;object-fit:contain;display:block;}
+    .lob-grid{width:100%;max-width:1060px;display:flex;flex-direction:column;align-items:center;}
+    .lob-col-main,.lob-col-qr{width:100%;display:flex;flex-direction:column;align-items:center;}
+    @media(min-width:769px){
+      html,body{height:100dvh;overflow:hidden;}
+      .screen{height:100dvh;min-height:0;overflow:hidden;padding:66px 24px 20px;}
+      .lob-grid{display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,1fr);gap:28px;align-items:center;max-height:calc(100dvh - 96px);}
+      .lob-sub{margin-top:0;}
+      .lob-code{font-size:clamp(2.8rem,6.5vw,5.2rem);margin-bottom:12px;}
+      .qr-box{width:clamp(160px,25vh,210px);height:clamp(160px,25vh,210px);}
+      .qr-wrap{margin-bottom:12px;}
+      .lob-players{max-height:26vh;overflow-y:auto;margin:0;width:100%;}
+      #s-qact{padding:64px 20px 84px;justify-content:center;}
+      #s-lb,#s-end{padding:64px 24px 24px;justify-content:center;}
+      #s-lb .lb-list,#s-end .lb-list{max-height:46vh;overflow-y:auto;margin-bottom:14px;}
+    }
     .spin{width:40px;height:40px;border:3px solid rgba(255,255,255,.08);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;}
     @keyframes sp{to{transform:rotate(360deg)}}
     #loading{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;}
@@ -134,16 +150,22 @@
       <button type="button" class="end-btn" onclick="confirmEnd()">✕ Tugatish</button>
     </div>
   </div>
-  <div class="lob-sub">O'yin kodi</div>
-  <div class="lob-code" id="lob-code">—</div>
-  <div class="qr-wrap">
-    <div class="qr-box" id="qr-canvas"></div>
-    <div class="qr-hint">QR skan qiling</div>
-    <button type="button" class="join-url" id="join-url">Havola nusxalash</button>
+  <div class="lob-grid">
+    <div class="lob-col-main">
+      <div class="lob-sub">O'yin kodi</div>
+      <div class="lob-code" id="lob-code">—</div>
+      <div class="lob-count" id="lob-cnt">0 o'yinchi</div>
+      <button type="button" class="start-btn" id="start-btn" onclick="startGame()">▶ O'yinni Boshlash</button>
+    </div>
+    <div class="lob-col-qr">
+      <div class="qr-wrap">
+        <div class="qr-box" id="qr-canvas"></div>
+        <div class="qr-hint">QR skan qiling</div>
+        <button type="button" class="join-url" id="join-url">Havola nusxalash</button>
+      </div>
+      <div class="lob-players" id="lob-players"></div>
+    </div>
   </div>
-  <div class="lob-count" id="lob-cnt">0 o'yinchi</div>
-  <div class="lob-players" id="lob-players"></div>
-  <button type="button" class="start-btn" id="start-btn" onclick="startGame()">▶ O'yinni Boshlash</button>
 </div>
 
 <div class="screen" id="s-qprev">

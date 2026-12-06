@@ -15,7 +15,7 @@
  */
 
 import { fb } from '../firebase/admin.js';
-import { normalizeQuestion, calculatePoints, buildLeaderboard, generateGameCode } from '../utils/helpers.js';
+import { normalizeQuestion, calculatePoints, buildLeaderboard, generateGameCode, safeKey } from '../utils/helpers.js';
 import { GAME_SETTINGS, CARTOON_CHARS } from '../utils/constants.js';
 import { awardDailyCastBonus, CAST_PODIUM_BONUSES } from '../src/modules/students/cast-bonus.js';
 
@@ -921,6 +921,7 @@ async function endGame(io, fb, code, identity) {
     }));
     await awardDailyCastBonus({
       sessionId: `game_${code}`,
+      hostSafeKey: session?.hostSafeKey || safeKey(session?.host || ''),
       hostUsername: session?.host || '',
       ranked: top7Bonus.map((p, i) => ({ rank: i + 1, displayAlias: p.name, score: p.score })),
     }).catch(() => {});

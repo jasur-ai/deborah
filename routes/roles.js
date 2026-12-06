@@ -20,6 +20,7 @@ import { USER_PAGES, pageLangResolve, PAGE_HTML_LANG } from '../data/user-pages-
 import { hasActiveMfa } from '../src/modules/auth/mfa-totp.js';
 import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
 import { provisionStudentAccounts, compareStudentsInGroup } from '../src/modules/students/credentials.js';
+import { getTeacherStudentBonuses } from '../src/modules/students/cast-bonus.js';
 
 const router = Router();
 
@@ -103,16 +104,20 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
   try {
     await mergeDuplicateGroups(username || 'teacher').catch(() => ({}));
     await provisionStudentAccounts({ actor: username || 'teacher' }).catch(() => ({}));
-    const [testsSnap, sessionsSnap, histSnap, groupsSnap, studentsSnap] = await Promise.all([
+    const [testsSnap, sessionsSnap, histSnap, groupsSnap, studentsSnap, castBonusSnap] = await Promise.all([
       fb.get(`users/${safeKey}/tests`),
       fb.get('game_sessions'),
       fb.get(`users/${safeKey}/practice_history`),
       fb.get('groups'),
       fb.get('students'),
+      fb.get('cast_bonus'),
     ]);
 
     const groupsObj = groupsSnap.exists() ? groupsSnap.val() || {} : {};
     const studentsObj = studentsSnap.exists() ? studentsSnap.val() || {} : {};
+    const castBonusObj = castBonusSnap.exists() ? castBonusSnap.val() || {} : {};
+    // Har bir o'qituvchi faqat o'zi qo'ygan / o'tkazgan Cast bonus ballarini ko'radi!
+    const myBonuses = getTeacherStudentBonuses(castBonusObj, { safeKey, username });
     const owned = Object.entries(groupsObj).filter(([, g]) =>
       g && (g.teacherId === safeKey || g.teacherId === username));
     const studentsOfGroup = (gid) => Object.entries(studentsObj)
@@ -129,7 +134,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         initial_password: s.credentials_claimed ? '' : (s.initial_password || ''),
         credentials_claimed: !!s.credentials_claimed,
         email: s.email || '',
-        bonus_points: Number(s.bonus_points) || 0,
+        bonus_points: myBonuses.get(id) || 0,
         sort_order: s.sort_order,
         created_at: s.created_at,
       }))

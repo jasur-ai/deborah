@@ -67,7 +67,7 @@
     .mtq-empty{padding:26px 18px;text-align:center;font-size:.84rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
     .mtq-modal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(12,9,5,.72);backdrop-filter:blur(6px);}
     .mtq-modal.show{display:flex;}
-    .mtq-modal-box{width:100%;max-width:680px;max-height:85vh;overflow:auto;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;padding:20px;}
+    .mtq-modal-box{width:100%;max-width:780px;max-height:85vh;overflow:auto;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:16px;padding:20px;}
     .mtq-modal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
     .mtq-modal-t{font-family:'Manrope',cursive;font-size:1.02rem;font-weight:800;margin:0;}
     .mtq-close{border:0;background:transparent;color:var(--deborah-semantic-color-text-muted);font-size:1.4rem;line-height:1;cursor:pointer;min-width:40px;min-height:40px;border-radius:10px;}
@@ -206,7 +206,7 @@
             </div>
           </div>
 
-          <div class="mtq-hint">Auditoriyada turing va «Joriy joylashuvimni olish»ni bosing — markaz shu nuqta bo'ladi. Savollar bankdan eng kam tushganlari bo'yicha teng taqsimlanadi, variantlar (A-D) aralashtirilmaydi.</div>
+          <div class="mtq-hint">Auditoriyada turing va «Joriy joylashuvimni olish»ni bosing — markaz shu nuqta bo'ladi. Savollar bankdan eng kam tushganlari bo'yicha teng taqsimlanadi, A–D variantlar o'rni ham har bir talabada tasodifiy almashadi (to'g'ri javob o'z varianti bilan birga ko'chadi).</div>
 
           <div class="mtq-actions">
             <button type="button" class="mtq-btn" id="mtq-loc"><%- icon('target', 14) %> Joriy joylashuvimni olish</button>
@@ -260,7 +260,7 @@
                 <% } else { %>
                   <span><%- icon('clock', 12) %> <%= new Date(m.closesAt || m.createdAt).toLocaleString('uz-UZ') %> gacha</span>
                 <% } %>
-                <span data-mtq-summary><%- icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
+                <span data-mtq-summary><%- icon('checkCircle', 12) %> <%= m.summary.submitted %>/<%= m.summary.total %> topshirgan<% if (m.summary.avgScore10 !== null && m.summary.avgScore10 !== undefined) { %> · o'rtacha <%= m.summary.avgScore10 %> / 10 ball (<%= m.summary.avg %>%)<% } else if (m.summary.avg !== null) { %> · o'rtacha <%= m.summary.avg %>%<% } %></span>
                 <% if ((m.disqualifiedCount || 0) > 0) { %><span><%- icon('alertTriangle', 12) %> <%= m.disqualifiedCount %> diskvalifikatsiya</span><% } %>
               </div>
             </div>
@@ -563,6 +563,13 @@
       var currentResultsData = null;
       var currentResultsGroup = 'all';
 
+      function score10Of(correct, total, rawScore10) {
+        if (rawScore10 !== null && rawScore10 !== undefined) return Number(rawScore10);
+        var t = Number(total) || 0;
+        if (t <= 0) return 0;
+        return Math.round((Math.max(0, Math.min(t, Number(correct) || 0)) / t) * 100) / 10;
+      }
+
       function renderResultsModal(j, groupFilter) {
         var body = document.getElementById('mtq-modal-body');
         if (!body || !j) return;
@@ -575,7 +582,7 @@
         var board = gf === 'all'
           ? allBoard
           : allBoard.filter(function (s) { return s.groupId === gf; }).map(function (s, idx) {
-              return { rank: idx + 1, studentId: s.studentId, name: s.name, groupId: s.groupId, groupTitle: s.groupTitle, correct: s.correct, total: s.total, percent: s.percent };
+              return { rank: idx + 1, studentId: s.studentId, name: s.name, groupId: s.groupId, groupTitle: s.groupTitle, correct: s.correct, total: s.total, percent: s.percent, score10: s.score10 };
             });
 
         var html = '';
@@ -590,43 +597,52 @@
         }
 
         var closed = attempts.filter(function (a) { return a.submitted; });
-        var counted = closed.filter(function (a) { return !a.disqualified && !a.zeroed && a.percent !== null; });
+        var counted = closed.filter(function (a) { return !a.disqualified && a.percent !== null && a.percent !== undefined; });
         var avg = counted.length ? Math.round(counted.reduce(function (sum, a) { return sum + (Number(a.percent) || 0); }, 0) / counted.length) : null;
-        html += '<div style="margin-bottom:10px;font-size:.82rem;font-weight:700;color:var(--deborah-semantic-color-text-muted)">Kirganlar: ' + attempts.length + ' · Topshirganlar: ' + closed.length + (avg !== null ? ' · O\'rtacha: ' + avg + '%' : '') + '</div>';
+        var avg10 = counted.length
+          ? Math.round((counted.reduce(function (sum, a) { return sum + score10Of(a.correct, a.total, a.score10); }, 0) / counted.length) * 10) / 10
+          : null;
+        html += '<div style="margin-bottom:10px;font-size:.82rem;font-weight:700;color:var(--deborah-semantic-color-text-muted)">Kirganlar: ' + attempts.length + ' · Topshirganlar: ' + closed.length + (avg10 !== null ? ' · O\'rtacha: ' + avg10 + ' / 10 ball (' + avg + '%)' : '') + '</div>';
 
         if (!attempts.length) {
           html += '<div class="mtq-empty">Bu guruhdan hali hech kim kirmagan.</div>';
         } else {
-          html += '<div class="mtq-table-wrap"><table class="mtq-table"><thead><tr><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Holat</th><th>Ball</th><th>Foiz</th><th>Masofa</th><th>Vaqt</th></tr></thead><tbody>';
+          html += '<div class="mtq-table-wrap"><table class="mtq-table"><thead><tr><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Holat</th><th>Masofa</th><th>Vaqt</th><th>To\'g\'ri</th><th>Ball (10)</th></tr></thead><tbody>';
           attempts.forEach(function (a) {
-            var isBad = !!a.disqualified || !!a.zeroed;
-            var pct = a.percent === null ? '—' : (a.percent + '%');
-            var ballTxt = (a.correct !== null && a.total !== null) ? (a.correct + ' / ' + a.total) : (a.total ? ('0 / ' + a.total) : '—');
-            if (a.percent === null && !isBad) ballTxt = '—';
-            var cls = (a.percent === null && !isBad) ? '' : ((a.percent >= 60 && !isBad) ? 'mtq-pct--ok' : 'mtq-pct--bad');
-            var statusTxt = a.disqualified
-              ? ('Diskvalifikatsiya (' + (a.exits || 3) + '/' + (a.maxExits || 3) + ')')
-              : (a.zeroed
-                ? ('Chiqib ketgan (' + (a.exits || 1) + '/' + (a.maxExits || 3) + ')')
-                : (a.submitted
-                  ? 'Topshirgan'
-                  : 'Ishlamoqda'));
+            var isDq = !!a.disqualified;
+            var s10 = (!isDq && a.submitted) ? score10Of(a.correct, a.total, a.score10) : null;
+            var corrTxt = isDq
+              ? '—'
+              : ((a.submitted && a.correct !== null && a.total !== null) ? (a.correct + ' / ' + a.total + ' (' + (a.percent ?? 0) + '%)') : '—');
+            var ball10Txt = isDq
+              ? 'Diskvalifikatsiya'
+              : ((a.submitted && s10 !== null) ? (s10 + ' / 10') : '—');
+            var cls = isDq
+              ? 'mtq-pct--bad'
+              : ((s10 === null) ? '' : (s10 >= 6 ? 'mtq-pct--ok' : 'mtq-pct--bad'));
+            var exitsN = Number(a.exits) || 0;
+            var statusTxt = isDq
+              ? ('Diskvalifikatsiya (' + (exitsN || 3) + '/' + (a.maxExits || 3) + ')')
+              : (a.submitted
+                ? (exitsN > 0 ? ('Topshirgan (qayta: ' + exitsN + ')') : 'Topshirgan')
+                : (exitsN > 0 ? ('Qayta boshlangan (' + exitsN + '/' + (a.maxExits || 3) + ')') : 'Ishlamoqda'));
             html += '<tr><td data-label="Talaba">' + esc(a.name) + '</td>' +
               (multi ? '<td data-label="Guruh">' + esc(a.groupTitle || '—') + '</td>' : '') +
               '<td data-label="Holat">' + esc(statusTxt) + '</td>' +
-              '<td data-label="Ball" class="mtq-pct">' + esc(ballTxt) + '</td>' +
-              '<td data-label="Foiz" class="mtq-pct ' + cls + '">' + esc(pct) + '</td>' +
               '<td data-label="Masofa">' + (a.distance === null ? '—' : a.distance + ' m') + '</td>' +
-              '<td data-label="Vaqt">' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td></tr>';
+              '<td data-label="Vaqt">' + (a.submittedAt ? new Date(a.submittedAt).toLocaleString('uz-UZ') : '—') + '</td>' +
+              '<td data-label="To\'g\'ri" class="mtq-pct">' + esc(corrTxt) + '</td>' +
+              '<td data-label="Ball (10)" class="mtq-pct ' + cls + '">' + esc(ball10Txt) + '</td></tr>';
           });
           html += '</tbody></table></div>';
         }
 
         if (board.length) {
-          html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">📊 Natijalar reytingi (Ballar)</div>';
-          html += '<div class="mtq-table-wrap"><table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>Ball</th><th>Foiz</th></tr></thead><tbody>';
+          html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">📊 Natijalar reytingi (10 ballik tizim)</div>';
+          html += '<div class="mtq-table-wrap"><table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>To\'g\'ri</th><th>Ball (10)</th></tr></thead><tbody>';
           board.forEach(function (s) {
-            html += '<tr><td data-label="O\'rin">' + esc(s.rank) + '</td><td data-label="Talaba">' + esc(s.name) + '</td>' + (multi ? '<td data-label="Guruh">' + esc(s.groupTitle || '—') + '</td>' : '') + '<td data-label="Ball" class="mtq-pct mtq-pct--ok">' + Number(s.correct) + ' / ' + Number(s.total) + '</td><td data-label="Foiz">' + Number(s.percent) + '%</td></tr>';
+            var bs10 = score10Of(s.correct, s.total, s.score10);
+            html += '<tr><td data-label="O\'rin">' + esc(s.rank) + '</td><td data-label="Talaba">' + esc(s.name) + '</td>' + (multi ? '<td data-label="Guruh">' + esc(s.groupTitle || '—') + '</td>' : '') + '<td data-label="To\'g\'ri">' + Number(s.correct) + ' / ' + Number(s.total) + ' (' + Number(s.percent) + '%)</td><td data-label="Ball (10)" class="mtq-pct mtq-pct--ok">' + esc(bs10 + ' / 10') + '</td></tr>';
           });
           html += '</tbody></table></div>';
         }

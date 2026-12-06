@@ -19,6 +19,7 @@ import { TEACHER_COOLDOWN_MS } from '../src/modules/auth/teacher-approval.js';
 import { PANEL_COPY, resolvePanelLang, htmlLangOf, localeOf } from '../data/panel-i18n.js';
 import { builderCopyFor } from '../data/test-builder-i18n.js';
 import { practiceCopyFor } from '../data/practice-i18n.js';
+import { getTeacherStudentBonuses } from '../src/modules/students/cast-bonus.js';
 
 const router = Router();
 
@@ -1241,7 +1242,7 @@ router.get('/api/teacher/groups', requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/teacher/groups/:groupId/students — guruhdagi talabalar ballari bilan
+// GET /api/teacher/groups/:groupId/students — guruhdagi talabalar ballari bilan (faqat o'z guruhi va o'z ballari)
 router.get('/api/teacher/groups/:groupId/students', requireAuth, async (req, res) => {
   try {
     const user = req.session.user;
@@ -1249,11 +1250,38 @@ router.get('/api/teacher/groups/:groupId/students', requireAuth, async (req, res
       return res.status(403).json({ error: 'Ruxsat etilmagan rol' });
     }
     const { groupId } = req.params;
-    const studentsSnap = await fb.get('students');
+    const [groupSnap, studentsSnap, castBonusSnap] = await Promise.all([
+      fb.get(`groups/${groupId}`),
+      fb.get('students'),
+      fb.get('cast_bonus'),
+    ]);
+    if (!groupSnap.exists()) {
+      return res.status(404).json({ error: 'Guruh topilmadi' });
+    }
+    const grp = groupSnap.val() || {};
+    const teacherKey = user.safeKey || user.username;
+    if (user.role !== 'admin' && grp.teacherId !== teacherKey && grp.teacherId !== user.username) {
+      return res.status(403).json({ error: 'Bu guruh sizga biriktirilmagan' });
+    }
     const students = studentsSnap.exists() ? studentsSnap.val() : {};
+    const castBonusObj = castBonusSnap.exists() ? castBonusSnap.val() || {} : {};
+    const myBonuses = user.role === 'admin'
+      ? null
+      : getTeacherStudentBonuses(castBonusObj, { safeKey: user.safeKey, username: user.username });
     const groupStudents = Object.entries(students)
-      .filter(([, s]) => s.group_id === groupId)
-      .map(([key, s]) => ({ id: key, ...s }));
+      .filter(([, s]) => s && s.group_id === groupId)
+      .map(([key, s]) => ({
+        id: key,
+        ism: s.ism || '',
+        familiya: s.familiya || '',
+        kurs: s.kurs || '',
+        yonalish: s.yonalish || '',
+        guruh: s.guruh || grp.title || '',
+        group_id: s.group_id || '',
+        order_no: s.order_no || 0,
+        login: s.login || '',
+        bonus_points: user.role === 'admin' ? (Number(s.bonus_points) || 0) : (myBonuses.get(key) || 0),
+      }));
     res.json({ students: groupStudents });
   } catch (err) {
     res.status(500).json({ error: err.message });

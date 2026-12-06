@@ -137,7 +137,10 @@ router.get('/user/api/feedback', requireAuth, async (req, res) => {
       }
     }
     const rows = await listFeedback({ scope, refId: refId || undefined });
-    return res.json({ ok: true, feedback: rows, visibleDays: FEEDBACK_VISIBLE_DAYS });
+    const visible = isAdmin
+      ? rows
+      : rows.filter((f) => f && (f.ownerId === user.safeKey || f.ownerId === `user:${user.safeKey}`));
+    return res.json({ ok: true, feedback: visible, visibleDays: FEEDBACK_VISIBLE_DAYS });
   } catch (err) {
     return res.status(500).json({ ok: false, error: 'server' });
   }

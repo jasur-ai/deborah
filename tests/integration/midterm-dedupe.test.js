@@ -22,6 +22,24 @@ function csrfFrom(html) {
   return m ? m[1] : '';
 }
 
+const CORRECT_BY_TEXT = {
+  '2 + 2 = ?': '4',
+  '3 + 3 = ?': '6',
+  '4 + 4 = ?': '8',
+  '5 + 5 = ?': '10',
+  '6 + 6 = ?': '12',
+};
+
+async function pickDisplayIdx(agent, midId, token, wantCorrect = true) {
+  const qr = await agent.get(`/api/midterm/question?id=${midId}&token=${token}`);
+  const q = qr.body.question;
+  const opts = q.options || [];
+  const expected = CORRECT_BY_TEXT[q.text] || opts.find((o) => String(o).startsWith('OptA-'));
+  const rightIdx = opts.indexOf(expected);
+  if (wantCorrect) return rightIdx;
+  return opts.findIndex((_, i) => i !== rightIdx);
+}
+
 describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
   beforeAll(async () => {
     await snapshotDb();
@@ -214,8 +232,10 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     expect(examHtml.text).toContain('reportExit');
     expect(examHtml.text).toContain('advance(hasAns)');
 
-    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token, qIndex: 0, answer: 0 });
-    const adv2 = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token, qIndex: 1, answer: 0 });
+    const a1 = await pickDisplayIdx(sAgent, midtermId, token, true);
+    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token, qIndex: 0, answer: a1 });
+    const a2 = await pickDisplayIdx(sAgent, midtermId, token, true);
+    const adv2 = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token, qIndex: 1, answer: a2 });
     expect(adv2.status).toBe(200);
     expect(adv2.body.done).toBe(true);
     expect(adv2.body.correct).toBe(2);
@@ -227,45 +247,67 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     const resCheck = await tAgent.get(`/user/api/midterm/${midtermId}/results`);
     expect(resCheck.status).toBe(200);
     expect(resCheck.body.bonus).toEqual([]);
-    expect(resCheck.body.scoreboard[0]).toMatchObject({ name: 'Ali Valiyev', correct: 2, total: 2, percent: 100 });
+    expect(resCheck.body.scoreboard[0]).toMatchObject({ name: 'Ali Valiyev', correct: 2, total: 2, percent: 100, score10: 10 });
 
-    // 2-talaba Sardor 1 marta chiqib ketadi (zeroed: true) -> to'g'ri javob bersa ham 0%
+    // 2-talaba Sardor 1 marta chiqib ketadi -> oldingi javobi 0 qilinib, YANGI savollar bilan 1-savoldan qayta boshlanadi (3-emas, halol yakunlasa haqiqiy bali hisoblanadi!)
     const join2 = await sAgent.post('/api/midterm/join')
       .set('x-forwarded-for', nextIp())
       .set('x-csrf-token', sCsrf)
       .send({ code, name: 'Sardor Karimov', lat: 41.3111, lng: 69.2406, accuracy: 8 });
     const tok2 = join2.body.url.split('/').pop();
     await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2 });
+    const sBeforeExit = (await fb.get(`midterm_attempts/${midtermId}/${tok2}`)).val();
+    const sRight0 = await pickDisplayIdx(sAgent, midtermId, tok2, true);
+    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 0, answer: sRight0 });
 
     const ex1 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, clientEventId: 'ev1' });
     expect(ex1.status).toBe(200);
-    expect(ex1.body.exits).toBe(1);
-    expect(ex1.body.zeroed).toBe(true);
-    expect(ex1.body.disqualified).toBe(false);
+    expect(ex1.body).toMatchObject({ ok: true, done: false, restarted: true, exits: 1, zeroed: false, disqualified: false, qIndex: 0, qTotal: 2 });
 
     // Bir xil clientEventId qayta yuborilsa ikki marta sanalmaydi
     const exDup = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, clientEventId: 'ev1' });
     expect(exDup.body.exits).toBe(1);
 
-    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 0, answer: 0 });
-    const fin2 = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 1, answer: 0 });
-    expect(fin2.body.zeroed).toBe(true);
-    expect(fin2.body.percent).toBe(0);
+    const sAfterRestart = (await fb.get(`midterm_attempts/${midtermId}/${tok2}`)).val();
+    expect(sAfterRestart.qIndex).toBe(0);
+    expect(Object.keys(sAfterRestart.answers || {})).toHaveLength(0);
+    expect(sAfterRestart.qOrder).toHaveLength(2);
+    // 5 savollik bankdan 2 tasi oldingi urinishda edi -> qolgan 3 tasidan mutlaqo yangi 2 ta savol tanlanadi
+    expect(sAfterRestart.qOrder.some((q) => sBeforeExit.qOrder.includes(q))).toBe(false);
 
-    // 3-talaba Temur 3 marta chiqib ketadi -> 2 ogohlantirish + 3-martada DISKVALIFIKATSIYA
+    // Qayta boshlangandan keyin Sardor 1/2 to'g'ri ishlaydi -> 50% va 5 / 10 ball hisoblanadi
+    const sResRight = await pickDisplayIdx(sAgent, midtermId, tok2, true);
+    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 0, answer: sResRight });
+    const sResWrong = await pickDisplayIdx(sAgent, midtermId, tok2, false);
+    const fin2 = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok2, qIndex: 1, answer: sResWrong });
+    expect(fin2.body).toMatchObject({ done: true, zeroed: false, disqualified: false, correct: 1, total: 2, percent: 50, score10: 5 });
+
+    // 3-talaba Temur 3 marta chiqib ketadi -> 1- va 2-da restart, 3-martada darhol DISKVALIFIKATSIYA (ishlangan bali yozilmaydi)
     const join3 = await sAgent.post('/api/midterm/join')
       .set('x-forwarded-for', nextIp())
       .set('x-csrf-token', sCsrf)
       .send({ code, name: 'Temur Rakhimov', lat: 41.3111, lng: 69.2406, accuracy: 8 });
     const tok3 = join3.body.url.split('/').pop();
     await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3 });
+    await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3, qIndex: 0, answer: 0 });
 
     const dq1 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3, clientEventId: 't1' });
-    expect(dq1.body).toMatchObject({ ok: true, exits: 1, zeroed: true, disqualified: false });
+    expect(dq1.body).toMatchObject({ ok: true, restarted: true, exits: 1, zeroed: false, disqualified: false });
     const dq2 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3, clientEventId: 't2' });
-    expect(dq2.body).toMatchObject({ ok: true, exits: 2, zeroed: true, disqualified: false });
+    expect(dq2.body).toMatchObject({ ok: true, restarted: true, exits: 2, zeroed: false, disqualified: false });
     const dq3 = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: midtermId, token: tok3, clientEventId: 't3' });
-    expect(dq3.body).toMatchObject({ ok: true, done: true, submitted: true, exits: 3, zeroed: true, disqualified: true, percent: 0 });
+    expect(dq3.body).toMatchObject({ ok: true, done: true, submitted: true, exits: 3, zeroed: true, disqualified: true, percent: null, correct: null, score10: null });
+
+    const resAfterAll = await tAgent.get(`/user/api/midterm/${midtermId}/results`);
+    const temurRow = resAfterAll.body.attempts.find((a) => a.name === 'Temur Rakhimov');
+    const sardorRow = resAfterAll.body.attempts.find((a) => a.name === 'Sardor Karimov');
+    expect(temurRow).toMatchObject({ disqualified: true, correct: null, percent: null, score10: null });
+    expect(sardorRow).toMatchObject({ disqualified: false, correct: 1, percent: 50, score10: 5 });
+
+    const dqExamHtml = await sAgent.get(`/midterm/exam/${midtermId}/${tok3}`);
+    expect(dqExamHtml.status).toBe(200);
+    expect(dqExamHtml.text).toContain('Diskvalifikatsiya');
+    expect(dqExamHtml.text).not.toContain('/ 10 ball');
 
     // Kundalik Cast shohsupasi: 1-o'ringa +7, 2-o'ringa +6 (0 ballga berilmaydi)
     const castPod = await awardDailyCastBonus({
@@ -606,12 +648,12 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     const qRes1 = await sAgent.get(`/api/midterm/question?id=${pMidId}&token=${tokJasur}`);
     expect(qRes1.status).toBe(200);
     const idxShown = qOrder2[0];
-    expect(qRes1.body.question.options).toEqual([
+    expect([...qRes1.body.question.options].sort()).toEqual([
       `OptA-${idxShown + 1}`,
       `OptB-${idxShown + 1}`,
       `OptC-${idxShown + 1}`,
       `OptD-${idxShown + 1}`,
-    ]);
+    ].sort());
 
     // Check /results returns groups metadata and accurate groupId/groupTitle on each attempt
     const resPotok = await tAgent.get(`/user/api/midterm/${pMidId}/results`);
@@ -653,10 +695,12 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
 
     // Answer Q1..Q5 (qIndex 0..4) -> after 5th question enters mini-break before Q6
     for (let qi = 0; qi < 4; qi += 1) {
-      const aStep = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: qi, answer: 0 });
+      const aOk = await pickDisplayIdx(sAgent, bMidId, tokNodira, true);
+      const aStep = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: qi, answer: aOk });
       expect(aStep.body.onBreak).toBe(false);
     }
-    const enterBreak = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: 4, answer: 0 });
+    const aBreakOk = await pickDisplayIdx(sAgent, bMidId, tokNodira, true);
+    const enterBreak = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: 4, answer: aBreakOk });
     expect(enterBreak.status).toBe(200);
     expect(enterBreak.body.onBreak).toBe(true);
     expect(enterBreak.body.question).toBeNull();
@@ -667,21 +711,212 @@ describe('Midterm (Oraliq nazorat) + Group Dedupe + Student Move fixes', () => {
     expect(qDuringBreak.body.onBreak).toBe(true);
     expect(qDuringBreak.body.question).toBeNull();
 
-    // Exiting browser during break STILL triggers 0% penalty!
+    // Exiting browser during break restarts the exam from Q1 with fresh questions!
     const exitBreak = await sAgent.post('/api/midterm/exit').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, clientEventId: 'brk_ev_1' });
-    expect(exitBreak.body.zeroed).toBe(true);
+    expect(exitBreak.body.restarted).toBe(true);
+    expect(exitBreak.body.zeroed).toBe(false);
     expect(exitBreak.body.exits).toBe(1);
+    expect(exitBreak.body.qIndex).toBe(0);
 
-    // Resuming break opens Q6 (qIndex: 5) and finishing reports percent: 0 (zeroed)
+    // After restart, question endpoint immediately shows freshly restarted Q1 (not break!)
+    const qAfterBreakExit = await sAgent.get(`/api/midterm/question?id=${bMidId}&token=${tokNodira}`);
+    expect(qAfterBreakExit.status).toBe(200);
+    expect(qAfterBreakExit.body.onBreak).toBe(false);
+    expect(qAfterBreakExit.body.qIndex).toBe(0);
+    expect(qAfterBreakExit.body.question.text).toBeTruthy();
+
+    // Completing all 6 questions after 1st exit gives real score (not forced 0%)
+    for (let qi = 0; qi < 4; qi += 1) {
+      const rOk = await pickDisplayIdx(sAgent, bMidId, tokNodira, true);
+      await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: qi, answer: rOk });
+    }
+    const rOk4 = await pickDisplayIdx(sAgent, bMidId, tokNodira, true);
+    const enterBreakAgain = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: 4, answer: rOk4 });
+    expect(enterBreakAgain.body.onBreak).toBe(true);
     const resume = await sAgent.post('/api/midterm/resume-break').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira });
     expect(resume.status).toBe(200);
-    expect(resume.body.onBreak).toBe(false);
     expect(resume.body.qIndex).toBe(5);
-    expect(resume.body.question.text).toBeTruthy();
 
-    const finishBreakMid = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: 5, answer: 0 });
+    const rOk5 = await pickDisplayIdx(sAgent, bMidId, tokNodira, true);
+    const finishBreakMid = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: bMidId, token: tokNodira, qIndex: 5, answer: rOk5 });
     expect(finishBreakMid.body.done).toBe(true);
-    expect(finishBreakMid.body.zeroed).toBe(true);
-    expect(finishBreakMid.body.percent).toBe(0);
+    expect(finishBreakMid.body.zeroed).toBe(false);
+    expect(finishBreakMid.body.percent).toBe(100);
+    expect(finishBreakMid.body.score10).toBe(10);
+  });
+
+  it('Strict teacher isolation + 10-point column + single-viewport live/cast layout', async () => {
+    const uniq = Date.now() % 100000;
+    const taName = `iso_ta_${uniq}`;
+    const tbName = `iso_tb_${uniq}`;
+    const taKey = safeKey(taName);
+    const tbKey = safeKey(tbName);
+    const pwd = await hashPassword('TeachIso2026!');
+
+    await fb.set(`users/${taKey}`, { username: taName, email: `${taName}@test.uz`, email_verified: true, password: pwd, created_at: Date.now(), role: 'teacher', role_version: 1 });
+    await fb.set(`users/${tbKey}`, { username: tbName, email: `${tbName}@test.uz`, email_verified: true, password: pwd, created_at: Date.now(), role: 'teacher', role_version: 1 });
+    await fb.set(`users/${taKey}/tests/t_iso`, {
+      name: 'Iso Test',
+      created_at: Date.now(),
+      questions: [{ text: '1+1?', type: 'single_choice', options: ['2', '3'], correct: 0 }],
+    });
+
+    const gIso = `g_iso_${uniq}`;
+    await fb.set(`groups/${gIso}`, { title: '88-ISO', teacherId: taKey, studentCount: 1, created_at: Date.now() });
+    await fb.set(`students/stu_iso_${uniq}`, { ism: 'Olim', familiya: 'Rustamov', group_id: gIso, guruh: '88-ISO', created_at: Date.now() });
+
+    // Teacher A awards daily Cast +7 bonus to Olim
+    await awardDailyCastBonus({
+      sessionId: `cast_iso_${uniq}`,
+      hostSafeKey: taKey,
+      hostUsername: taName,
+      ranked: [{ rank: 1, participantId: 'p_iso', displayAlias: 'Olim Rustamov', score: 1200 }],
+    });
+
+    const taAgent = supertest.agent(app);
+    const hA = await taAgent.get('/').set('x-forwarded-for', nextIp());
+    await taAgent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({ _csrf: csrfFrom(hA.text), mode: 'login', username: taName, password: 'TeachIso2026!', lang: 'uz' });
+
+    const tbAgent = supertest.agent(app);
+    const hB = await tbAgent.get('/').set('x-forwarded-for', nextIp());
+    await tbAgent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({ _csrf: csrfFrom(hB.text), mode: 'login', username: tbName, password: 'TeachIso2026!', lang: 'uz' });
+
+    // Teacher A sees +7 bonus & creates midterm
+    const taPage = await taAgent.get('/teacher?tab=students');
+    expect(taPage.status).toBe(200);
+    expect(taPage.text).toContain('+7 ball');
+
+    const mtResA = await taAgent.get('/user/midterm');
+    expect(mtResA.text).toContain('Ball (10)');
+    const cA = await taAgent.post('/user/api/midterm/create')
+      .set('x-csrf-token', csrfFrom(mtResA.text))
+      .send({ title: 'Iso Nazorat', testKey: 't_iso', groupId: gIso, questionCount: 1, secondsPerQuestion: 60, openMinutes: 60, radiusM: 200, lat: 41.311, lng: 69.24 });
+    expect(cA.status).toBe(200);
+    const isoMidId = cA.body.id;
+
+    // Live screen uses single-viewport 100dvh lock (no landing scroll)
+    const liveHtml = await taAgent.get(`/user/midterm/${isoMidId}/live`);
+    expect(liveHtml.status).toBe(200);
+    expect(liveHtml.text).toContain('height:100dvh;overflow:hidden');
+
+    // Teacher B cannot access Teacher A's group students or midterm results or see Teacher A's midterm
+    const tbStuDenied = await tbAgent.get(`/user/api/teacher/groups/${gIso}/students`);
+    expect(tbStuDenied.status).toBe(403);
+    const tbMidDenied = await tbAgent.get(`/user/api/midterm/${isoMidId}/results`);
+    expect(tbMidDenied.status).toBe(403);
+    const tbMidList = await tbAgent.get('/user/midterm');
+    expect(tbMidList.text).not.toContain('Iso Nazorat');
+
+    // Even if group 88-ISO is assigned to Teacher B, Teacher B MUST NOT see Teacher A's +7 Cast bonus!
+    await fb.update(`groups/${gIso}`, { teacherId: tbKey });
+    const tbPageAfter = await tbAgent.get('/teacher?tab=students');
+    expect(tbPageAfter.status).toBe(200);
+    expect(tbPageAfter.text).toContain('Rustamov Olim');
+    expect(tbPageAfter.text).not.toContain('+7 ball');
+
+    const tbStuApi = await tbAgent.get(`/user/api/teacher/groups/${gIso}/students`);
+    expect(tbStuApi.status).toBe(200);
+    expect(tbStuApi.body.students[0].bonus_points).toBe(0);
+  });
+
+  it('Shuffles A-D options differently across students and moves correct answer with the shuffled option', async () => {
+    const uniq = Date.now() % 100000;
+    const tName = `opt_teach_${uniq}`;
+    const tKey = safeKey(tName);
+    await fb.set(`users/${tKey}`, {
+      username: tName,
+      email: `${tName}@test.uz`,
+      email_verified: true,
+      password: await hashPassword('TeachOpt2026!'),
+      created_at: Date.now(),
+      role: 'teacher',
+      role_version: 1,
+    });
+    await fb.set(`users/${tKey}/tests/t_opt`, {
+      name: 'Option Shuffle Test',
+      created_at: Date.now(),
+      questions: [
+        {
+          text: 'O\'zbekiston poytaxti qaysi shahar?',
+          type: 'single_choice',
+          options: ['Toshkent_OK', 'Samarqand_X', 'Buxoro_X', 'Xiva_X'],
+          correct: 0,
+        },
+      ],
+    });
+    const gOpt = `g_opt_${uniq}`;
+    await fb.set(`groups/${gOpt}`, { title: '73-OPT', teacherId: tKey, studentCount: 3, created_at: Date.now() });
+    await fb.set(`students/opt_s1_${uniq}`, { ism: 'Aziza', familiya: 'Karimova', group_id: gOpt, guruh: '73-OPT', created_at: Date.now() });
+    await fb.set(`students/opt_s2_${uniq}`, { ism: 'Bekzod', familiya: 'Tursunov', group_id: gOpt, guruh: '73-OPT', created_at: Date.now() });
+    await fb.set(`students/opt_s3_${uniq}`, { ism: 'Dilnoza', familiya: 'Nazarova', group_id: gOpt, guruh: '73-OPT', created_at: Date.now() });
+
+    const tAgent = supertest.agent(app);
+    const home = await tAgent.get('/').set('x-forwarded-for', nextIp());
+    await tAgent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({ _csrf: csrfFrom(home.text), mode: 'login', username: tName, password: 'TeachOpt2026!', lang: 'uz' });
+    const mtPage = await tAgent.get('/user/midterm');
+    const cRes = await tAgent.post('/user/api/midterm/create')
+      .set('x-csrf-token', csrfFrom(mtPage.text))
+      .send({
+        title: 'Option Shuffle Exam',
+        testKey: 't_opt',
+        groupId: gOpt,
+        questionCount: 1,
+        secondsPerQuestion: 60,
+        openMinutes: 60,
+        radiusM: 200,
+        lat: 41.311,
+        lng: 69.24,
+        activateNow: true,
+      });
+    expect(cRes.status).toBe(200);
+    const { id: midId, code } = cRes.body;
+
+    const sAgent = supertest.agent(app);
+    const joinHtml = await sAgent.get(`/midterm?code=${code}`).set('x-forwarded-for', nextIp());
+    const sCsrf = csrfFrom(joinHtml.text);
+
+    const students = ['Aziza Karimova', 'Bekzod Tursunov', 'Dilnoza Nazarova'];
+    const started = [];
+    for (const fullName of students) {
+      const jr = await sAgent.post('/api/midterm/join')
+        .set('x-forwarded-for', nextIp())
+        .set('x-csrf-token', sCsrf)
+        .send({ code, name: fullName, lat: 41.311, lng: 69.24, accuracy: 8 });
+      expect(jr.status).toBe(200);
+      const tok = jr.body.url.split('/').pop();
+      await sAgent.post('/api/midterm/start').set('x-csrf-token', sCsrf).send({ id: midId, token: tok });
+      const qr = await sAgent.get(`/api/midterm/question?id=${midId}&token=${tok}`);
+      started.push({ name: fullName, tok, options: qr.body.question.options });
+    }
+
+    // Har xil talabalarda A-D variantlar tartibi har xil bo'lishi kerak
+    expect(started[0].options).not.toEqual(started[1].options);
+    expect(started[1].options).not.toEqual(started[2].options);
+
+    // To'g'ri javob 0-o'rindan ko'chgan ikkita talabani topamiz
+    const moved = started.filter((s) => s.options.indexOf('Toshkent_OK') > 0);
+    expect(moved.length).toBeGreaterThanOrEqual(2);
+
+    // 1) Ko'chgan pozitsiyani (pos > 0) autosave + reload + advance qilganda 100% (10/10) oladi!
+    const sWin = moved[0];
+    const winPos = sWin.options.indexOf('Toshkent_OK');
+    expect(winPos).toBeGreaterThan(0);
+
+    await sAgent.post('/api/midterm/answer').set('x-csrf-token', sCsrf).send({ id: midId, token: sWin.tok, qIndex: 0, answer: winPos });
+    const examPage = await sAgent.get(`/midterm/exam/${midId}/${sWin.tok}`);
+    expect(examPage.status).toBe(200);
+    const mtMatch = examPage.text.match(/window\.__MT\s*=\s*(\{.*?\});/);
+    expect(mtMatch).toBeTruthy();
+    const bootMt = JSON.parse(mtMatch[1]);
+    expect(bootMt.savedAnswer).toBe(winPos);
+
+    const winFin = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midId, token: sWin.tok, qIndex: 0, answer: winPos });
+    expect(winFin.body).toMatchObject({ done: true, correct: 1, total: 1, percent: 100, score10: 10 });
+
+    // 2) Eski 1-o'rinni (answer: 0) belgilasa, u yerda xato javob turgani uchun 0% (0/10) bo'ladi!
+    const sLose = moved[1];
+    expect(sLose.options[0]).not.toBe('Toshkent_OK');
+    const loseFin = await sAgent.post('/api/midterm/advance').set('x-csrf-token', sCsrf).send({ id: midId, token: sLose.tok, qIndex: 0, answer: 0 });
+    expect(loseFin.body).toMatchObject({ done: true, correct: 0, total: 1, percent: 0, score10: 0 });
   });
 });

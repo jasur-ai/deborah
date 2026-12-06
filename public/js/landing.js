@@ -129,6 +129,17 @@
     "cta.b1":"Kirish",
     "cta.b2":"Imkoniyatlar",
     "ftr.l2b":"Imkoniyatlar",
+    "ustoz.navAbout":"Haqida",
+    "ustoz.kicker":"O'qituvchilar maydoni",
+    "ustoz.h1":"Dars, jonli savol-javob va <em>oraliq nazorat</em>.",
+    "ustoz.lede":"Auditoriyada savollarni jonli uzating, guruhlaringiz uchun belgilangan hududda oraliq nazorat o'tkazing va natijalarni tartibli yuriting.",
+    "ustoz.p1t":"Jonli Cast",
+    "ustoz.p1d":"Savol sinf ekranida, javoblar talaba telefonida real vaqtda ko'rinadi.",
+    "ustoz.p2t":"Oraliq nazorat",
+    "ustoz.p2d":"Guruh ro'yxati, auditoriya GPS hududi va tasodifiy savollar bilan himoyalangan.",
+    "ustoz.p3t":"Shaxsiy ish maydoni",
+    "ustoz.p3d":"Har bir o'qituvchining testlari, guruhlari va 10 ballik natijalari alohida saqlanadi.",
+    "ustoz.legal":"© 2026 Deborah · O'qituvchilar maydoni",
   },
   /* S14 (BUG-089c): /uz-cyrl landing — 60 ta data-i18n elementi klientda almashtiriladi,
      lekin I18Nda uz-cyrl yo'q edi → aralash skript (server kirill, data-i18n lotin) */
@@ -257,6 +268,17 @@
     "cta.b2":"Имкониятлар",
     "ftr.l2b":"Имкониятлар",
     "feat.c4s":"Ҳар бир мавзу учун ўқиш материаллари.",
+    "ustoz.navAbout":"Ҳақида",
+    "ustoz.kicker":"Ўқитувчилар майдони",
+    "ustoz.h1":"Дарс, жонли савол-жавоб ва <em>оралиқ назорат</em>.",
+    "ustoz.lede":"Аудиторияда саволларни жонли узатинг, гуруҳларингиз учун белгиланган ҳудудда оралиқ назорат ўтказинг ва натижаларни тартибли юритинг.",
+    "ustoz.p1t":"Жонли Cast",
+    "ustoz.p1d":"Савол синф экранида, жавоблар талаба телефонида реал вақтда кўринади.",
+    "ustoz.p2t":"Оралиқ назорат",
+    "ustoz.p2d":"Гуруҳ рўйхати, аудитория GPS ҳудуди ва тасодифий саволлар билан ҳимояланган.",
+    "ustoz.p3t":"Шахсий иш майдони",
+    "ustoz.p3d":"Ҳар бир ўқитувчининг тестлари, гуруҳлари ва 10 баллик натижалари алоҳида сақланади.",
+    "ustoz.legal":"© 2026 Deborah · Ўқитувчилар майдони",
   },
   ru:{
     'hdr.kirish':'Вход',
@@ -385,6 +407,17 @@
     "cta.b1":"Вход",
     "cta.b2":"Возможности",
     "ftr.l2b":"Возможности",
+    "ustoz.navAbout":"О разделе",
+    "ustoz.kicker":"Кабинет преподавателя",
+    "ustoz.h1":"Занятия, живой Cast и <em>рубежный контроль</em>.",
+    "ustoz.lede":"Транслируйте вопросы на экран аудитории, проводите рубежный контроль в пределах заданной геозоны и ведите результаты по группам.",
+    "ustoz.p1t":"Живой Cast",
+    "ustoz.p1d":"Вопрос на экране класса, ответы со смартфонов студентов в реальном времени.",
+    "ustoz.p2t":"Рубежный контроль",
+    "ustoz.p2d":"Доступ по списку группы, GPS-зона аудитории и случайный выбор вопросов и вариантов.",
+    "ustoz.p3t":"Личное пространство",
+    "ustoz.p3d":"Тесты, группы и оценки по 10-балльной шкале каждого преподавателя хранятся отдельно.",
+    "ustoz.legal":"© 2026 Deborah · Кабинет преподавателя",
   },
   en:{
     'hdr.kirish':'Sign in',
@@ -513,6 +546,17 @@
     "cta.b1":"Sign in",
     "cta.b2":"Capabilities",
     "ftr.l2b":"Features",
+    "ustoz.navAbout":"About",
+    "ustoz.kicker":"Instructor space",
+    "ustoz.h1":"Lectures, live Cast and <em>midterm exams</em>.",
+    "ustoz.lede":"Project questions to the classroom screen, run geofenced midterm exams for your groups, and track results cleanly.",
+    "ustoz.p1t":"Live Cast",
+    "ustoz.p1d":"Questions on the class screen, student responses collected live from their phones.",
+    "ustoz.p2t":"Midterm control",
+    "ustoz.p2d":"Protected by group roster verification, classroom GPS boundary, and randomized items.",
+    "ustoz.p3t":"Isolated workspace",
+    "ustoz.p3d":"Each instructor's tests, groups, and 10-point results stay strictly private.",
+    "ustoz.legal":"© 2026 Deborah · Instructor space",
   }};
   var TITLES={uz:'Deborah',ru:'Deborah',en:'Deborah'};
   function applyLang(lang){
@@ -855,8 +899,11 @@
     fx.style.transition='opacity .5s ease';
     fx.style.opacity='0';
   });
-/* ── Mosaic (mini) ── */
+/* ── Mosaic (mini) + Cast demo (faqat #mini/#q/#beam mavjud sahifada) ── */
   var mini=document.getElementById('mini');
+  var q=document.getElementById('q');
+  var beam=document.getElementById('beam');
+  if(mini&&q&&beam){
   var cells=[];
   (function(){
     var dist=[20,43,27,10],n=42,arr=[];
@@ -872,12 +919,10 @@
     });
   })();
   /* ── Cast demo: avtomatik aylanish ── */
-  var q=document.getElementById('q');
   var optEls=document.querySelectorAll('[data-opt]');
   var bars=document.querySelectorAll('.opt .track i');
   var cap=document.querySelector('.cap');
   var devnote=document.getElementById('devnote');
-  var beam=document.getElementById('beam');
   var T={q:1300,opts:2100,bars:3000,mosaic:3200,note:4300,total:9000};
   var timers=[];
   function clearT(){timers.forEach(clearTimeout);timers=[];}
@@ -886,8 +931,8 @@
     beam.style.opacity=0;
     q.classList.remove('in');
     optEls.forEach(function(o){o.classList.remove('in');});
-    cap.classList.remove('in');
-    devnote.style.opacity=0;
+    if(cap)cap.classList.remove('in');
+    if(devnote)devnote.style.opacity=0;
     bars.forEach(function(b){b.style.width='0';});
     cells.forEach(function(c){c.style.opacity=0;c.style.transitionDelay='0s';});
   }
@@ -903,13 +948,13 @@
       timers.push(setTimeout(function(){o.classList.add('in');},T.opts+ix*140));
     });
     timers.push(setTimeout(function(){
-      cap.classList.add('in');
+      if(cap)cap.classList.add('in');
       bars.forEach(function(b){b.style.width=b.getAttribute('data-w')+'%';});
     },T.bars));
     cells.forEach(function(c,ix){
       timers.push(setTimeout(function(){c.style.transitionDelay=(ix%10)*90+'ms';c.style.opacity=1;},T.mosaic));
     });
-    timers.push(setTimeout(function(){devnote.style.opacity=1;},T.note));
+    timers.push(setTimeout(function(){if(devnote)devnote.style.opacity=1;},T.note));
     // Har bir savol sikli boshida vaqt 01:24 ga qaytadi — real cast'dagi
     // savol taymeri kabi; aks holda 00:00 da qotib 'yurmayapti' ko'rinadi.
     t=85;
@@ -929,10 +974,10 @@
     reset();
     q.classList.add('in');
     optEls.forEach(function(o){o.classList.add('in');});
-    cap.classList.add('in');
+    if(cap)cap.classList.add('in');
     bars.forEach(function(b){b.style.width=b.getAttribute('data-w')+'%';});
     cells.forEach(function(c){c.style.opacity=1;c.style.transitionDelay='0s';});
-    devnote.style.opacity=1;
+    if(devnote)devnote.style.opacity=1;
     beam.style.opacity=0;
     var el=document.getElementById('scTime');if(el)el.textContent='01:24';
   }
@@ -940,6 +985,7 @@
   else {
     setInterval(tick,1000);
     setTimeout(run,700);
+  }
   }
 
   /* ═══ S33 (uploads/index.html): Reveal ═══ */

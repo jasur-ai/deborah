@@ -62,6 +62,21 @@
     .ml-player-score{font-family:'Manrope',cursive;font-weight:800;font-size:.92rem;color:#9ed097;flex-shrink:0;}
     .ml-player--bad .ml-player-score{color:#fca5a5;}
     .ml-empty{padding:38px 20px;text-align:center;border-radius:16px;border:1px dashed var(--ml-line);color:var(--ml-muted);font-weight:700;}
+    .ml-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px;}
+    .ml-scroll::-webkit-scrollbar{width:5px;}
+    .ml-scroll::-webkit-scrollbar-thumb{background:rgba(201,165,101,.32);border-radius:99px;}
+    @media(min-width:901px){
+      html,body.ml-page{height:100dvh;overflow:hidden;}
+      .ml-top{flex:0 0 auto;padding:10px clamp(14px,2.4vw,26px);}
+      .ml-main{flex:1 1 auto;min-height:0;overflow:hidden;grid-template-columns:minmax(300px,390px) 1fr;gap:16px;padding:14px clamp(14px,2.4vw,26px);max-width:1600px;}
+      .ml-card{min-height:0;height:100%;overflow:hidden;padding:clamp(14px,1.8vw,22px);gap:12px;}
+      .ml-card--qr{justify-content:space-between;}
+      .ml-qr-stage{padding:14px;gap:10px;}
+      .ml-qr-frame{padding:10px;}
+      .ml-qr-frame img{width:clamp(140px,22vh,210px);height:clamp(140px,22vh,210px);}
+      .ml-code-big{font-size:clamp(1.8rem,3.1vw,2.5rem);}
+    }
+    @media(max-width:900px){.ml-main{grid-template-columns:1fr;}}
   </style>
 </head>
 <%
@@ -88,7 +103,7 @@
 
   <main class="ml-main">
     <!-- CHAP: QR KOD + KIRISH KODI (HUDDI CAST EKRANI) -->
-    <section class="ml-card">
+    <section class="ml-card ml-card--qr">
       <div>
         <h1 class="ml-title"><%= _m.title || _m.testName || 'Oraliq nazorat' %></h1>
         <div class="ml-meta" style="margin-top:10px">
@@ -147,13 +162,15 @@
         <span style="font-size:.78rem;color:var(--ml-muted);font-weight:700" id="ml-sync-note">Har 4 soniyada yangilanadi</span>
       </div>
 
-      <div id="ml-players-wrap">
-        <div class="ml-empty">QR kodni ekranda qoldiring — talabalar telefon kamerasi orqali ulanishi bilan shu yerda ko'rinadi.</div>
-      </div>
+      <div class="ml-scroll">
+        <div id="ml-players-wrap">
+          <div class="ml-empty">QR kodni ekranda qoldiring — talabalar telefon kamerasi orqali ulanishi bilan shu yerda ko'rinadi.</div>
+        </div>
 
-      <div id="ml-bonus-wrap" hidden>
-        <h2 class="ml-sec-title" style="margin-bottom:10px">📊 Natijalar reytingi (Ballar)</h2>
-        <div class="ml-players" id="ml-bonus-list"></div>
+        <div id="ml-bonus-wrap" hidden>
+          <h2 class="ml-sec-title" style="margin-bottom:10px">📊 Natijalar reytingi (10 ballik tizim)</h2>
+          <div class="ml-players" id="ml-bonus-list"></div>
+        </div>
       </div>
     </section>
   </main>
@@ -313,14 +330,20 @@
           : allAttempts.filter(function (a) { return a.groupId === selectedGroup; });
         var doneCount = list.filter(function (a) { return a.submitted; }).length;
         var workingCount = Math.max(0, list.length - doneCount);
-        var counted = list.filter(function (a) { return a.submitted && !a.disqualified && !a.zeroed && a.percent !== null; });
-        var avgVal = counted.length
-          ? Math.round(counted.reduce(function (sum, a) { return sum + (Number(a.percent) || 0); }, 0) / counted.length)
+        var counted = list.filter(function (a) { return a.submitted && !a.disqualified && a.percent !== null && a.percent !== undefined; });
+        function score10Of(c, t, raw) {
+          if (raw !== null && raw !== undefined) return Number(raw);
+          var tot = Number(t) || 0;
+          if (tot <= 0) return 0;
+          return Math.round((Math.max(0, Math.min(tot, Number(c) || 0)) / tot) * 100) / 10;
+        }
+        var avg10 = counted.length
+          ? Math.round((counted.reduce(function (sum, a) { return sum + score10Of(a.correct, a.total, a.score10); }, 0) / counted.length) * 10) / 10
           : null;
         document.getElementById('kpi-joined').textContent = String(list.length);
         document.getElementById('kpi-working').textContent = String(workingCount);
         document.getElementById('kpi-done').textContent = String(doneCount);
-        document.getElementById('kpi-avg').textContent = (hideScores || avgVal === null) ? '•••' : (avgVal + '%');
+        document.getElementById('kpi-avg').textContent = (hideScores || avg10 === null) ? '•••' : (avg10 + ' / 10');
 
         playersWrap.textContent = '';
         if (!list.length) {
@@ -334,9 +357,10 @@
           var grid = document.createElement('div');
           grid.className = 'ml-players';
           list.forEach(function (a) {
-            var isBad = !!a.disqualified || !!a.zeroed;
+            var isDq = !!a.disqualified;
+            var exitsN = Number(a.exits) || 0;
             var card = document.createElement('div');
-            card.className = 'ml-player' + (isBad ? ' ml-player--bad' : (a.submitted ? ' ml-player--done' : ''));
+            card.className = 'ml-player' + (isDq ? ' ml-player--bad' : (a.submitted ? ' ml-player--done' : ''));
             var left = document.createElement('div');
             left.style.minWidth = '0';
             var nm = document.createElement('div');
@@ -344,20 +368,21 @@
             nm.textContent = a.name || 'Talaba';
             var sb = document.createElement('div');
             sb.className = 'ml-player-sub';
-            var stLabel = a.disqualified
-              ? ('🚫 Diskvalifikatsiya (' + (a.exits || 3) + '/3)')
-              : (a.zeroed
-                ? ('⚠ Chiqib ketgan (' + (a.exits || 1) + '/3) · 0%')
-                : (a.submitted ? '✓ Topshirdi' : '● Ishlamoqda'));
+            var stLabel = isDq
+              ? ('🚫 Diskvalifikatsiya (' + (exitsN || 3) + '/3)')
+              : (a.submitted
+                ? (exitsN > 0 ? ('✓ Topshirdi (qayta: ' + exitsN + ')') : '✓ Topshirdi')
+                : (exitsN > 0 ? ('↻ Qayta boshlangan (' + exitsN + '/3)') : '● Ishlamoqda'));
             sb.textContent = (multi && a.groupTitle ? (a.groupTitle + ' · ') : '') + stLabel + (a.distance != null ? (' · ' + a.distance + ' m') : '');
             left.appendChild(nm);
             left.appendChild(sb);
             card.appendChild(left);
 
-            if (a.submitted || isBad) {
+            if (isDq || a.submitted) {
               var sc = document.createElement('div');
               sc.className = 'ml-player-score';
-              sc.textContent = hideScores ? (isBad ? '0' : '✓') : (isBad ? '0%' : ((a.correct ?? 0) + '/' + (a.total ?? 0) + ' (' + (a.percent ?? 0) + '%)'));
+              var s10 = a.submitted && !isDq ? score10Of(a.correct, a.total, a.score10) : null;
+              sc.textContent = isDq ? '—' : (hideScores ? '✓' : ((a.correct ?? 0) + '/' + (a.total ?? 0) + ' · ' + s10 + '/10'));
               card.appendChild(sc);
             }
             grid.appendChild(card);
@@ -369,12 +394,13 @@
         var board = selectedGroup === 'all'
           ? rawBoard
           : rawBoard.filter(function (b) { return b.groupId === selectedGroup; }).map(function (b, idx) {
-              return { rank: idx + 1, name: b.name, groupTitle: b.groupTitle, correct: b.correct, total: b.total, percent: b.percent };
+              return { rank: idx + 1, name: b.name, groupTitle: b.groupTitle, correct: b.correct, total: b.total, percent: b.percent, score10: b.score10 };
             });
         if (!hideScores && board.length) {
           bonusWrap.hidden = false;
           bonusList.textContent = '';
           board.forEach(function (b) {
+            var bs10 = score10Of(b.correct, b.total, b.score10);
             var bc = document.createElement('div');
             bc.className = 'ml-player ml-player--done';
             var bl = document.createElement('div');
@@ -383,12 +409,12 @@
             bn.textContent = '#' + b.rank + ' ' + b.name;
             var bs = document.createElement('div');
             bs.className = 'ml-player-sub';
-            bs.textContent = (multi && b.groupTitle ? (b.groupTitle + ' · ') : '') + b.percent + '% natija';
+            bs.textContent = (multi && b.groupTitle ? (b.groupTitle + ' · ') : '') + b.correct + '/' + b.total + ' (' + b.percent + '%)';
             bl.appendChild(bn);
             bl.appendChild(bs);
             var bp = document.createElement('div');
             bp.className = 'ml-player-score';
-            bp.textContent = b.correct + '/' + b.total + ' ball';
+            bp.textContent = bs10 + ' / 10 ball';
             bc.appendChild(bl);
             bc.appendChild(bp);
             bonusList.appendChild(bc);

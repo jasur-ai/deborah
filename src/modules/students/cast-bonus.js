@@ -53,8 +53,38 @@ export function annotatePodiumBonuses(rankedEntries = []) {
 }
 
 /**
+ * Bonus yozuvi aynan shu o'qituvchiga tegishlimi?
+ */
+export function bonusBelongsToTeacher(entry, { safeKey: tKey = '', username = '' } = {}) {
+  if (!entry || typeof entry !== 'object') return false;
+  const k = tKey ? safeKey(tKey) : (username ? safeKey(username) : '');
+  const eKey = entry.hostSafeKey ? safeKey(entry.hostSafeKey) : '';
+  const eUser = entry.hostUsername ? String(entry.hostUsername) : '';
+  if (k && eKey) return eKey === k;
+  if (k && eUser) return safeKey(eUser) === k;
+  if (username && eUser) return eUser === username;
+  return false;
+}
+
+/**
+ * Faqat bitta o'qituvchi (teacher) o'tkazgan Cast sessiyalaridan
+ * talabalarga yozilgan bonuslarni qaytaradi (boshqa o'qituvchi ballari ko'rinmaydi!).
+ */
+export function getTeacherStudentBonuses(allBonuses = {}, teacher = {}) {
+  const map = new Map();
+  Object.values(allBonuses || {}).forEach((entry) => {
+    if (!bonusBelongsToTeacher(entry, teacher)) return;
+    (Array.isArray(entry.awards) ? entry.awards : []).forEach((a) => {
+      if (!a || !a.studentId) return;
+      map.set(a.studentId, (map.get(a.studentId) || 0) + (Number(a.points) || 0));
+    });
+  });
+  return map;
+}
+
+/**
  * Barcha kundalik Cast sessiyalaridan yig'ilgan bonuslarni
- * `students/<sid>/bonus_points` maydoniga qayta hisoblab yozadi.
+ * `students/<sid>/bonus_points` hamda o'qituvchi kesimida `bonus_by_teacher` maydoniga qayta hisoblab yozadi.
  */
 export async function syncStudentCastBonuses(preloadedCastBonuses = null, preloadedStudents = null) {
   const [bonusSnap, studentsSnap] = await Promise.all([
@@ -64,15 +94,23 @@ export async function syncStudentCastBonuses(preloadedCastBonuses = null, preloa
   const allBonuses = preloadedCastBonuses || (bonusSnap && bonusSnap.exists() ? bonusSnap.val() || {} : {});
   const students = preloadedStudents || (studentsSnap && studentsSnap.exists() ? studentsSnap.val() || {} : {});
   const totals = {};
+  const byTeacher = {};
   Object.values(allBonuses).forEach((entry) => {
+    const tKey = safeKey((entry && (entry.hostSafeKey || entry.hostUsername)) || '') || '_unknown';
     (entry && Array.isArray(entry.awards) ? entry.awards : []).forEach((a) => {
       if (!a || !a.studentId) return;
-      totals[a.studentId] = (totals[a.studentId] || 0) + (Number(a.points) || 0);
+      const pts = Number(a.points) || 0;
+      totals[a.studentId] = (totals[a.studentId] || 0) + pts;
+      if (!byTeacher[a.studentId]) byTeacher[a.studentId] = {};
+      byTeacher[a.studentId][tKey] = (byTeacher[a.studentId][tKey] || 0) + pts;
     });
   });
   await Promise.all(
     Object.keys(students).map((sid) =>
-      fb.update(`students/${sid}`, { bonus_points: totals[sid] || 0 }).catch(() => {})
+      fb.update(`students/${sid}`, {
+        bonus_points: totals[sid] || 0,
+        bonus_by_teacher: byTeacher[sid] || {},
+      }).catch(() => {})
     )
   );
   return totals;
@@ -104,19 +142,20 @@ export async function awardDailyCastBonus({ sessionId, hostUsername = '', hostSa
     });
   }
 
+  const teacherKey = safeKey(hostSafeKey || hostUsername || '');
   const allStudents = Object.entries(studentsObj)
     .filter(([, s]) => s && typeof s === 'object')
     .map(([id, s]) => ({ id, ...s }));
   const preferred = hostGroupIds.size
     ? allStudents.filter((s) => s.group_id && hostGroupIds.has(s.group_id))
     : [];
+  // O'qituvchining o'z guruhlari bo'lsa, faqat o'z talabalariga yozamiz (boshqa o'qituvchi guruhiga o'tib ketmasin)
+  const candidates = hostGroupIds.size ? preferred : allStudents;
 
   const awards = [];
   const usedIds = new Set();
   podium.forEach((p) => {
-    let matched = preferred.find((s) => !usedIds.has(s.id) && studentMatchesAlias(s, p.displayAlias))
-      || allStudents.find((s) => !usedIds.has(s.id) && studentMatchesAlias(s, p.displayAlias))
-      || null;
+    const matched = candidates.find((s) => !usedIds.has(s.id) && studentMatchesAlias(s, p.displayAlias)) || null;
     if (matched) {
       usedIds.add(matched.id);
       p.studentId = matched.id;
@@ -135,6 +174,7 @@ export async function awardDailyCastBonus({ sessionId, hostUsername = '', hostSa
   const record = {
     sessionId: String(sessionId),
     updatedAt: Date.now(),
+    hostSafeKey: teacherKey,
     hostUsername: String(hostUsername || ''),
     awards,
   };
@@ -151,6 +191,8 @@ export async function awardDailyCastBonus({ sessionId, hostUsername = '', hostSa
 export default {
   CAST_PODIUM_BONUSES,
   annotatePodiumBonuses,
+  bonusBelongsToTeacher,
+  getTeacherStudentBonuses,
   syncStudentCastBonuses,
   awardDailyCastBonus,
 };

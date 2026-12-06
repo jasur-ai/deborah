@@ -94,34 +94,24 @@ describe('Landing — HTTP routing (CAST demo 1:1 — tasdiqlangan cast.html por
     expect(html).toContain('EDK-4821');
     expect(html).toContain('Response mosaic · 42 javob');
     expect(html).toContain('SELECT DISTINCT');
-    // O'qituvchi landing (S33 index namunasi) /ustoz'da — o'z hero nusxasi bilan
+    // O'qituvchi maydoni (/ustoz) — ixcham tanishtiruv + to'g'ridan-to'g'ri kirish, tijorat gaplarsiz
     const t = await (await fetch(`${serverUrl}/ustoz`)).text();
-    expect(t).toContain('O\'qituvchi ishi — <em>yengil</em>.<br>Dars — samarali.');
-    expect(t).toContain('Bepul boshlash');
+    expect(t).toContain('Dars, jonli savol-javob va <em>oraliq nazorat</em>.');
+    expect(t).not.toContain('Bepul boshlash');
   });
 
-  it('S33 — tartib: hero → stats → feat → qadam → signal → auth → cred → cta (/ustoz)', async () => {
-    // S34: bu struktura o'qituvchi landing'ida (index.ejs) — /ustoz'da; / esa cast landing
+  it('USTOZ — tartib: tanishtiruv (#top + 3 uz-pillar) → #auth (Kirish/Ariza) → #kontakt (tijorat bloklarsiz)', async () => {
     const html = await (await fetch(`${serverUrl}/ustoz`)).text();
     const pos = (needle) => html.indexOf(needle);
     expect(pos('id="top"')).toBeGreaterThan(-1);
-    expect(pos('class="stats"')).toBeGreaterThan(pos('id="top"'));
-    expect(pos('id="feat"')).toBeGreaterThan(pos('class="stats"'));
-    expect(pos('id="qadam"')).toBeGreaterThan(pos('id="feat"'));
-    expect(pos('id="signal"')).toBeGreaterThan(pos('id="qadam"'));
-    expect(pos('id="auth"')).toBeGreaterThan(pos('id="signal"'));
-    expect(pos('class="cred-in"')).toBeGreaterThan(pos('id="auth"'));
-    expect(pos('class="cta-stamp')).toBeGreaterThan(pos('class="cred-in"'));
-    // hero ichida jonli cast ekrani
-    expect(pos('id="cast"')).toBeGreaterThan(pos('id="top"'));
-    expect(pos('id="cast"')).toBeLessThan(pos('class="stats"'));
-    // 9 ta imkoniyat kartasi
-    expect((html.match(/class="f-card reveal"/g) || []).length).toBe(9);
-    // Join overlay: 5–7 xonali kod (maxlength 7)
+    expect(pos('id="auth"')).toBeGreaterThan(pos('id="top"'));
+    expect(pos('id="kontakt"')).toBeGreaterThan(pos('id="auth"'));
+    expect((html.match(/class="uz-pillar"/g) || []).length).toBe(3);
+    expect(html).toContain('id="fLogin"');
+    expect(html).toContain('id="fTeacherApply"');
     expect(html).toContain('id="joinOverlay"');
     expect(html).toMatch(/id="jcode"[^>]*maxlength="7"/);
-    // Eski demo bo'limlari YO'Q
-    for (const gone of ['ld-roles', 'ld-demo', 'ld-trust', 'ld-how', 'data-theme-state-btn']) {
+    for (const gone of ['Bepul boshlash', 'class="stats"', 'class="cta-stamp', 'AI slaydlar', 'ld-roles', 'ld-demo', 'ld-trust', 'ld-how', 'data-theme-state-btn']) {
       expect(html).not.toContain(gone);
     }
   });

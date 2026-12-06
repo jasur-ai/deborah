@@ -93,6 +93,13 @@
     .mt-fb-rates input:checked + span{border-color:var(--mt-stage-gold);background:rgba(201,165,101,.18);color:#f0dcb0;}
     .mt-fb textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--mt-stage-line);background:rgba(201,165,101,.06);color:var(--mt-stage-text);font:inherit;padding:12px;min-height:86px;}
 
+    @media(min-width:769px){
+      html,body.mt-stage-page{height:100dvh;overflow:hidden;}
+      .mt-stage{height:100dvh;min-height:0;overflow:hidden;}
+      .mt-body{flex:1 1 auto;min-height:0;overflow-y:auto;align-items:center;padding:clamp(14px,2.2vh,26px) clamp(16px,3vw,34px);}
+      .mt-panel{margin:auto 0;}
+    }
+
     @media(max-width:640px){
       .mt-top{flex-wrap:wrap;gap:10px;}
       .mt-progress{margin-left:0;order:4;width:100%;}
@@ -123,15 +130,16 @@
           <section class="mt-result <%= disqualified ? 'mt-dq' : '' %>">
             <% if (disqualified) { %>
               <div class="mt-result-num">Diskvalifikatsiya</div>
-              <div class="mt-result-lbl">Urinish bekor qilindi</div>
-              <div class="mt-result-sub">Imtihon davomida <%= maxExits || 3 %> marta sayt/oynadan chiqib ketdingiz. Natija <b>0</b> — hisobga olinmaydi. O'qituvchingizga murojaat qiling.</div>
-            <% } else if (zeroed) { %>
-              <div class="mt-result-num">0%</div>
-              <div class="mt-result-lbl">Hisob saqlanmadi</div>
-              <div class="mt-result-sub">Nazorat davomida saytdan chiqib ketgansiz — bu urinish natijasi <b>0</b> va hisobga olinmaydi.</div>
-            <% } else { %>
-              <div class="mt-result-num"><%= Number(result && result.percent) || 0 %>%</div>
-              <div class="mt-result-lbl">Natija: <%= Number(result && result.correct) || 0 %> / <%= Number(result && result.total) || 0 %> to'g'ri javob</div>
+              <div class="mt-result-lbl">Urinish darhol yopildi</div>
+              <div class="mt-result-sub">Imtihon davomida <%= maxExits || 3 %> marta sayt/oynadan chiqib ketdingiz. Urinish diskvalifikatsiya qilindi va ishlangan ballar hisobga olinmaydi. O'qituvchingizga murojaat qiling.</div>
+            <% } else {
+              const _total = Number(result && result.total) || 0;
+              const _corr = Number(result && result.correct) || 0;
+              const _pct = Number(result && result.percent) || 0;
+              const _s10 = (result && result.score10 != null) ? Number(result.score10) : (_total > 0 ? Math.round((_corr / _total) * 100) / 10 : 0);
+            %>
+              <div class="mt-result-num"><%= _s10 %> / 10 ball</div>
+              <div class="mt-result-lbl">To'g'ri javoblar: <%= _corr %> / <%= _total %> (<%= _pct %>%)</div>
               <div class="mt-result-sub">Javoblaringiz o'qituvchiga yuborildi. Bu sahifani yopishingiz mumkin.</div>
             <% } %>
           </section>
@@ -165,20 +173,20 @@
               const _nBreaks = (_bEvery > 0 && _qCnt > _bEvery) ? Math.floor((_qCnt - 1) / _bEvery) : 0;
               const _totalMin = Math.max(1, Math.ceil((_qCnt * _secPerQ + _nBreaks * _bSec) / 60));
             %>
-            <p><b><%= mid.groupTitle || '—' %></b> guruhi uchun. Savollar test bankidan <b>har bir talabaga teng taqsimlangan</b> holda tushadi. Har savolga alohida vaqt beriladi — vaqt tugasa keyingisiga o'tadi, orqaga qaytish yo'q.<% if (_nBreaks > 0) { %> Har <b><%= _bEvery %></b> ta savoldan so'ng <b><%= Math.max(1, Math.round(_bSec / 60)) %> daqiqalik</b> mini-tanaffus beriladi.<% } %></p>
+            <p><b><%= mid.groupTitle || '—' %></b> guruhi uchun. Savollar test bankidan <b>har bir talabaga teng taqsimlanadi</b> va A–D variantlar o'rni ham har bir talabada tasodifiy almashadi. Har savolga alohida vaqt beriladi — vaqt tugasa keyingisiga o'tadi, orqaga qaytish yo'q.<% if (_nBreaks > 0) { %> Har <b><%= _bEvery %></b> ta savoldan so'ng <b><%= Math.max(1, Math.round(_bSec / 60)) %> daqiqalik</b> mini-tanaffus beriladi.<% } %></p>
             <div class="mt-stats">
               <div class="mt-stat"><b><%= questionCount || qTotal || 0 %></b><span>savol</span></div>
               <div class="mt-stat"><b><%= _perQLabel %></b><span>har savolga</span></div>
               <div class="mt-stat"><b><%= _totalMin %></b><span>daqiqa jami</span></div>
             </div>
-            <div class="mt-rules"><%- icon('alertTriangle', 16) %> <span>Diqqat: Imtihon davomida ilova yoki brauzer oynasidan chiqib ketsangiz natijangiz 0% bo'ladi. <%= (maxExits || 3) - 1 %> marta ogohlantirishdan so'ng <%= maxExits || 3 %>-marta chiqishda avtomatik diskvalifikatsiya qilinasiz!</span></div>
+            <div class="mt-rules"><%- icon('alertTriangle', 16) %> <span>Diqqat: Imtihon davomida ilova yoki brauzer oynasidan chiqib ketsangiz oldingi javoblaringiz 0 qilinib, test yangi tasodifiy savollar bilan 1-savoldan qayta boshlanadi. <%= maxExits || 3 %>-marta chiqishda urinish darhol yopilib diskvalifikatsiya qilinasiz (ishlangan ball yozilmaydi)!</span></div>
             <button class="mt-btn" id="mt-start" type="button"><%- icon('play', 16) %> Boshlash</button>
             <div class="mt-status" id="mt-start-status" role="status" aria-live="polite"></div>
           </section>
         <% } else { %>
-          <div class="mt-warnbar <%= (zeroed || (exits && exits > 0)) ? 'show danger' : '' %>" id="mt-warnbar">
+          <div class="mt-warnbar <%= (exits && exits > 0) ? 'show danger' : '' %>" id="mt-warnbar">
             <%- icon('alertTriangle', 15) %>
-            <span id="mt-warn-text"><%= (zeroed || (exits && exits > 0)) ? ('Diqqat! Imtihon oynasidan chiqib ketdingiz (' + (exits || 1) + '/' + (maxExits || 3) + '). Natija 0% deb qayd etildi — ' + (maxExits || 3) + '-marta chiqishda diskvalifikatsiya qilinasiz!') : '' %></span>
+            <span id="mt-warn-text"><%= (exits && exits > 0) ? ('Diqqat! Imtihon oynasidan chiqib ketdingiz (' + exits + '/' + (maxExits || 3) + '). Oldingi javoblar 0 qilindi va test yangi savollar bilan 1-savoldan qayta boshlandi — ' + (maxExits || 3) + '-marta chiqishda diskvalifikatsiya qilinasiz!') : '' %></span>
           </div>
 
           <section class="mt-break <%= (typeof onBreak !== 'undefined' && onBreak) ? 'show' : '' %>" id="mt-break">
@@ -186,7 +194,7 @@
             <h2 class="mt-qtext" id="mt-break-title" style="margin:0"><%= qIndex || 0 %> / <%= qTotal || 1 %> savol yakunlandi</h2>
             <div class="mt-break-clock" id="mt-break-clock">--:--</div>
             <p class="mt-hint" style="max-width:520px;font-size:.92rem;line-height:1.55">Ko'z va diqqatingizni bir oz dam oldiring. Taymer tugashi bilan keyingi bosqich avtomatik boshlanadi yoki hoziroq davom etishingiz mumkin.</p>
-            <div class="mt-rules" style="margin:4px 0;max-width:560px;text-align:left"><%- icon('alertTriangle', 16) %> <span>Diqqat: Tanaffus paytida ham brauzer yoki ilovadan chiqmang! Chiqib ketilsa natija 0% bo'ladi va <%= maxExits || 3 %>-marta chiqishda diskvalifikatsiya qilinasiz.</span></div>
+            <div class="mt-rules" style="margin:4px 0;max-width:560px;text-align:left"><%- icon('alertTriangle', 16) %> <span>Diqqat: Tanaffus paytida ham brauzer yoki ilovadan chiqmang! Chiqib ketilsa test yangi savollar bilan 0 dan qayta boshlanadi va <%= maxExits || 3 %>-marta chiqishda diskvalifikatsiya qilinasiz.</span></div>
             <button class="mt-btn" id="mt-break-resume" type="button">Kutmasdan davom etish →</button>
           </section>
 
@@ -223,7 +231,7 @@
       qTotal: Number(qTotal) || 0,
       secondsPerQuestion: Number(secondsPerQuestion) || 60,
       current: current || null,
-      savedAnswer: (current && attempt && attempt.answers) ? (attempt.answers[current.index] !== undefined ? attempt.answers[current.index] : null) : null,
+      savedAnswer: (typeof savedAnswer !== 'undefined' && savedAnswer !== null) ? savedAnswer : null,
       serverNow: Number(Date.now())
     }).replace(/</g, '\\u003c') %>;
   </script>
@@ -425,8 +433,8 @@
         state.deadline = Number(j.qDeadline) || 0;
         state.seconds = Number(j.secondsPerQuestion) || state.seconds;
         if (j.serverNow) state.skew = Number(j.serverNow) - Date.now();
-        state.answer = null;
-        MT.savedAnswer = null;
+        state.answer = (j.savedAnswer !== undefined && j.savedAnswer !== null) ? j.savedAnswer : null;
+        MT.savedAnswer = state.answer;
         setProgress(state.index, state.total);
         renderQuestion(j.question);
         startTimer();
@@ -499,7 +507,7 @@
         });
       }
 
-      // ── Ilovadan / brauzer oynasidan chiqish: 1-2-marta → 0% + ogohlantirish, 3-marta → diskvalifikatsiya ──
+      // ── Ilovadan / brauzer oynasidan chiqish: 1-2-marta → 0 dan yangi savollar bilan restart, 3-marta → diskvalifikatsiya ──
       var leftApp = false;
       var internalNav = false;
       var activeHideEventId = null;
@@ -516,7 +524,11 @@
         }
         if (warnBar && warnText) {
           warnBar.className = 'mt-warnbar show danger';
-          warnText.textContent = 'Diqqat! Imtihon oynasidan chiqib ketdingiz (' + MT.exits + '/' + (MT.maxExits || 3) + '). Natija 0% deb qayd etildi — ' + (MT.maxExits || 3) + '-marta chiqishda diskvalifikatsiya qilinasiz!';
+          warnText.textContent = 'Diqqat! Imtihon oynasidan chiqib ketdingiz (' + MT.exits + '/' + (MT.maxExits || 3) + '). Oldingi javoblar 0 qilindi va test yangi savollar bilan 1-savoldan qayta boshlandi — ' + (MT.maxExits || 3) + '-marta chiqishda diskvalifikatsiya qilinasiz!';
+        }
+        if (data.restarted && document.visibilityState === 'visible') {
+          internalNav = true;
+          location.reload();
         }
       }
 
