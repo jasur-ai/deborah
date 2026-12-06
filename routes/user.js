@@ -20,6 +20,7 @@ import { PANEL_COPY, resolvePanelLang, htmlLangOf, localeOf } from '../data/pane
 import { builderCopyFor } from '../data/test-builder-i18n.js';
 import { practiceCopyFor } from '../data/practice-i18n.js';
 import { getTeacherStudentBonuses } from '../src/modules/students/cast-bonus.js';
+import { publicScopeForRole, listAccessiblePublicTests, findAccessiblePublicTest } from '../src/modules/tests/visibility.js';
 
 const router = Router();
 
@@ -241,6 +242,7 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
       // Sidebar rol sha'ni: o'qituvchi /user/tests va /user/panel'da ham o'z
       // (teacher) navigatsiyasini ko'rsatadi — "Talaba" yorlig'i chiqmaydi.
       role: user.role || 'student',
+      publicScope: publicScopeForRole(user.role),
       // 09/2026: Cast studio — VIP userlargina to'liq sozlamalar (studioSimple=false)
       isVip: !!isVip,
       // 09/2026 (user qarori): Eksport (JSON) faqat VIP/rahbariyat uchun —
@@ -449,15 +451,19 @@ router.post('/api/tests/save', async (req, res) => {
       updated_at: Date.now(), // S15 BUG-097
       archived: wasArchived, // S15 BUG-097: edit arxivlangan testni qayta tiriltirmasin
       isPublic, // Preserved from existing test, default false
+      publicScope: isPublic ? publicScopeForRole(user.role) : null,
     };
 
     await fb.set(`users/${user.safeKey}/tests/${testKey}`, testData);
 
     // Sync public_tests on edit (name/count may have changed)
     if (isPublic) {
+      const scope = publicScopeForRole(user.role);
       await fb.update(`public_tests/${user.safeKey}__${testKey}`, {
         name: name.trim(),
         count: questions.length,
+        authorRole: user.role || 'student',
+        publicScope: scope,
       });
     }
 
@@ -594,15 +600,19 @@ router.post('/api/tests/toggle-public', async (req, res) => {
     const test = snap.val();
     const newVal = !test.isPublic;
     const globalKey = `${userKey}__${key}`;
-    
-    await fb.update(`users/${userKey}/tests/${key}`, { isPublic: newVal });
-    
-    // Sync public_tests collection
+    const role = req.session.user.role || 'student';
+    const scope = newVal ? publicScopeForRole(role) : null;
+
+    await fb.update(`users/${userKey}/tests/${key}`, { isPublic: newVal, publicScope: scope });
+
+    // Sync public_tests collection (role-scoped: teacher -> teacher, student -> student)
     if (newVal) {
       await fb.set(`public_tests/${globalKey}`, {
         name: test.name || 'Test',
         authorName: req.session.user.username || userKey,
         authorUid: userKey,
+        authorRole: role,
+        publicScope: scope,
         testKey: key,
         count: test.questions?.length || test.count || 0,
         created: Date.now(),
@@ -610,8 +620,8 @@ router.post('/api/tests/toggle-public', async (req, res) => {
     } else {
       await fb.remove(`public_tests/${globalKey}`);
     }
-    
-    res.json({ success: true, isPublic: newVal });
+
+    res.json({ success: true, isPublic: newVal, publicScope: scope });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -645,25 +655,23 @@ router.get('/api/tests/search', async (req, res) => {
     const results = [];
     const seenKeys = new Set();
 
-    // S22 matritsa: ommaviy kutubxona faqat VIP — oddiy user faqat o'z testlarini ko'radi
-    const vipForSearch = await isCurrentUserVip(req);
-    // 1️⃣ Search public_tests collection (fast, indexed)
+    // 1️⃣ Role-scoped public_tests: ustoz → faqat ustozlar, talaba → faqat talabalar
     try {
-      const pubSnap = vipForSearch ? await fb.get('public_tests') : null;
-      if (pubSnap.exists()) {
-        const pubTests = pubSnap.val();
-        for (const [globalKey, pub] of Object.entries(pubTests)) {
-          const testName = canon(pub.name);
-          if (!testName.includes(query)) continue;
-          
-          results.push({
-            userName: pub.authorName || pub.authorUid || 'Noma\'lum',
-            testName: pub.name || 'Test',
-            testKey: pub.testKey,
-            count: pub.count || 0,
-          });
-          seenKeys.add(globalKey);
-        }
+      const pubList = await listAccessiblePublicTests(req.session.user);
+      for (const pub of pubList) {
+        const testName = canon(pub.name);
+        if (!testName.includes(query)) continue;
+
+        results.push({
+          userName: pub.authorName || pub.authorUid || 'Noma\'lum',
+          authorUid: pub.authorUid || '',
+          publicScope: pub.publicScope,
+          isOwn: pub.authorUid === currentUser,
+          testName: pub.name || 'Test',
+          testKey: pub.testKey,
+          count: pub.count || 0,
+        });
+        seenKeys.add(pub.globalKey);
       }
     } catch (_) {}
 
@@ -683,6 +691,9 @@ router.get('/api/tests/search', async (req, res) => {
             
             results.push({
               userName: req.session.user.username || currentUser,
+              authorUid: currentUser,
+              publicScope: test.isPublic ? publicScopeForRole(req.session.user.role) : null,
+              isOwn: true,
               testName: test.name || 'Test',
               testKey,
               count: test.questions?.length || test.count || 0,
@@ -916,23 +927,16 @@ async function loadPracticeQuestions(req, res) {
   }
   const user = req.session.user;
   if (source === 'user') {
-    // O'z testi YOKI boshqa userning public testi
+    // O'z testi YOKI rolga mos boshqa userning ommaviy testi
     const ownSnap = await fb.get(`users/${user.safeKey}/tests/${key}`);
     if (ownSnap.exists()) {
       const d = ownSnap.val();
       return { title: d.name || 'Test', questions: Array.isArray(d.questions) ? d.questions : [] };
     }
-    const pubSnap = await fb.get(`public_tests`);
-    if (pubSnap.exists()) {
-      for (const [globalKey, meta] of Object.entries(pubSnap.val() || {})) {
-        if (meta && meta.testKey === key) {
-          const authorSnap = await fb.get(`users/${meta.authorUid}/tests/${key}`);
-          if (authorSnap.exists()) {
-            const d = authorSnap.val();
-            return { title: d.name || 'Ommaviy test', questions: Array.isArray(d.questions) ? d.questions : [] };
-          }
-        }
-      }
+    const owner = String(req.query.owner || req.body?.owner || '').trim();
+    const found = await findAccessiblePublicTest(user, key, { authorUid: owner });
+    if (found) {
+      return { title: found.test.name || 'Ommaviy test', questions: Array.isArray(found.test.questions) ? found.test.questions : [] };
     }
     return { err: res.status(404).json({ ok: false, error: 'not_found' }) };
   }
@@ -1172,12 +1176,9 @@ router.post('/api/practice/grade', async (req, res) => {
       const isOwn = ownSnap.exists();
       let testOwner = null;
       if (!isOwn) {
-        const pub = await fb.get('public_tests');
-        if (pub.exists()) {
-          for (const [gk, meta] of Object.entries(pub.val() || {})) {
-            if (meta && meta.testKey === testKey && meta.authorUid) { testOwner = meta.authorUid; break; }
-          }
-        }
+        const owner = String(req.body?.owner || req.query.owner || '').trim();
+        const found = await findAccessiblePublicTest(user, testKey, { authorUid: owner });
+        if (found) testOwner = found.ownerUid;
       }
       const histId = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
       const record = {

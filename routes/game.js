@@ -8,6 +8,7 @@ import { fb } from '../firebase/admin.js';
 import { requireAuth } from '../middleware/auth.js';
 import { CARTOON_CHARS, GAME_SETTINGS, DB_PATHS } from '../utils/constants.js';
 import { normalizeQuestion } from '../utils/helpers.js';
+import { findAccessiblePublicTest } from '../src/modules/tests/visibility.js';
 
 const router = Router();
 
@@ -37,21 +38,24 @@ function normalizeGameQuestion(q) {
 /**
  * Load questions from Firebase based on source type
  */
-async function loadGameQuestions(source, key, chunk) {
+async function loadGameQuestions(source, key, chunk, sessionUser = null, owner = '') {
   let questions = [];
   let testName = 'Test';
 
   try {
-    if (source === 'user' && key) {
-      const allUsersSnap = await fb.get('users');
-      const users = allUsersSnap.val() || {};
-      for (const [, userData] of Object.entries(users)) {
-        if (userData.tests && userData.tests[key]) {
-          const data = userData.tests[key];
-          questions = (data.questions || []).map(normalizeQuestion).filter(Boolean);
-          testName = data.name || key;
-          break;
-        }
+    if (source === 'user' && key && /^[A-Za-z0-9_.-]{1,120}$/.test(key) && !key.includes('..')) {
+      let data = null;
+      if (sessionUser && sessionUser.safeKey) {
+        const ownSnap = await fb.get(`${DB_PATHS.USERS}/${sessionUser.safeKey}/tests/${key}`);
+        if (ownSnap.exists()) data = ownSnap.val();
+      }
+      if (!data) {
+        const found = await findAccessiblePublicTest(sessionUser, key, { authorUid: owner });
+        if (found) data = found.test;
+      }
+      if (data) {
+        questions = (data.questions || []).map(normalizeQuestion).filter(Boolean);
+        testName = data.name || key;
       }
     } else if (source === 'mock' && key) {
       const snap = await fb.get(`${DB_PATHS.MOCK_FANS}/${key}`);
@@ -102,13 +106,13 @@ async function loadGameQuestions(source, key, chunk) {
 
 // ── Host Game Page (with test data from query params) ──
 router.get('/host', requireAuth, async (req, res) => {
-  const { testName: tn, source, key, chunk, time, type, auto } = req.query;
+  const { testName: tn, source, key, chunk, owner, time, type, auto } = req.query;
   
   let questions = [];
   let testName = tn || 'Test';
 
   if (source && key) {
-    const loaded = await loadGameQuestions(source, key, chunk);
+    const loaded = await loadGameQuestions(source, key, chunk, req.session?.user || null, String(owner || ''));
     questions = loaded.questions;
     testName = loaded.testName;
   }

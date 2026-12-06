@@ -280,12 +280,14 @@
                     <span><%= t.count %> ta savol</span>
                     <% if (t.subject) { %><span>· <%= t.subject %></span><% } %>
                     <span>· <%= new Date(t.updatedAt || t.createdAt || Date.now()).toLocaleDateString('uz-UZ') %></span>
+                    <span>· <%= t.isPublic ? 'Ommaviy (ustozlar)' : 'Shaxsiy' %></span>
                   </div>
                 </div>
               </div>
               <div class="tp-test-btns">
                 <button type="button" class="tp-btn tp-btn--cast" data-tp-cast="<%= t.key %>" data-tp-name="<%= t.name %>"><%- icon('play', 14) %> Cast qilish</button>
                 <a class="tp-btn tp-btn--midterm" href="/user/midterm?test=<%= encodeURIComponent(t.key) %>#mtq-form"><%- icon('target', 14) %> Oraliq nazoratga qo'shish</a>
+                <button type="button" class="tp-btn" data-tp-vis="<%= t.key %>" title="Faqat o'qituvchilarga ko'rinadi — talabalarga yopiq"><%- icon(t.isPublic ? 'shield' : 'globe', 14) %> <%= t.isPublic ? 'Shaxsiy qilish' : 'Ommaviy (ustozlar)' %></button>
                 <a class="tp-btn" href="/user/create-test?edit=<%= encodeURIComponent(t.key) %>"><%- icon('edit', 14) %> Tahrirlash</a>
                 <button type="button" class="tp-btn tp-btn--danger" data-tp-del="<%= t.key %>" data-tp-name="<%= t.name %>" title="Testni o'chirish" aria-label="Testni o'chirish"><%- icon('trash', 14) %></button>
               </div>
@@ -331,6 +333,30 @@
                 if (meta) meta.textContent = 'Test: ' + name;
                 if (window.CastStudio && key) {
                   window.CastStudio.open({ source: 'user', key: key, chunk: null });
+                }
+                return;
+              }
+              var visBtn = e.target.closest('[data-tp-vis]');
+              if (visBtn) {
+                var vKey = visBtn.getAttribute('data-tp-vis');
+                if (!vKey) return;
+                visBtn.disabled = true;
+                try {
+                  var rVis = await fetch('/user/api/tests/toggle-public', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.__CSRF_TOKEN || '' },
+                    body: JSON.stringify({ key: vKey })
+                  });
+                  if (rVis.ok) {
+                    location.reload();
+                  } else {
+                    alert('Holatni o\'zgartirishda xatolik');
+                  }
+                } catch (err) {
+                  alert('Tarmoq xatosi: ' + err.message);
+                } finally {
+                  visBtn.disabled = false;
                 }
                 return;
               }

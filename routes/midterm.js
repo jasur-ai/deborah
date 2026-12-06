@@ -34,6 +34,7 @@ import { listFeedback } from '../services/feedback.js';
 import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
 import { generateQrDataUrl } from '../src/modules/auth/mfa-totp.js';
 import { syncStudentCastBonuses } from '../src/modules/students/cast-bonus.js';
+import { listAccessiblePublicTests, findAccessiblePublicTest } from '../src/modules/tests/visibility.js';
 
 const router = Router();
 
@@ -249,21 +250,47 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
   }
   try {
     await mergeDuplicateGroups(user.username || 'teacher').catch(() => ({}));
-    const [testsSnap, groupsSnap, studentsSnap, midSnap, attemptsSnap] = await Promise.all([
+    const [testsSnap, groupsSnap, studentsSnap, midSnap, attemptsSnap, pubList] = await Promise.all([
       fb.get(`users/${user.safeKey}/tests`),
       fb.get('groups'),
       fb.get('students'),
       fb.get('midterms'),
       fb.get('midterm_attempts'),
+      listAccessiblePublicTests(user, { excludeSelf: true }),
     ]);
 
-    const tests = Object.entries(testsSnap.exists() ? testsSnap.val() || {} : {})
+    const testsMap = testsSnap.exists() ? testsSnap.val() || {} : {};
+    const tests = Object.entries(testsMap)
       .map(([key, t]) => ({
         key,
         name: t?.name || key,
         count: Array.isArray(t?.questions) ? t.questions.length : 0,
+        isPublic: !!t?.isPublic,
       }))
       .sort((a, b) => String(a.name).localeCompare(String(b.name), 'uz'));
+
+    // Boshqa ustozlar ommaviy qilgan testlar (talaba ommaviy testlari BU YERGA TUSHMAYDI)
+    const sharedTests = [];
+    for (const p of pubList || []) {
+      if (!p || !p.authorUid || !p.testKey) continue;
+      try {
+        const tSnap = await fb.get(`users/${p.authorUid}/tests/${p.testKey}`);
+        if (!tSnap.exists()) continue;
+        const tVal = tSnap.val() || {};
+        if (tVal.isPublic !== true) continue;
+        const cnt = Array.isArray(tVal.questions) ? tVal.questions.length : 0;
+        if (!cnt) continue;
+        sharedTests.push({
+          value: `pub:${p.authorUid}__${p.testKey}`,
+          key: p.testKey,
+          ownerId: p.authorUid,
+          authorName: p.authorName || p.authorUid,
+          name: tVal.name || p.name || p.testKey,
+          count: cnt,
+        });
+      } catch (_) {}
+    }
+    sharedTests.sort((a, b) => String(a.name).localeCompare(String(b.name), 'uz'));
 
     const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};
     const perGroup = {};
@@ -289,11 +316,15 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
       .map(([id, m]) => {
         const groupsList = midtermGroupList(m, groupsRaw);
         const groupTitle = groupsList.map((g) => g.title).join(', ') || m.groupTitle || '';
+        const isOwnTest = !m.testOwnerId || m.testOwnerId === user.safeKey;
+        const testIsPublic = isOwnTest ? !!testsMap[m.testKey]?.isPublic : true;
         return {
           id,
           ...m,
           groupsList,
           groupTitle,
+          isOwnTest,
+          testIsPublic,
           summary: attemptSummary(attemptsAll[id]),
           disqualifiedCount: Object.values(attemptsAll[id] || {}).filter((a) => a && a.disqualified).length,
         };
@@ -306,6 +337,7 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
       user,
       ...shellCtx(user.role),
       tests,
+      sharedTests,
       groups,
       midterms,
       // Testlarim sahifasidan "Oraliq nazoratga biriktirish" havolasi shu testni tanlab keladi.
@@ -326,11 +358,41 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
     if (!['teacher', 'admin'].includes(user.role)) return res.status(403).json({ ok: false, error: 'forbidden' });
     const body = req.body || {};
 
-    const testKey = clean(body.testKey, 64);
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(testKey)) return res.status(400).json({ ok: false, error: 'test_required', message: 'Testni tanlang' });
-    const testSnap = await fb.get(`users/${user.safeKey}/tests/${testKey}`);
-    if (!testSnap.exists()) return res.status(404).json({ ok: false, error: 'test_not_found', message: 'Test topilmadi' });
-    const test = testSnap.val() || {};
+    const rawTestKey = clean(body.testKey, 200);
+    let testKey = '';
+    let testOwnerId = user.safeKey;
+    let test = null;
+    if (rawTestKey.startsWith('pub:')) {
+      const sepIdx = rawTestKey.indexOf('__', 4);
+      const pubOwner = sepIdx > 4 ? rawTestKey.slice(4, sepIdx) : '';
+      const pubKey = sepIdx > 4 ? rawTestKey.slice(sepIdx + 2) : '';
+      const found = await findAccessiblePublicTest(user, pubKey, { authorUid: pubOwner });
+      if (!found) {
+        return res.status(404).json({ ok: false, error: 'test_not_found', message: 'Ommaviy test topilmadi yoki ruxsat yo\'q' });
+      }
+      testOwnerId = found.ownerUid;
+      testKey = found.testKey;
+      test = found.test || {};
+    } else {
+      testKey = clean(rawTestKey, 64);
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(testKey)) return res.status(400).json({ ok: false, error: 'test_required', message: 'Testni tanlang' });
+      const testSnap = await fb.get(`users/${user.safeKey}/tests/${testKey}`);
+      if (!testSnap.exists()) return res.status(404).json({ ok: false, error: 'test_not_found', message: 'Test topilmadi' });
+      test = testSnap.val() || {};
+      if (body.makePublic === true) {
+        await fb.update(`users/${user.safeKey}/tests/${testKey}`, { isPublic: true, publicScope: 'teacher' });
+        await fb.set(`public_tests/${user.safeKey}__${testKey}`, {
+          name: test.name || 'Test',
+          authorName: user.username || user.safeKey,
+          authorUid: user.safeKey,
+          authorRole: user.role || 'teacher',
+          publicScope: 'teacher',
+          testKey,
+          count: Array.isArray(test.questions) ? test.questions.length : (test.count || 0),
+          created: Date.now(),
+        });
+      }
+    }
 
     const rawGroupIds = Array.isArray(body.groupIds)
       ? body.groupIds
@@ -394,6 +456,7 @@ router.post('/user/api/midterm/create', requireAuth, async (req, res) => {
       title,
       code,
       testKey,
+      testOwnerId,
       testName: String(test.name || 'Test'),
       bankQuestionCount: bankQuestions,
       // Har bir talabaga shu sondagi balanslangan savollar tushadi (variantlar aralashtirilmaydi).
@@ -901,7 +964,7 @@ function gradeAnswers(questions, exam, answers) {
 
 /** Imtihon savollarini midterm hujjatidan yuklash. */
 async function loadExam(mid) {
-  const testSnap = await fb.get(`users/${mid.ownerId}/tests/${mid.testKey}`);
+  const testSnap = await fb.get(`users/${mid.testOwnerId || mid.ownerId}/tests/${mid.testKey}`);
   if (!testSnap.exists()) return null;
   const test = testSnap.val() || {};
   const questions = Array.isArray(test.questions) ? test.questions : [];

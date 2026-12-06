@@ -433,8 +433,10 @@
             </div>
           </div>
           <div class="ws-lib-actions">
-            <span class="ws-vis ws-vis--<%= t.isPublic ? 'public' : 'private' %>" title="<%= t.isPublic ? __p('vis.pubTitle') : __p('vis.privTitle') %>">
-              <%- icon(t.isPublic ? 'globe' : 'shield', 12) %> <%= t.isPublic ? __p('vis.public') : __p('vis.private') %>
+            <% const _visScopeLbl = (typeof role !== 'undefined' && (role === 'teacher' || role === 'admin')) ? 'Ommaviy (ustozlar)' : 'Ommaviy (talabalar)'; %>
+            <% const _visScopeTitle = (typeof role !== 'undefined' && (role === 'teacher' || role === 'admin')) ? "Faqat o'qituvchilarga ko'rinadi — talabalarga yopiq" : "Faqat talabalarga ko'rinadi"; %>
+            <span class="ws-vis ws-vis--<%= t.isPublic ? 'public' : 'private' %>" title="<%= t.isPublic ? _visScopeTitle : __p('vis.privTitle') %>">
+              <%- icon(t.isPublic ? 'globe' : 'shield', 12) %> <%= t.isPublic ? _visScopeLbl : __p('vis.private') %>
             </span>
             <button type="button" class="btn act-cast btn-sm" data-source="user" data-key="<%= t.key %>"><%- icon('gamepad', 14) %> <%= __p('ws.cast') %></button>
             <button type="button" class="btn act-sinov btn-sm" data-start-sinov data-name="<%= t.name.replace(/'/g, "\\'") %>" data-count="<%= t.count %>" data-url="/user/practice?source=user&key=<%= t.key %>"><%- icon('zap', 14) %> <%= __p('act.practice') %></button>
@@ -721,15 +723,18 @@
           wrap.innerHTML = '<div class="ws-state"><div class="ws-state-title">' + Txt('sr.emptyTitle', 'Hech narsa topilmadi') + '</div><div class="ws-state-sub">' + Txt('sr.emptySub', "Boshqa kalit so'z bilan urinib ko'ring.") + '</div><button class="ws-state-action" data-retry> ' + Txt('sr.retry', 'Qayta urinish') + '</button></div>';
           return;
         }
-        wrap.innerHTML = data.results.map(r => `
+        wrap.innerHTML = data.results.map(r => {
+          const ownerQ = r.authorUid ? '&owner=' + encodeURIComponent(r.authorUid) : '';
+          return `
           <div class="search-result-card">
             <div style="flex:1;min-width:0">
               <div class="sr-name">${svgIcon('edit', 14)} ${esc(r.testName)}</div>
               <div class="sr-meta">${Txt('sr.meta', '{author} • {n} ta savol').split('{author}').join(esc(r.userName)).split('{n}').join(r.count)}</div>
             </div>
-            <a class="sr-start" href="/host?source=user&key=${encodeURIComponent(esc(r.testKey))}&testName=${encodeURIComponent(esc(r.testName))}" style="text-decoration:none">${svgIcon('zap', 12)} ${Txt('act.practice', 'Sinov')}</a>
+            <a class="sr-start" href="/host?source=user&key=${encodeURIComponent(esc(r.testKey))}${ownerQ}&testName=${encodeURIComponent(esc(r.testName))}" style="text-decoration:none">${svgIcon('zap', 12)} ${Txt('act.practice', 'Sinov')}</a>
           </div>
-        `).join('');
+        `;
+        }).join('');
         if (live) live.textContent = Txt('sr.count', '{n} ta natija topildi').split('{n}').join(data.results.length);
       } catch(e) {
         wrap.innerHTML = '<div class="ws-state ws-state--error"><div class="ws-state-title">' + Txt('sr.loadFailTitle', "Yuklab bo'lmadi") + '</div><div class="ws-state-sub">' + esc(e.message) + '</div><button class="ws-state-action" data-retry>' + Txt('sr.retry', 'Qayta urinish') + '</button></div>';

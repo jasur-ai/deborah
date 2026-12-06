@@ -12,6 +12,7 @@ import { fb } from '../../firebase/admin.js';
 import { DB_PATHS } from '../../utils/constants.js';
 import { CAST_ERROR_CODES, CastError } from './errors.js';
 import { normalizeCastQuestion } from './test-normalizer.js';
+import { findAccessiblePublicTest } from '../../src/modules/tests/visibility.js';
 
 /**
  * Normalize source reference from user input.
@@ -67,15 +68,21 @@ export async function loadRawTest(source, sessionUser) {
   const src = validateSourceReference(source);
 
   if (src.type === 'user') {
-    // G0-03: faqat o'z testi — global users scan YO'Q
+    // G0-03: o'z testi YOKI rolga mos ommaviy test (global users scan YO'Q)
     if (!sessionUser || !sessionUser.safeKey) {
       throw new CastError(CAST_ERROR_CODES.NOT_AUTHORIZED, 'Avtorizatsiya talab qilinadi');
     }
+    let data = null;
     const snap = await fb.get(`${DB_PATHS.USERS}/${sessionUser.safeKey}/tests/${src.key}`);
-    if (!snap.exists()) {
+    if (snap.exists()) {
+      data = snap.val();
+    } else {
+      const found = await findAccessiblePublicTest(sessionUser, src.key, { authorUid: String(source?.owner || '') });
+      if (found) data = found.test;
+    }
+    if (!data) {
       throw new CastError(CAST_ERROR_CODES.SOURCE_UNAVAILABLE, 'Test topilmadi');
     }
-    const data = snap.val();
     return {
       title: data.name || src.key,
       rawQuestions: Array.isArray(data.questions) ? data.questions : [],

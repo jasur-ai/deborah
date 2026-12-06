@@ -58,6 +58,10 @@
     .mtq-row-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.92rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
     .mtq-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:800;border:1px solid var(--deborah-semantic-color-border-default);color:var(--deborah-semantic-color-text-muted);}
     .mtq-badge--live{background:rgba(22,163,74,.1);border-color:rgba(22,163,74,.3);color:#15803d;}
+    .mtq-badge--pub{background:rgba(201,165,101,.16);border-color:var(--deborah-semantic-color-action-primary);color:var(--deborah-semantic-color-text-primary);}
+    .mtq-share-wrap{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .mtq-share-chk{display:inline-flex;align-items:center;gap:8px;font-size:.82rem;font-weight:700;color:var(--deborah-semantic-color-text-primary);cursor:pointer;}
+    .mtq-share-chk input{width:16px;height:16px;accent-color:var(--deborah-semantic-color-action-primary);margin:0;cursor:pointer;}
     .mtq-badge--draft{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.35);color:#b45309;}
     .mtq-badge--closed{background:rgba(127,127,127,.1);}
     html[data-theme="dark"] .mtq-badge--live{color:#4ade80;}
@@ -117,7 +121,9 @@
     <section class="mtq-card">
       <div class="mtq-card-h"><%- icon('plus', 16) %> Yangi oraliq nazorat</div>
       <div class="mtq-card-b">
-        <% if (!tests || !tests.length) { %>
+        <% const _hasOwnTests = Array.isArray(tests) && tests.length > 0; %>
+        <% const _sharedTests = (typeof sharedTests !== 'undefined' && Array.isArray(sharedTests)) ? sharedTests : []; %>
+        <% if (!_hasOwnTests && !_sharedTests.length) { %>
           <div class="mtq-empty">Testlaringiz yo'q. Avval <a href="/user/create-test">test yarating</a> — keyin uni guruhga biriktirasiz.</div>
         <% } else if (!groups || !groups.length) { %>
           <div class="mtq-empty">Sizga biriktirilgan guruh yo'q. Admin «Talabalar → Guruhlar» bo'limida guruhni sizga biriktirishi kerak.</div>
@@ -131,10 +137,27 @@
             <div>
               <label class="mtq-lbl" for="mtq-test">Test</label>
               <select class="mtq-inp <%= preselectTest ? 'mtq-inp--pre' : '' %>" id="mtq-test">
-                <% tests.forEach(function (t) { %>
-                <option value="<%= t.key %>"<%= preselectTest === t.key ? ' selected' : '' %>><%= t.name %> (<%= t.count %> savol)</option>
-                <% }); %>
+                <% if (_hasOwnTests) { %>
+                <optgroup label="Mening testlarim">
+                  <% tests.forEach(function (t) { %>
+                  <option value="<%= t.key %>" data-public="<%= t.isPublic ? '1' : '0' %>"<%= preselectTest === t.key ? ' selected' : '' %>><%= t.name %> (<%= t.count %> savol)<%= t.isPublic ? ' · Ommaviy' : '' %></option>
+                  <% }); %>
+                </optgroup>
+                <% } %>
+                <% if (_sharedTests.length) { %>
+                <optgroup label="Ommaviy testlar (faqat ustozlar)">
+                  <% _sharedTests.forEach(function (st) { %>
+                  <option value="<%= st.value %>" data-public="1"><%= st.name %> — <%= st.authorName %> (<%= st.count %> savol)</option>
+                  <% }); %>
+                </optgroup>
+                <% } %>
               </select>
+              <div class="mtq-share-wrap" id="mtq-make-public-wrap">
+                <label class="mtq-share-chk" for="mtq-make-public">
+                  <input type="checkbox" id="mtq-make-public">
+                  <span>Bu testni boshqa ustozlarga ommaviy qilish (talabalarga ko'rinmaydi)</span>
+                </label>
+              </div>
             </div>
             <div class="full">
               <div class="mtq-groups-head">
@@ -248,6 +271,11 @@
                   <% if (isLive) { %>Faol (ochiq)<% } else if (isDraft) { %>Saqlangan (qoralama)<% } else { %>Yopilgan<% } %>
                 </span>
                 <span class="mtq-badge"><%= m.code %></span>
+                <% if (m.isOwnTest === false) { %>
+                  <span class="mtq-badge mtq-badge--pub">Ommaviy · ustozlar</span>
+                <% } else { %>
+                  <span class="mtq-badge<%= m.testIsPublic ? ' mtq-badge--pub' : '' %>"><%= m.testIsPublic ? 'Ommaviy · ustozlar' : 'Shaxsiy' %></span>
+                <% } %>
               </div>
               <div class="mtq-row-meta">
                 <span><%- icon('users', 12) %> <%= m.groupTitle %></span>
@@ -273,6 +301,9 @@
               <button type="button" class="mtq-btn" data-results="<%= m.id %>"><%- icon('list', 13) %> Natijalar</button>
               <% if (isLive) { %>
               <button type="button" class="mtq-btn" data-close="<%= m.id %>"><%- icon('lock', 13) %> Yopish</button>
+              <% } %>
+              <% if (m.isOwnTest !== false && m.testKey) { %>
+              <button type="button" class="mtq-btn" data-mtq-toggle-pub="<%= m.testKey %>"><%- icon(m.testIsPublic ? 'shield' : 'globe', 13) %> <%= m.testIsPublic ? 'Shaxsiy qilish' : 'Ommaviy (ustozlar)' %></button>
               <% } %>
               <button type="button" class="mtq-btn mtq-btn--danger" data-del="<%= m.id %>"><%- icon('trash', 13) %></button>
             </div>
@@ -452,6 +483,24 @@
         });
       }
 
+      var testSelectEl = document.getElementById('mtq-test');
+      var makePubWrap = document.getElementById('mtq-make-public-wrap');
+      var makePubChk = document.getElementById('mtq-make-public');
+      function syncMakePublicUI() {
+        if (!testSelectEl || !makePubWrap) return;
+        var val = String(testSelectEl.value || '');
+        var isShared = val.indexOf('pub:') === 0;
+        makePubWrap.hidden = isShared;
+        if (makePubChk && !isShared) {
+          var opt = testSelectEl.options[testSelectEl.selectedIndex];
+          makePubChk.checked = !!(opt && opt.getAttribute('data-public') === '1');
+        }
+      }
+      if (testSelectEl) {
+        testSelectEl.addEventListener('change', syncMakePublicUI);
+        syncMakePublicUI();
+      }
+
       if (form) {
         form.addEventListener('submit', async function (e) {
           e.preventDefault();
@@ -480,6 +529,7 @@
               body: JSON.stringify({
                 title: document.getElementById('mtq-title').value.trim(),
                 testKey: document.getElementById('mtq-test').value,
+                makePublic: !!(makePubWrap && !makePubWrap.hidden && makePubChk && makePubChk.checked),
                 groupId: selectedGroupIds[0],
                 groupIds: selectedGroupIds,
                 questionCount: Number(document.getElementById('mtq-count').value) || 10,
@@ -718,6 +768,26 @@
           var rc = await fetch('/user/api/midterm/' + encodeURIComponent(cid) + '/close', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
           if (rc.ok) location.reload();
           else alert('Yopishda xatolik');
+          return;
+        }
+        var pubBtn = e.target.closest('[data-mtq-toggle-pub]');
+        if (pubBtn) {
+          var pKey = pubBtn.getAttribute('data-mtq-toggle-pub');
+          if (!pKey) return;
+          pubBtn.disabled = true;
+          try {
+            var rp = await fetch('/user/api/tests/toggle-public', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+              body: JSON.stringify({ key: pKey })
+            });
+            if (rp.ok) location.reload();
+            else alert('Holatni o\'zgartirishda xatolik');
+          } catch (_) {
+            alert('Tarmoq xatosi');
+          } finally {
+            pubBtn.disabled = false;
+          }
           return;
         }
         var delBtn = e.target.closest('[data-del]');
