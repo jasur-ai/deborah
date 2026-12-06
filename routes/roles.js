@@ -21,6 +21,7 @@ import { hasActiveMfa } from '../src/modules/auth/mfa-totp.js';
 import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
 import { provisionStudentAccounts, compareStudentsInGroup } from '../src/modules/students/credentials.js';
 import { getTeacherStudentBonuses } from '../src/modules/students/cast-bonus.js';
+import { listAccessiblePublicTests } from '../src/modules/tests/visibility.js';
 
 const router = Router();
 
@@ -97,6 +98,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
   // Real ma'lumotlar: o'z testlari + o'zi host qilgan Cast sessiyalari + mashq tarixi
   // + o'ziga biriktirilgan guruhlar va ularning talabalari ("Talabalar" tabi).
   let myTests = [];
+  let sharedTeacherTests = [];
   let mySessions = [];
   let practiceCount = 0;
   let teacherGroups = [];
@@ -164,6 +166,26 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
         .slice(0, 200);
     }
+    sharedTeacherTests = [];
+    try {
+      const pubList = await listAccessiblePublicTests({ safeKey, role }, { excludeSelf: true });
+      for (const p of pubList) {
+        if (!p || !p.authorUid || !p.testKey) continue;
+        const tSnap = await fb.get(`users/${p.authorUid}/tests/${p.testKey}`);
+        if (!tSnap.exists()) continue;
+        const tv = tSnap.val() || {};
+        if (tv.isPublic !== true) continue;
+        sharedTeacherTests.push({
+          key: p.testKey,
+          ownerId: p.authorUid,
+          authorName: p.authorName || p.authorUid,
+          name: tv.name || p.name || p.testKey,
+          count: Array.isArray(tv.questions) ? tv.questions.length : (p.count || 0),
+          pubValue: `pub:${p.authorUid}__${p.testKey}`,
+        });
+      }
+      sharedTeacherTests.sort((a, b) => String(a.name).localeCompare(String(b.name), 'uz'));
+    } catch (_) {}
     if (sessionsSnap.exists()) {
       mySessions = Object.entries(sessionsSnap.val() || {})
         .filter(([, v]) => v && typeof v.host === 'string' && v.host === username)
@@ -189,6 +211,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
     canPublish,
     username,
     myTests,
+    sharedTeacherTests,
     mySessions,
     practiceCount,
     teacherGroups,

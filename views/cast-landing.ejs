@@ -15,10 +15,10 @@
 <html lang="uz" data-theme="dark" dir="ltr">
 <head>
   <%- include('partials/landing-head', {
-    title: 'Deborah',
-    description: "Bir tugma bilan savol sinf ekraniga uzatiladi. Javoblar real vaqtda yig'iladi.",
+    title: (typeof title !== 'undefined' && title) ? title : "Deborah — Ta'lim va baholash platformasi",
+    description: (typeof description !== 'undefined' && description) ? description : "Oraliq nazorat, jonli Cast va testlar platformasi — o'qituvchi va talabalar uchun.",
     siteUrl: (typeof siteUrl !== 'undefined' ? siteUrl : ''),
-    path: '/',
+    path: (typeof path !== 'undefined' ? path : '/'),
     lang: 'uz',
   }) %>
 <style>

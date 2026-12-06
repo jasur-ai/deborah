@@ -35,26 +35,30 @@ var mc=document.getElementById('meta-theme-color');if(mc)mc.setAttribute('conten
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
 <meta name="handheldfriendly" content="true">
+<%
+  const _siteUrl = (typeof siteUrl === 'string' && siteUrl.trim()) ? siteUrl.trim().replace(/\/+$/, '') : 'https://deborah-ncj.onrender.com';
+  const _path = (typeof path === 'string' && path) ? path : '/';
+%>
 <title><%= typeof title !== 'undefined' ? title : 'Deborah' %></title>
 <meta name="description" content="<%= typeof description !== 'undefined' ? description : 'Deborah — Oraliq nazorat, jonli Cast va testlar platformasi.' %>">
-<% if (typeof path !== 'undefined') { %><link rel="canonical" href="<%= siteUrl + path %>"><% } %>
+<% if (typeof path !== 'undefined') { %><link rel="canonical" href="<%= _siteUrl + _path %>"><% } %>
 
 <!-- Open Graph / Social Preview -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Deborah">
 <meta property="og:title" content="<%= typeof title !== 'undefined' ? title : 'Deborah — Ta\'lim platformasi' %>">
 <meta property="og:description" content="<%= typeof description !== 'undefined' ? description : 'Deborah — Oraliq nazorat, jonli Cast va testlar platformasi.' %>">
-<meta property="og:image" content="<%= siteUrl + '/images/og-image.png?v=2' %>">
+<meta property="og:image" content="<%= _siteUrl + '/images/og-image.png?v=3' %>">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="<%= siteUrl + path %>">
+<meta property="og:url" content="<%= _siteUrl + _path %>">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="<%= typeof title !== 'undefined' ? title : 'Deborah — Ta\'lim platformasi' %>">
 <meta name="twitter:description" content="<%= typeof description !== 'undefined' ? description : 'Deborah — Oraliq nazorat, jonli Cast va testlar platformasi.' %>">
-<meta name="twitter:image" content="<%= siteUrl + '/images/og-image.png?v=2' %>">
+<meta name="twitter:image" content="<%= _siteUrl + '/images/og-image.png?v=3' %>">
 
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/images/logo-icon.svg">

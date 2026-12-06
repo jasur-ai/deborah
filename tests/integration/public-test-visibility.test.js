@@ -269,4 +269,34 @@ describe('Role-scoped Public Test Visibility (Teacher vs Student)', () => {
     const privPrac = await tB.agent.get(`/user/practice?source=user&key=${privKey}&owner=${tA.uk}`);
     expect(privPrac.status).toBe(404);
   });
+
+  it('Renders shared teacher public tests in /teacher?tab=tests, fixes search esc(), and emits absolute OG PNG + updated description on / and /ustoz', async () => {
+    const tKey = `tk_pub_${suf}`;
+    const sKey = `sk_pub_${suf}`;
+
+    // Teacher B sees Teacher A public test in /teacher?tab=tests, NOT Student S1 public test
+    const tpRes = await tB.agent.get('/teacher?tab=tests');
+    expect(tpRes.status).toBe(200);
+    expect(tpRes.text).toContain('tp-shared-test-list');
+    expect(tpRes.text).toContain(encodeURIComponent(`pub:${tA.uk}__${tKey}`));
+    expect(tpRes.text).not.toContain(encodeURIComponent(`pub:${s1.uk}__${sKey}`));
+
+    // /user/tests and /user/panel include local esc() inside doSearch so search rendering never crashes
+    const testsRes = await tB.agent.get('/user/tests');
+    expect(testsRes.status).toBe(200);
+    expect(testsRes.text).toContain('const esc = (s) =>');
+
+    // Public OG meta on / and /ustoz uses absolute HTTPS PNG URL + updated description
+    const anon = supertest.agent(app);
+    const homeRes = await anon.get('/');
+    expect(homeRes.status).toBe(200);
+    expect(homeRes.text).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/images\/og-image\.png\?v=3">/);
+    expect(homeRes.text).toContain('Oraliq nazorat');
+
+    const ustozRes = await anon.get('/ustoz');
+    expect(ustozRes.status).toBe(200);
+    expect(ustozRes.text).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/images\/og-image\.png\?v=3">/);
+    expect(ustozRes.text).toMatch(/<meta property="og:url" content="https?:\/\/[^"]+\/ustoz">/);
+    expect(ustozRes.text).toContain('Oraliq nazorat');
+  });
 });

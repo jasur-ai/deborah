@@ -1065,11 +1065,11 @@ router.get('/ustoz', redirectIfAuth, async (req, res) => {
     const { LANDING_COPY } = await import('../data/landing.js');
     const { isOidcEnabled } = await import('../src/modules/auth/oidc.js');
     return res.render('index', {
-      title: LANDING_COPY.uz.meta.title,
-      description: LANDING_COPY.uz.meta.description,
+      title: "O'qituvchilar maydoni — Deborah",
+      description: "O'qituvchilar uchun oraliq nazorat, jonli Cast va shaxsiy test banki platformasi.",
       copy: LANDING_COPY.uz,
       lang: 'uz',
-      path: '/',
+      path: '/ustoz',
       csrfToken: req.session.csrfToken || '',
       oidcEnabled: isOidcEnabled(),
       hemisEnabled: false,

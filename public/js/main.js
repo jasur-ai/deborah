@@ -126,3 +126,13 @@ async function apiFetch(url, options = {}) {
     return null;
   }
 }
+
+// Global xavfsiz HTML escape helper (qidiruv va dinamik kartalar uchun)
+window.esc = window.esc || function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};

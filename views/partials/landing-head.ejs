@@ -30,32 +30,41 @@ var mc=document.getElementById('meta-theme-color');if(mc)mc.setAttribute('conten
 <title><%= title %></title>
 <meta name="description" content="<%= description %>">
 
+<%
+  const _siteUrl = (typeof siteUrl === 'string' && siteUrl.trim()) ? siteUrl.trim().replace(/\/+$/, '') : 'https://deborah-ncj.onrender.com';
+  const _path = (typeof path === 'string' && path) ? path : '/';
+  const _canonUrl = _siteUrl + _path;
+%>
 <!-- Canonical (S23.06) — til variantlari uchun yagona URL -->
-<link rel="canonical" href="<%= siteUrl + path %>">
+<link rel="canonical" href="<%= _canonUrl %>">
 <% // S14 (BUG-091): hreflang alternates — / uz(default), /ru, /en, /uz-cyrl %>
-<link rel="alternate" hreflang="uz-Latn" href="<%= siteUrl + '/' %>">
-<link rel="alternate" hreflang="uz-Cyrl" href="<%= siteUrl + '/uz-cyrl' %>">
-<link rel="alternate" hreflang="ru" href="<%= siteUrl + '/ru' %>">
-<link rel="alternate" hreflang="en" href="<%= siteUrl + '/en' %>">
-<link rel="alternate" hreflang="x-default" href="<%= siteUrl + '/' %>">
+<link rel="alternate" hreflang="uz-Latn" href="<%= _siteUrl + '/' %>">
+<link rel="alternate" hreflang="uz-Cyrl" href="<%= _siteUrl + '/uz-cyrl' %>">
+<link rel="alternate" hreflang="ru" href="<%= _siteUrl + '/ru' %>">
+<link rel="alternate" hreflang="en" href="<%= _siteUrl + '/en' %>">
+<link rel="alternate" hreflang="x-default" href="<%= _siteUrl + '/' %>">
 
-<!-- Open Graph (S23.06) — actual product positioning + product poster -->
+<!-- Open Graph (S23.06) — mutlaq HTTPS PNG + poster fallback (Telegram/WhatsApp uchun) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Deborah">
 <meta property="og:title" content="<%= title %>">
 <meta property="og:description" content="<%= description %>">
-<meta property="og:image" content="<%= siteUrl + '/images/product/poster.webp?v=2' %>">
+<meta property="og:image" content="<%= _siteUrl + '/images/og-image.png?v=3' %>">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image" content="<%= _siteUrl + '/images/product/poster.webp?v=3' %>">
 <meta property="og:image:type" content="image/webp">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="760">
-<meta property="og:url" content="<%= siteUrl + path %>">
+<meta property="og:url" content="<%= _canonUrl %>">
 <meta property="og:locale" content="<%= lang === 'ru' ? 'ru_RU' : lang === 'en' ? 'en_US' : 'uz_UZ' %>">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="<%= title %>">
 <meta name="twitter:description" content="<%= description %>">
-<meta name="twitter:image" content="<%= siteUrl + '/images/product/poster.webp?v=2' %>">
+<meta name="twitter:image" content="<%= _siteUrl + '/images/og-image.png?v=3' %>">
 
 <!-- Structured data (S23.06) — WebSite + WebApplication -->
 <script type="application/ld+json">
@@ -65,7 +74,7 @@ var mc=document.getElementById('meta-theme-color');if(mc)mc.setAttribute('conten
     {
       "@type": "WebSite",
       "name": "Deborah",
-      "url": "<%= siteUrl + path %>",
+      "url": "<%= _canonUrl %>",
       "inLanguage": "<%= lang === 'uz-cyrl' ? 'uz' : lang %>",
       "description": "<%= description.replace(/"/g, '\\"') %>"
     },
@@ -73,7 +82,7 @@ var mc=document.getElementById('meta-theme-color');if(mc)mc.setAttribute('conten
       "@type": "WebApplication",
       "name": "Deborah",
       "applicationCategory": "EducationalApplication",
-      "url": "<%= siteUrl + path %>",
+      "url": "<%= _canonUrl %>",
       "operatingSystem": "Any",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }

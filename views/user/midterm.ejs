@@ -147,7 +147,7 @@
                 <% if (_sharedTests.length) { %>
                 <optgroup label="Ommaviy testlar (faqat ustozlar)">
                   <% _sharedTests.forEach(function (st) { %>
-                  <option value="<%= st.value %>" data-public="1"><%= st.name %> — <%= st.authorName %> (<%= st.count %> savol)</option>
+                  <option value="<%= st.value %>" data-public="1"<%= preselectTest === st.value ? ' selected' : '' %>><%= st.name %> — <%= st.authorName %> (<%= st.count %> savol)</option>
                   <% }); %>
                 </optgroup>
                 <% } %>

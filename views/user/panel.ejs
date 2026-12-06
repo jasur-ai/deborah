@@ -708,6 +708,8 @@
     // ── Search (skeleton + inline retry + contextual empty) — CSP uchun
     //    inline onclick yo'q: #ws-search-btn delegation + Enter. ──
     async function doSearch() {
+      const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const ico = (name, size) => (typeof svgIcon === 'function' ? svgIcon(name, size) : '');
       const raw = document.getElementById('search-inp').value;
       const q = (window.DeborahTerms ? window.DeborahTerms.searchNormalize(raw) : String(raw).trim());
       const wrap = document.getElementById('search-results');
@@ -724,14 +726,24 @@
           return;
         }
         wrap.innerHTML = data.results.map(r => {
-          const ownerQ = r.authorUid ? '&owner=' + encodeURIComponent(r.authorUid) : '';
+          const ownerQ = r.authorUid ? '&owner=' + encodeURIComponent(String(r.authorUid)) : '';
+          const keyQ = encodeURIComponent(String(r.testKey || ''));
+          const nameQ = encodeURIComponent(String(r.testName || 'Test'));
+          const scopeBadge = r.publicScope === 'teacher' ? ' · Ommaviy (ustozlar)' : (r.publicScope === 'student' ? ' · Ommaviy (talabalar)' : '');
+          const midLink = (r.publicScope === 'teacher' && !r.isOwn && r.authorUid)
+            ? `<a class="sr-start" href="/user/midterm?test=${encodeURIComponent('pub:' + r.authorUid + '__' + r.testKey)}#mtq-form" style="text-decoration:none">${ico('target', 12)} Oraliq</a>`
+            : '';
           return `
           <div class="search-result-card">
             <div style="flex:1;min-width:0">
-              <div class="sr-name">${svgIcon('edit', 14)} ${esc(r.testName)}</div>
-              <div class="sr-meta">${Txt('sr.meta', '{author} • {n} ta savol').split('{author}').join(esc(r.userName)).split('{n}').join(r.count)}</div>
+              <div class="sr-name">${ico('edit', 14)} ${esc(r.testName)}</div>
+              <div class="sr-meta">${Txt('sr.meta', '{author} • {n} ta savol').split('{author}').join(esc(r.userName)).split('{n}').join(r.count)}${esc(scopeBadge)}</div>
             </div>
-            <a class="sr-start" href="/host?source=user&key=${encodeURIComponent(esc(r.testKey))}${ownerQ}&testName=${encodeURIComponent(esc(r.testName))}" style="text-decoration:none">${svgIcon('zap', 12)} ${Txt('act.practice', 'Sinov')}</a>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <a class="sr-start" href="/user/practice?source=user&key=${keyQ}${ownerQ}" style="text-decoration:none">${ico('zap', 12)} ${Txt('act.practice', 'Sinov')}</a>
+              <a class="sr-start" href="/host?source=user&key=${keyQ}${ownerQ}&testName=${nameQ}" style="text-decoration:none">${ico('play', 12)} Cast</a>
+              ${midLink}
+            </div>
           </div>
         `;
         }).join('');

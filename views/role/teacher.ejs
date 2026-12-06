@@ -71,6 +71,7 @@
     .tp-tests-title{margin:0;font-family:'Manrope',cursive;font-size:1.15rem;font-weight:800;color:var(--deborah-semantic-color-text-primary);}
     .tp-tests-sub{margin:2px 0 0;font-size:.82rem;font-weight:600;color:var(--deborah-semantic-color-text-muted);}
     .tp-tests-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .tp-shared-sec{margin-top:26px;padding-top:20px;border-top:1px solid var(--deborah-semantic-color-border-default);}
     .tp-test-list{display:grid;gap:10px;}
     .tp-test-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;background:var(--deborah-semantic-color-surface-raised);border:1px solid var(--deborah-semantic-color-border-default);border-radius:14px;transition:border-color .15s ease,transform .15s ease;}
     .tp-test-card:hover{border-color:var(--deborah-semantic-color-border-strong);}
@@ -257,7 +258,8 @@
         </div>
       </div>
 
-      <% if (myTests.length === 0) { %>
+      <% const _sharedT = (typeof sharedTeacherTests !== 'undefined' && Array.isArray(sharedTeacherTests)) ? sharedTeacherTests : []; %>
+      <% if (myTests.length === 0 && _sharedT.length === 0) { %>
         <div class="tp-empty">
           <div style="font-weight:800;font-size:1rem;color:var(--deborah-semantic-color-text-primary);margin-bottom:6px">Hali testlaringiz yo'q</div>
           <div style="margin-bottom:14px">Savollarni qo'lda kiriting yoki Excel'dan yuklang — bir bosishda Cast yoki Oraliq nazoratga tayyor bo'ladi.</div>
@@ -269,6 +271,7 @@
           <span class="hi-sub" id="tp-test-shown"></span>
         </div>
 
+        <% if (myTests.length > 0) { %>
         <div class="tp-test-list" id="tp-test-list" aria-label="Testlar ro'yxati">
           <% myTests.forEach(function (t) { %>
             <div class="tp-test-card" data-tkey="<%= t.key %>" data-tname="<%= String(t.name || '').toLowerCase() %>">
@@ -294,6 +297,40 @@
             </div>
           <% }); %>
         </div>
+        <% } %>
+
+        <% if (_sharedT.length > 0) { %>
+        <div class="tp-shared-sec">
+          <div class="tp-tests-head">
+            <div>
+              <h3 class="tp-tests-title">Ommaviy testlar — ustozlar (<%= _sharedT.length %> ta)</h3>
+              <p class="tp-tests-sub">Boshqa o'qituvchilar ulashgan testlar (talabalarga ko'rinmaydi)</p>
+            </div>
+          </div>
+          <div class="tp-test-list" id="tp-shared-test-list" aria-label="Ustozlarning ommaviy testlari">
+            <% _sharedT.forEach(function (st) { %>
+              <div class="tp-test-card" data-tkey="<%= st.key %>" data-tname="<%= (String(st.name || '') + ' ' + String(st.authorName || '')).toLowerCase() %>">
+                <div class="tp-test-main">
+                  <span class="tp-test-ico"><%- icon('globe', 18) %></span>
+                  <div style="min-width:0">
+                    <div class="tp-test-name"><%= st.name %></div>
+                    <div class="tp-test-meta">
+                      <span><%= st.count %> ta savol</span>
+                      <span>· muallif: <%= st.authorName %></span>
+                      <span>· Ommaviy · ustozlar</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="tp-test-btns">
+                  <button type="button" class="tp-btn tp-btn--cast" data-tp-cast="<%= st.key %>" data-tp-owner="<%= st.ownerId %>" data-tp-name="<%= st.name %>"><%- icon('play', 14) %> Cast qilish</button>
+                  <a class="tp-btn" href="/user/practice?source=user&key=<%= encodeURIComponent(st.key) %>&owner=<%= encodeURIComponent(st.ownerId) %>"><%- icon('zap', 14) %> Mashq</a>
+                  <a class="tp-btn tp-btn--midterm" href="/user/midterm?test=<%= encodeURIComponent(st.pubValue) %>#mtq-form"><%- icon('target', 14) %> Oraliq nazoratga qo'shish</a>
+                </div>
+              </div>
+            <% }); %>
+          </div>
+        </div>
+        <% } %>
         <div class="tp-empty" id="tp-test-nomatch" hidden>Qidiruvga mos test topilmadi.</div>
 
         <%- include('../partials/cast-studio', { studioSimple: !(typeof isVip !== 'undefined' && isVip) }) %>
@@ -305,11 +342,10 @@
         <script>
           (function () {
             var q = document.getElementById('tp-test-q');
-            var list = document.getElementById('tp-test-list');
             var shown = document.getElementById('tp-test-shown');
             var noMatch = document.getElementById('tp-test-nomatch');
-            if (q && list) {
-              var rows = Array.prototype.slice.call(list.querySelectorAll('.tp-test-card'));
+            if (q) {
+              var rows = Array.prototype.slice.call(document.querySelectorAll('#tp-test-list .tp-test-card, #tp-shared-test-list .tp-test-card'));
               function filterTests() {
                 var term = q.value.trim().toLowerCase();
                 var vis = 0;
@@ -328,11 +364,12 @@
               var castBtn = e.target.closest('[data-tp-cast]');
               if (castBtn) {
                 var key = castBtn.getAttribute('data-tp-cast');
+                var owner = castBtn.getAttribute('data-tp-owner') || null;
                 var name = castBtn.getAttribute('data-tp-name') || 'Test';
                 var meta = document.getElementById('cast-studio-desc');
                 if (meta) meta.textContent = 'Test: ' + name;
                 if (window.CastStudio && key) {
-                  window.CastStudio.open({ source: 'user', key: key, chunk: null });
+                  window.CastStudio.open({ source: 'user', key: key, owner: owner, chunk: null });
                 }
                 return;
               }
