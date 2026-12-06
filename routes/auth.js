@@ -3247,6 +3247,9 @@ router.post('/api/ustoz/apply',
       if (password.length < 8 || password.length > 128) {
         return res.status(400).json({ ok: false, error: copy.errors.passwordMin || 'Parol kamida 8 belgi bo\'lishi kerak.' });
       }
+      if (!/\p{L}/u.test(password) || !/\p{Nd}/u.test(password)) {
+        return res.status(400).json({ ok: false, error: copy.errors.passwordWeak || 'Parolda kamida bitta harf va bitta raqam bo\'lishi kerak.' });
+      }
 
       const regLimit = checkRegisterLimit(req.ip);
       if (!regLimit.allowed) {
@@ -3271,7 +3274,7 @@ router.post('/api/ustoz/apply',
 
       const hibp = await isPasswordBreached(password);
       if (hibp.breached) {
-        return res.status(400).json({ ok: false, error: copy.errors.passwordWeak || 'Bu parol xavfsiz emas — boshqa parol tanlang.' });
+        return res.status(400).json({ ok: false, error: copy.errors.passwordBreached || 'Bu parol ochiq ma\'lumotlar ro\'yxatida topilgan — boshqa noyob parol tanlang.' });
       }
 
       const userKey = safeKey(normalizedUsername);

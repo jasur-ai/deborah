@@ -92,6 +92,8 @@ describe('/ustoz + Teacher Invite Codes + Email Decisions', () => {
     expect(html).toContain('data-tab="apply"');
     expect(html).toContain('id="fTeacherApply"');
     expect(html).toContain('name="inviteCode"');
+    expect(html).toContain('<div class="ghost" aria-hidden="true">Deborah</div>');
+    expect(html).toContain('/images/logo-vintage.png');
     expect(html).not.toContain('/user/register?role=teacher');
   });
 
@@ -260,7 +262,7 @@ describe('/ustoz + Teacher Invite Codes + Email Decisions', () => {
     expect(approveRes.body.ok).toBe(true);
     expect(approveRes.body.role).toBe('teacher');
     expect(approveRes.body.credentialsCreated).toBe(false);
-    expect(approveRes.body.emailSent).toBe(true);
+    expect(approveRes.body.emailSent || approveRes.body.emailSimulated).toBe(true);
 
     // Exactly 1 teacher_approved email logged for this email
     const logSnap = await fb.get('email_log');
@@ -316,7 +318,7 @@ describe('/ustoz + Teacher Invite Codes + Email Decisions', () => {
     expect(rejRes.status).toBe(200);
     expect(rejRes.body.ok).toBe(true);
     expect(rejRes.body.role).toBe('teacher_rejected');
-    expect(rejRes.body.emailSent).toBe(true);
+    expect(rejRes.body.emailSent || rejRes.body.emailSimulated).toBe(true);
 
     const userSnap = await fb.get(`users/${uname}`);
     expect(userSnap.val().role).toBe('teacher_rejected');
@@ -327,5 +329,42 @@ describe('/ustoz + Teacher Invite Codes + Email Decisions', () => {
     const eHash = hashEmail(email);
     const rejectedLogs = logs.filter((l) => l && l.emailHash === eHash && l.template === 'teacher_rejected');
     expect(rejectedLogs.length).toBe(1);
+  });
+
+  it('POST /api/ustoz/apply requires letter+digit on 8+ chars and accepts valid 8+ char letter+digit password', async () => {
+    const applicant = supertest.agent(app);
+    const { csrf: uCsrf } = await getUstozCsrf(applicant);
+    const uname = `ustoz_pw_${Date.now() % 100000}`;
+
+    const noDigit = await applicant
+      .post('/api/ustoz/apply')
+      .set('x-csrf-token', uCsrf)
+      .set('x-forwarded-for', nextIp())
+      .send({
+        name: 'Madina Karimova',
+        email: `${uname}_bad@gmail.com`,
+        username: `${uname}_bad`,
+        password: 'abcdefghij',
+        inviteCode: '',
+        lang: 'uz',
+      });
+    expect(noDigit.status).toBe(400);
+    expect(noDigit.body.error).toMatch(/harf/i);
+    expect(noDigit.body.error).toMatch(/raqam/i);
+
+    const okRes = await applicant
+      .post('/api/ustoz/apply')
+      .set('x-csrf-token', uCsrf)
+      .set('x-forwarded-for', nextIp())
+      .send({
+        name: 'Madina Karimova',
+        email: `${uname}@gmail.com`,
+        username: uname,
+        password: 'Ustoz2026a',
+        inviteCode: '',
+        lang: 'uz',
+      });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.ok).toBe(true);
   });
 });

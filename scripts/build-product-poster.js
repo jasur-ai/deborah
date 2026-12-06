@@ -16,10 +16,18 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 const OUT = join(ROOT, 'public', 'images', 'product');
 const SVG = join(OUT, 'poster.svg');
+const LOGO = join(ROOT, 'public', 'images', 'logo-vintage.png');
 
 async function build() {
-  const svg = await readFile(SVG);
-  const img = sharp(svg, { density: 144 }).resize(1200, 760);
+  const svgRaw = (await readFile(SVG, 'utf-8'))
+    .replace(/<g id="svg-logo-fallback">[\s\S]*?<\/g>/, '');
+  const logoBuf = await sharp(LOGO)
+    .resize(168, 192, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+  const img = sharp(Buffer.from(svgRaw), { density: 144 })
+    .resize(1200, 760)
+    .composite([{ input: logoBuf, left: 166, top: 284 }]);
   await Promise.all([
     img.clone().webp({ quality: 82 }).toFile(join(OUT, 'poster.webp')),
     img.clone().avif({ quality: 60 }).toFile(join(OUT, 'poster.avif')),

@@ -10,22 +10,25 @@
 <head>
   <%- include('partials/landing-head', { title: "O'qituvchilar maydoni — Deborah", description: copy.meta.description, siteUrl: (typeof siteUrl !== 'undefined' ? siteUrl : ''), path: path, lang: lang }) %>
 <style>
-.ustoz-page{max-width:1080px;margin:0 auto;padding:112px 26px 64px}
-.ustoz-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(340px,430px);gap:clamp(28px,4.5vw,56px);align-items:start}
+.ustoz-page{max-width:1080px;margin:0 auto;padding:112px 26px 64px;min-height:calc(100dvh - 170px);display:flex;align-items:center}
+.ustoz-grid{width:100%;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(340px,430px);gap:clamp(28px,4.5vw,56px);align-items:center}
 @media(max-width:900px){
   .ustoz-grid{grid-template-columns:1fr;gap:28px}
-  .ustoz-page{padding:98px 20px 52px}
+  .ustoz-page{display:block;min-height:auto;padding:98px 20px 52px}
 }
 .ustoz-intro{padding-top:8px}
 .ustoz-intro h1{font-family:'Source Serif 4','Georgia',serif;font-weight:400;font-size:clamp(1.85rem,3.4vw,2.65rem);line-height:1.16;margin-bottom:14px}
 .ustoz-lede{color:var(--mut);font-size:.98rem;line-height:1.65;max-width:48ch;margin-bottom:26px}
 .uz-pillars{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:20px}
-.uz-pillar{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:baseline;padding:12px 14px;border:1px solid var(--line);background:var(--card-bg)}
+.uz-pillar{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:baseline;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--card-bg);transition:border-color .25s ease,transform .25s ease}
+.uz-pillar:hover{border-color:var(--line2);transform:translateY(-2px)}
 .uz-pillar-num{font-family:'IBM Plex Mono',Consolas,monospace;font-size:.75rem;letter-spacing:.1em;color:var(--ld-gold2);font-weight:700}
 .uz-pillar-body b{display:block;font-family:'Source Serif 4','Georgia',serif;font-weight:600;font-size:.98rem;color:var(--ivory);margin-bottom:2px}
 .uz-pillar-body span{display:block;font-size:.86rem;line-height:1.5;color:var(--mut)}
 .ustoz-grid .auth{margin:0;max-width:none}
-.ustoz-grid .auth-card{width:100%;max-width:none;margin:0}
+.ustoz-grid .auth-card{width:100%;max-width:none;margin:0;border-top:2px solid var(--ld-gold);box-shadow:var(--shadow)}
+.uz-card-crest{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:999px;border:1px solid var(--line2);background:var(--card-bg);margin:0 auto 12px}
+.uz-card-crest img{height:32px;width:auto;display:block}
 .jcode{text-transform:uppercase}
 /* Parol ko'rsatish tugmasi (universal pw-toggle) */
 .pw-wrap{position:relative}
@@ -42,14 +45,13 @@
 
 <a class="skip-link" href="#main" data-i18n-skip>Asosiy kontentga o‘tish</a>
 <div class="modefx" id="modeFx" aria-hidden="true"></div>
+<div class="ghost" aria-hidden="true">Deborah</div>
 <div class="site">
 <!-- HEADER (S31 kontrakti: UZ/RU/EN → tema → Kirish → ⋮; admin FAQAT menyu ichida) -->
 <header class="hdr">
   <a class="logo" href="#top">
-    <picture>
-      <source media="(max-width:345px)" srcset="/images/logo-icon.svg">
-      <img class="logo-mark" src="/images/logo-text.svg" alt="Deborah">
-    </picture>
+    <img class="logo-mark" src="/images/logo-vintage.png" alt="Deborah">
+    <span class="logo-word" aria-hidden="true">deborah</span>
   </a>
   <nav class="nav">
     <a href="#top" data-i18n="ustoz.navAbout">Haqida</a>
@@ -140,6 +142,9 @@
       <div class="auth-card">
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
         <div class="auth-head">
+          <div class="uz-card-crest" aria-hidden="true">
+            <img src="/images/logo-vintage.png" alt="" width="38" height="44">
+          </div>
           <div class="k" data-i18n="auth.k">Deborah hisobi</div>
           <h2 data-i18n="auth.h2">Hisobingizga kiring</h2>
         </div>
