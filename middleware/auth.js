@@ -530,6 +530,19 @@ export function requireAdminMfaStepUp(req, res, next) {
  */
 export function redirectIfAuth(req, res, next) {
   if (req.session && req.session.user) {
+    if (req.method === 'POST' && req.get('x-landing') === '1' && req.body?.mode !== 'reg') {
+      return next();
+    }
+    const u = req.session.user;
+    const target =
+      (u.role === 'teacher_pending' || u.role === 'teacher_rejected') ? '/user/teacher-approval'
+      : u.mustSetupCredentials ? '/user/complete-account'
+      : u.role === 'teacher' ? '/teacher'
+      : u.role === 'admin' ? '/admin/dashboard'
+      : '/user/panel';
+    if (req.get('x-landing') === '1' || req.xhr) {
+      return res.status(200).json({ ok: true, redirect: target });
+    }
     return res.redirect('/user/panel');
   }
   next();

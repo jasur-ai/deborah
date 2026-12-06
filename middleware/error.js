@@ -23,9 +23,9 @@ export function errorHandler(err, req, res, next) {
   const status = err.status || 500;
   const message = err.expose ? err.message : 'Serverda xatolik yuz berdi';
 
-  // API errors
-  if (req.path.startsWith('/api/')) {
-    return res.status(status).json({ error: message, status });
+  // API / landing JSON errors
+  if (req.path.startsWith('/api/') || req.get('x-landing') === '1' || req.xhr || res._landingJson) {
+    return res.status(status).json({ ok: false, error: message, status });
   }
 
   // Page errors

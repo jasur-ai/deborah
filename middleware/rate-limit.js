@@ -178,7 +178,13 @@ export function createAuthRateLimiter({ redis = null, redisOk = false } = {}) {
           }), { status: 'error', statusMessage: 'rate_limited' });
         } catch (_) { /* fail-soft: telemetry xatosi limitni buzmasin */ }
         // A-03 lockout kontrakti bilan bir xil: body.code === 'RATE_LIMITED'
-        return res.status(429).json({ ok: false, code: 'RATE_LIMITED', retryAfter, tier: blocked.tier });
+        return res.status(429).json({
+          ok: false,
+          error: "Ko'p urinish. Birozdan keyin qayta urinib ko'ring.",
+          code: 'RATE_LIMITED',
+          retryAfter,
+          tier: blocked.tier,
+        });
       }
       next();
     };

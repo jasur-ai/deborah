@@ -39,6 +39,7 @@
     'auth.inviteHint':"Taklif kodi kiritildi — hisob darhol faollashadi.",
     'auth.applyDone':"Arizangiz adminga yuborildi. Natija email manzilingizga yuboriladi.",
     'err.net':'Tarmoq xatosi — qayta urinib ko\'ring',
+    'err.rate':"Ko'p urinish — birozdan keyin qayta urinib ko'ring",
     'err.wait':'Bir necha soniya kuting...','auth.or':'yoki email bilan',
     'auth.name':'Ism va familiya','auth.email':'Email','auth.pass':'Parol',
     'auth.doneLogin':'Kirish ruxsat tasdiqlangach ochiladi.',
@@ -179,6 +180,7 @@
     'auth.inviteHint':"Таклиф коди киритилди — ҳисоб дарҳол фаоллашади.",
     'auth.applyDone':"Аризангиз админга юборилди. Натижа email манзилингизга юборилади.",
     'err.net':'Тармоқ хатоси — қайта уриниб кўринг',
+    'err.rate':'Кўп уриниш — бироздан кейин қайта уриниб кўринг',
     'err.wait':'Бир неча сония кутинг...','auth.or':'ёки email билан',
     'auth.name':'Исм ва фамилия','auth.email':'Email','auth.pass':'Парол',
     'auth.doneLogin':'Кириш рўхсат тасдиқлангач очилади.',
@@ -316,6 +318,7 @@
     'auth.inviteHint':'Код приглашения указан — доступ откроется сразу.',
     'auth.applyDone':'Заявка отправлена администратору. Результат придёт на ваш email.',
     'err.net':'Ошибка сети — попробуйте ещё раз',
+    'err.rate':'Слишком много попыток — попробуйте позже',
     'err.wait':'Подождите несколько секунд...','auth.or':'или по email',
     'auth.name':'Имя и фамилия','auth.email':'Email','auth.pass':'Пароль',
     'auth.login':'Вход','auth.register':'Отправить запрос администратору',
@@ -455,6 +458,7 @@
     'auth.inviteHint':'Invite code entered — account activates immediately.',
     'auth.applyDone':'Application sent to admin. The result will be sent to your email.',
     'err.net':'Network error — please retry',
+    'err.rate':'Too many attempts — please try again shortly',
     'err.wait':'Please wait a few seconds...','auth.or':'or with email',
     'auth.name':'Full name','auth.email':'Email','auth.pass':'Password',
     'auth.login':'Sign in','auth.register':'Send request to admin',
@@ -776,19 +780,36 @@
       if(preCb&&preCb(d)===false){return;}
       btn.disabled=true;var old=btn.innerHTML;btn.textContent=d['err.wait']||'...';
       msg.classList.remove('show','err');
-      function sendPost(retried){
+      function sendPost(retried,tokenOverride){
+        var csrfEl=form.querySelector('input[name="_csrf"]');
+        var tok=tokenOverride||(csrfEl?csrfEl.value:'')||window.__CSRF_TOKEN||'';
+        if(csrfEl&&tok){csrfEl.value=tok;}
         return fetch(form.getAttribute('action'),{
           method:'POST',
-          headers:{'content-type':'application/x-www-form-urlencoded','X-Landing':'1'},
+          headers:{'content-type':'application/x-www-form-urlencoded','X-Landing':'1','X-CSRF-Token':tok},
           body:new URLSearchParams(new FormData(form)).toString(),
           credentials:'same-origin'
-        }).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j};});})
+        }).then(function(r){
+          return r.json().catch(function(){return {};}).then(function(j){
+            return {s:r.status,ok:r.ok,redirected:r.redirected,url:r.url,j:j};
+          });
+        })
           .then(function(r){
-            if(r.s===403&&r.j&&/csrf/i.test(String(r.j.error||''))&&!retried){
-              return refreshLandingCsrf().then(function(){return sendPost(true);});
+            if(r.s===403&&!retried&&(!r.j||r.j.code!=='ORIGIN_BLOCKED')){
+              return refreshLandingCsrf().then(function(fresh){return sendPost(true,fresh);});
             }
             if(r.j&&r.j.ok&&r.j.redirect){window.location.href=r.j.redirect;return;}
-            msg.textContent=(r.j&&r.j.error)||d['err.net'];
+            if(r.redirected&&r.ok&&r.url){
+              try{
+                var u=new URL(r.url,window.location.origin);
+                if(u.origin===window.location.origin&&u.pathname!=='/'&&u.pathname!=='/ustoz'){
+                  window.location.href=r.url;return;
+                }
+              }catch(_){}
+            }
+            var serverErr=r.j&&(r.j.error||r.j.message);
+            if(!serverErr&&r.s===429){serverErr=d['err.rate'];}
+            msg.textContent=serverErr||d['err.net'];
             msg.classList.add('show','err');
           });
       }
@@ -842,7 +863,7 @@
       taSubmitBtn.textContent=d['err.wait']||'...';
       taDone.classList.remove('show','err');
       function sendApply(retried, tokenOverride){
-        var tok=tokenOverride||csrf;
+        var tok=tokenOverride||csrf||window.__CSRF_TOKEN||'';
         return fetch('/api/ustoz/apply',{
           method:'POST',
           headers:{'content-type':'application/json','X-CSRF-Token':tok},
@@ -850,7 +871,7 @@
           credentials:'same-origin'
         }).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j};});})
           .then(function(r){
-            if(r.s===403&&r.j&&/csrf/i.test(String(r.j.error||''))&&!retried){
+            if(r.s===403&&!retried&&(!r.j||r.j.code!=='ORIGIN_BLOCKED')){
               return refreshLandingCsrf().then(function(fresh){return sendApply(true,fresh);});
             }
             if(r.j&&r.j.ok&&r.j.redirect){
@@ -869,7 +890,9 @@
               if(uHint){uHint.textContent='';uHint.className='fld-hint';}
               return;
             }
-            taDone.textContent=(r.j&&r.j.error)||d['err.net'];
+            var applyErr=r.j&&(r.j.error||r.j.message);
+            if(!applyErr&&r.s===429){applyErr=d['err.rate'];}
+            taDone.textContent=applyErr||d['err.net'];
             taDone.classList.add('show','err');
           });
       }

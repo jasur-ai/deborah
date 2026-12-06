@@ -1276,7 +1276,8 @@ router.post('/user/login',
     res._landingJson = true;
     res.render = (view, opts = {}) => {
       const error = opts.error || null;
-      res.status(error ? 401 : 200).json({
+      const code = opts.lockout && res.statusCode === 429 ? 429 : (error ? 401 : 200);
+      return res.status(code).json({
         ok: !error,
         error: error || undefined,
         lockout: !!opts.lockout,
@@ -1284,8 +1285,9 @@ router.post('/user/login',
         form,
       });
     };
-    res.redirect = (url) => {
-      res.status(200).json({ ok: true, redirect: url });
+    res.redirect = (statusOrUrl, maybeUrl) => {
+      const url = typeof maybeUrl === 'string' ? maybeUrl : statusOrUrl;
+      return res.status(200).json({ ok: true, redirect: url });
     };
   }
 
@@ -1832,6 +1834,7 @@ router.post('/user/login',
             prevUsername: username,
           });
         }
+        try {
 
         // Read isVip from DB
         let isVip = false;
@@ -2008,15 +2011,41 @@ router.post('/user/login',
         const returnUrl = safeReturnUrl(req.query.returnUrl);
         // AUTH A-19 §08/§13: pending → "ko'rib chiqilmoqda" ekrani (task emas);
         // rejected → sabab bilan rad etilgan ekran. Hech qachon panel/workspace emas.
-        if (role === 'teacher_pending' || role === 'teacher_rejected') {
-          return res.redirect('/user/teacher-approval');
+        const dest = (role === 'teacher_pending' || role === 'teacher_rejected')
+          ? '/user/teacher-approval'
+          : userData.must_setup_credentials === true
+            ? '/user/complete-account'
+            : role === 'teacher'
+              ? '/teacher'
+              : role === 'admin'
+                ? '/admin/dashboard'
+                : returnUrl;
+        return req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error('Login session save error:', saveErr);
+            if (!res.headersSent) {
+              return renderUserLogin(res, {
+                mode,
+                lang,
+                error: copy.errors.server,
+                prevUsername: username,
+              });
+            }
+            return;
+          }
+          return res.redirect(dest);
+        });
+        } catch (regenErr) {
+          console.error('Login session regenerate error:', regenErr);
+          if (!res.headersSent) {
+            return renderUserLogin(res, {
+              mode,
+              lang,
+              error: copy.errors.server,
+              prevUsername: username,
+            });
+          }
         }
-        if (userData.must_setup_credentials === true) {
-          return res.redirect('/user/complete-account');
-        }
-        if (role === 'teacher') return res.redirect('/teacher');
-        if (role === 'admin') return res.redirect('/admin/dashboard');
-        return res.redirect(returnUrl);
       });
     } else {
       // ── Register (plan_login: min 8 + 1 harf + 1 raqam) ──
@@ -2554,6 +2583,7 @@ router.post('/user/login',
             prevRole: wantsTeacher ? 'teacher' : 'student',
           });
         }
+        try {
         req.session.user = {
           username: normalizedUsername,
           safeKey: userKey,
@@ -2642,7 +2672,39 @@ router.post('/user/login',
         // AUTH A-19: pending teacher → cheklangan rejim ekraniga
         // AUTH D-05: muvaffaqiyatli login — span outcome success
         res.locals.authOutcome = 'success';
-        return res.redirect(wantsTeacher ? '/user/teacher-approval' : '/user/panel');
+        const regDest = wantsTeacher ? '/user/teacher-approval' : '/user/panel';
+        return req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error('Register session save error:', saveErr);
+            if (!res.headersSent) {
+              return renderUserRegister(res, {
+                lang,
+                error: copy.errors.server,
+                prevUsername: username,
+                prevEmail: email,
+                prevName: req.body.name,
+                prevInvite: req.body.invite,
+                prevRole: wantsTeacher ? 'teacher' : 'student',
+              });
+            }
+            return;
+          }
+          return res.redirect(regDest);
+        });
+        } catch (regenErr) {
+          console.error('Register session regenerate error:', regenErr);
+          if (!res.headersSent) {
+            return renderUserRegister(res, {
+              lang,
+              error: copy.errors.server,
+              prevUsername: username,
+              prevEmail: email,
+              prevName: req.body.name,
+              prevInvite: req.body.invite,
+              prevRole: wantsTeacher ? 'teacher' : 'student',
+            });
+          }
+        }
       });
     }
   } catch (err) {
