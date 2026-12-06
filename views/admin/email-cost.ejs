@@ -5,6 +5,19 @@
   <link rel="stylesheet" href="/css/admin.css?v=nv4">
   <link rel="stylesheet" href="/design/admin-command.css">
   <link rel="stylesheet" href="/css/admin-mono.css?v=2">
+  <style>
+    .ec-test-card { border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 16px; margin-bottom: 18px; background: var(--card-bg, #fff); }
+    .ec-test-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .ec-test-title { font-size: 15px; margin: 0; color: var(--text, #0f172a); }
+    .ec-test-badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border, #e2e8f0); color: var(--text, #0f172a); }
+    .ec-test-chain { font-size: 12px; color: var(--muted, #64748b); margin: 0 0 10px; }
+    .ec-test-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .ec-test-inp { padding: 8px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 8px; font-size: 14px; min-width: 240px; flex: 1 1 240px; max-width: 340px; }
+    .ec-test-btn { padding: 8px 16px; border-radius: 8px; background: var(--accent-glow, #2563eb); color: #fff; border: none; font-size: 13px; cursor: pointer; }
+    .ec-test-ok { font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid #16a34a; color: #15803d; margin-bottom: 10px; }
+    .ec-test-err { font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid #dc2626; color: #b91c1c; margin-bottom: 10px; }
+    .ec-test-note { font-size: 12px; color: var(--muted, #64748b); margin: 8px 0 0; }
+  </style>
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content →</a>
@@ -84,6 +97,31 @@
           <a href="/admin/email-cost/report.csv" class="admin-btn" style="padding:8px 16px;border-radius:8px;background:var(--border,#e2e8f0);color:var(--text,#0f172a);text-decoration:none;font-size:13px">⬇ CSV hisobot</a>
         </form>
         <p style="font-size:12px;color:var(--muted,#64748b);margin:8px 0 0">80% da <code>email:budget:alert</code> (warn), 100% da <code>exceeded</code> — oyiga bir martadan (idempotent). CSV barcha oylarni qamraydi.</p>
+      </div>
+
+      <!-- Sinov xati yuborish (Resend / Webhook / Brevo tekshiruvi) -->
+      <% const _actProv = typeof activeEmailProvider !== 'undefined' ? activeEmailProvider : 'mock'; %>
+      <% const _provChain = Array.isArray(typeof providerOrder !== 'undefined' ? providerOrder : null) ? providerOrder : [_actProv]; %>
+      <% const _tStatus = typeof testStatus !== 'undefined' ? testStatus : ''; %>
+      <% const _tProv = typeof testProvider !== 'undefined' ? testProvider : ''; %>
+      <% const _tErr = typeof testErr !== 'undefined' ? testErr : ''; %>
+      <div class="ec-test-card">
+        <div class="ec-test-head">
+          <h2 class="ec-test-title">Email ulanishini tekshirish (Sinov)</h2>
+          <span class="ec-test-badge">Faol: <code><%= _actProv %></code></span>
+        </div>
+        <p class="ec-test-chain">Zanjir (failover): <code><%= _provChain.join(' → ') %></code></p>
+        <% if (_tStatus === 'ok') { %>
+          <div class="ec-test-ok">Sinov xati yuborildi (provayder: <code><%= _tProv || _actProv %></code>). Qabul qiluvchi pochta qutisini (va Spam jildini) tekshiring.</div>
+        <% } else if (_tStatus === 'fail') { %>
+          <div class="ec-test-err">Yuborishda xatolik<%= _tProv ? ' (' + _tProv + ')' : '' %>: <%= _tErr || 'noma\'lum xato' %></div>
+        <% } %>
+        <form method="POST" action="/admin/email-cost/test" class="ec-test-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="email" name="to" required class="ec-test-inp" placeholder="jackbrighdey@gmail.com" aria-label="Sinov email manzili">
+          <button type="submit" class="ec-test-btn">Sinov xatini yuborish</button>
+        </form>
+        <p class="ec-test-note">Faqat o'zingizning haqiqiy pochtangizga yuboring (masalan, <code>jackbrighdey@gmail.com</code>). Soxta manzillarga yuborish domen obro'sini buzadi.</p>
       </div>
 
       <!-- Jadval -->

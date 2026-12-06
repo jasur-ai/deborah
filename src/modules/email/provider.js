@@ -440,9 +440,11 @@ async function sendViaWebhook(msg) {
   }
   const res = await fetch(url, {
     method: 'POST',
+    redirect: 'follow',
     headers,
     signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
+      secret: process.env.EMAIL_WEBHOOK_SECRET || undefined,
       from: msg.from,
       to: msg.to,
       subject: msg.subject,
@@ -456,6 +458,9 @@ async function sendViaWebhook(msg) {
     throw new Error(`webhook http-${res.status} ${body.slice(0, 200)}`);
   }
   const data = await res.json().catch(() => ({}));
+  if (data && data.ok === false) {
+    throw new Error(`webhook error: ${String(data.error || 'rejected').slice(0, 160)}`);
+  }
   return { messageId: data.messageId || data.id || `webhook-${Date.now()}` };
 }
 

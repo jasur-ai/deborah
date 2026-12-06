@@ -223,6 +223,7 @@ router.get('/email-cost', async (req, res) => {
     }
     rows.sort((a, b) => (b.month + '|' + b.provider).localeCompare(a.month + '|' + a.provider));
     const { budgetStatus, getBudgetAlerts } = await import('../src/modules/email/budget.js');
+    const { activeProvider, getProviderOrder } = await import('../src/modules/email/provider.js');
     const [status, alerts] = await Promise.all([budgetStatus(), getBudgetAlerts()]);
     res.render('admin/email-cost', {
       title: 'Email xarajat',
@@ -240,6 +241,11 @@ router.get('/email-cost', async (req, res) => {
       month: status.month,
       csrfToken: req.session?.csrfToken || '',
       budgetMsg: req.query.budget === 'saved' ? 'saved' : req.query.budget === 'invalid' ? 'invalid' : '',
+      activeEmailProvider: activeProvider(),
+      providerOrder: getProviderOrder(),
+      testStatus: req.query.test === 'ok' ? 'ok' : req.query.test === 'fail' ? 'fail' : '',
+      testProvider: String(req.query.provider || '').slice(0, 32),
+      testErr: String(req.query.err || '').slice(0, 180),
       adminName: req.session?.admin?.username || 'admin',
       adminCopy: await adminCopyFor(req),
     });
@@ -270,6 +276,35 @@ router.post('/email-cost/budget', async (req, res) => {
     res.redirect(`/admin/email-cost?budget=${result.ok ? 'saved' : 'invalid'}`);
   } catch (err) {
     res.status(500).send(err.message);
+  }
+});
+
+// ── Admin Email Sinov: haqiqiy provayder (Resend / Webhook / Brevo / ...) orqali sinov xati ──
+router.post('/email-cost/test', async (req, res) => {
+  try {
+    const to = String(req.body?.to || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
+      return res.redirect('/admin/email-cost?test=fail&err=Email+manzil+notogri');
+    }
+    const { sendEmail } = await import('../src/modules/email/provider.js');
+    const from = process.env.EMAIL_FROM || 'Deborah <no-reply@deborah.uz>';
+    const result = await sendEmail({
+      from,
+      to,
+      subject: 'Deborah — Email ulanish sinovi',
+      html: `<p>Assalomu alaykum! Bu <strong>Deborah</strong> tizimidan yuborilgan sinov xati.</p><p>Vaqt: ${new Date().toISOString()}</p>`,
+      text: `Assalomu alaykum! Bu Deborah tizimidan yuborilgan sinov xati. Vaqt: ${new Date().toISOString()}`,
+      tag: 'admin_test',
+    });
+    const prov = encodeURIComponent(result.provider || '');
+    if (result.ok) {
+      return res.redirect(`/admin/email-cost?test=ok&provider=${prov}`);
+    }
+    const err = encodeURIComponent(String(result.error || 'Yuborib bolmadi').slice(0, 140));
+    return res.redirect(`/admin/email-cost?test=fail&provider=${prov}&err=${err}`);
+  } catch (err) {
+    const msg = encodeURIComponent(String(err.message || 'error').slice(0, 140));
+    return res.redirect(`/admin/email-cost?test=fail&err=${msg}`);
   }
 });
 

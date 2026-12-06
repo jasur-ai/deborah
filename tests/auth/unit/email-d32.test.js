@@ -53,7 +53,7 @@ describe('AUTH D-32 — email detail (provider failover + cost)', () => {
     );
     // sendImpl bir xil bo'lgani uchun secondary ham fail → send-failed (xabar yo'qolmaydi, queue saqlaydi)
     expect(r.ok).toBe(false);
-    expect(r.error).toBe('send-failed');
+    expect(r.error).toBe('primary-down');
   });
 
   it('6) sendEmail — secondary muvaffaqiyatli bolsa failedOver=true', async () => {

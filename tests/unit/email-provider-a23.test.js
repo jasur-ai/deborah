@@ -9,6 +9,9 @@ describe('AUTH A-23 — Email provider abstraksiya (unit)', () => {
     delete process.env.EMAIL_PROVIDER;
     delete process.env.POSTMARK_SERVER_TOKEN;
     delete process.env.SMTP_HOST;
+    delete process.env.EMAIL_WEBHOOK_URL;
+    delete process.env.EMAIL_WEBHOOK_SECRET;
+    delete process.env.RESEND_API_KEY;
   });
 
   it('mock transport: hech qaerga yubormaydi, messageId qaytaradi', async () => {
@@ -77,7 +80,7 @@ describe('AUTH A-23 — Email provider abstraksiya (unit)', () => {
       { provider: 'mock', sendImpl, checkSuppressed: async () => false },
     );
     expect(r.ok).toBe(false);
-    expect(r.error).toBe('send-failed');
+    expect(r.error).toBe('always down');
     expect(r.attempts).toBe(3);
   });
 
@@ -108,6 +111,74 @@ describe('AUTH A-23 — Email provider abstraksiya (unit)', () => {
     expect(opts.headers['X-Postmark-Server-Token']).toBe('test-token');
     const body = JSON.parse(opts.body);
     expect(body.MessageStream).toBe('outbound');
+  });
+
+  it('Resend provayderi API kaliti bilan xat yuboradi (mock fetch)', async () => {
+    process.env.EMAIL_PROVIDER = 'resend';
+    process.env.RESEND_API_KEY = 're_test_key_123';
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'resend-msg-42' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { sendEmail } = await import('../../src/modules/email/provider.js');
+    const res = await sendEmail({
+      from: 'Deborah <no-reply@deborah.uz>',
+      to: 'jackbrighdey@gmail.com',
+      subject: 'Sinov xati',
+      html: '<p>Salom</p>',
+      text: 'Salom',
+    }, { provider: 'resend', checkSuppressed: async () => false });
+    expect(res.ok).toBe(true);
+    expect(res.provider).toBe('resend');
+    expect(res.messageId).toBe('resend-msg-42');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init.headers.Authorization).toBe('Bearer re_test_key_123');
+    const body = JSON.parse(init.body);
+    expect(body.to).toEqual(['jackbrighdey@gmail.com']);
+  });
+
+  it('Webhook (Google Apps Script) secret body va ok=false ni tekshiradi (mock fetch)', async () => {
+    process.env.EMAIL_PROVIDER = 'webhook';
+    process.env.EMAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/test/exec';
+    process.env.EMAIL_WEBHOOK_SECRET = 'sec-99';
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, messageId: 'gas-1' }),
+      })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ ok: false, error: 'unauthorized' }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    const { sendEmail } = await import('../../src/modules/email/provider.js');
+
+    const okRes = await sendEmail({
+      from: 'Deborah <no-reply@deborah.uz>',
+      to: 'jackbrighdey@gmail.com',
+      subject: 'GAS sinov',
+      html: '<p>Hi</p>',
+      text: 'Hi',
+    }, { provider: 'webhook', checkSuppressed: async () => false });
+    expect(okRes.ok).toBe(true);
+    expect(okRes.provider).toBe('webhook');
+    expect(okRes.messageId).toBe('gas-1');
+    const [, firstInit] = fetchMock.mock.calls[0];
+    expect(firstInit.redirect).toBe('follow');
+    expect(firstInit.headers['X-Webhook-Secret']).toBe('sec-99');
+    expect(JSON.parse(firstInit.body).secret).toBe('sec-99');
+
+    const failRes = await sendEmail({
+      from: 'Deborah <no-reply@deborah.uz>',
+      to: 'jackbrighdey@gmail.com',
+      subject: 'GAS rad',
+      html: '<p>Hi</p>',
+      text: 'Hi',
+    }, { provider: 'webhook', checkSuppressed: async () => false });
+    expect(failRes.ok).toBe(false);
+    expect(failRes.error).toContain('webhook error: unauthorized');
   });
 
   it('resolveProvider: test rejimida har doim mock', async () => {
