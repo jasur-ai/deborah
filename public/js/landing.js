@@ -17,6 +17,8 @@
     'head.kicker':'Savolni sinf ekraniga uzatish',
     'head.h1':'Savol — <em>ekranda</em>. Javob — telefonda.',
     'head.p':"Bir tugma bilan savol sinf ekraniga uzatiladi. Javoblar real vaqtda yig'iladi.",
+    'head.loginCta':'Hisobga kirish',
+    'head.joinCta':'Kod bilan ulanish',
     'beam.tx':'uzatilmoqda…',
     'live.live':'jonli',
     'live.q':"SQL'da jadvaldan takroriy yozuvlarni olib tashlab, faqat unikallarini qaytaruvchi operator qaysi?",
@@ -158,6 +160,8 @@
     'head.kicker':'Саволни синф экранига узатиш',
     'head.h1':'Савол — <em>экранда</em>. Жавоб — телефонда.',
     'head.p':'Бир тугма билан савол синф экранига узатилади. Жавоблар реал вақтда йиғилади.',
+    'head.loginCta':'Ҳисобга кириш',
+    'head.joinCta':'Код билан уланиш',
     'beam.tx':'узатилмоқда…',
     'live.live':'жонли',
     'live.q':"SQL'да жадвалдан такрорий ёзувларни олиб ташлаб, фақат уникалларини қайтарувчи оператор қайси?",
@@ -296,6 +300,8 @@
     'head.kicker':'Трансляция вопроса на экран аудитории',
     'head.h1':'Вопрос — <em>на экране</em>. Ответ — в телефоне.',
     'head.p':'Одним действием вопрос выводится на экран аудитории. Ответы собираются в реальном времени.',
+    'head.loginCta':'Войти в аккаунт',
+    'head.joinCta':'Войти по коду',
     'beam.tx':'передаётся…',
     'live.live':'в эфире',
     'live.q':'Какой оператор SQL удаляет повторяющиеся записи и возвращает только уникальные?',
@@ -436,6 +442,8 @@
     'head.kicker':'Cast a question to the class screen',
     'head.h1':'Question — <em>on screen</em>. Answer — on phone.',
     'head.p':'With one action the question appears on the class screen. Answers are collected in real time.',
+    'head.loginCta':'Sign in',
+    'head.joinCta':'Join with code',
     'beam.tx':'casting…',
     'live.live':'live',
     'live.q':'Which SQL operator removes duplicate rows and returns only unique ones?',
@@ -646,8 +654,24 @@
     document.addEventListener('click',function(e){
       if(!hmenu.contains(e.target)&&e.target!==hbtn)hmenu.classList.remove('open');
     });
-    hmenu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){hmenu.classList.remove('open');});});
+    hmenu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');});});
+    hmenu.querySelectorAll('.hmenu-lang button').forEach(function(b){b.addEventListener('click',function(){hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');});});
   }
+  document.querySelectorAll('a[href="#auth"]').forEach(function(a){
+    a.addEventListener('click',function(e){
+      var target=document.getElementById('auth');
+      if(!target)return;
+      e.preventDefault();
+      var tab=a.getAttribute('data-auth-tab')||'login';
+      var tabBtn=document.querySelector('.tabs button[data-tab="'+tab+'"]');
+      if(tabBtn)tabBtn.click();
+      target.scrollIntoView({behavior:'smooth',block:'start'});
+      setTimeout(function(){
+        var focusEl=document.getElementById(tab==='reg'?'rName':'lEmail');
+        if(focusEl){try{focusEl.focus({preventScroll:true});}catch(_){focusEl.focus();}}
+      },350);
+    });
+  });
 
 
   /* ═══ REAL: Providerlar (Google) ═══ */

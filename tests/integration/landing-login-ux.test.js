@@ -233,4 +233,25 @@ describe('Landing login UX & X-Landing JSON guarantees', () => {
     expect(blocked.body.error.length).toBeGreaterThan(5);
     app.get('authRateLimiter')?._reset?.();
   });
+
+  it('GET / exposes visible Kirish (.kbtn) in ctrls, hero .head-cta above #cast, and camouflaged /ustoz inside #hmenu', async () => {
+    const agent = supertest.agent(app);
+    const res = await agent.get('/');
+    expect(res.status).toBe(200);
+    const html = res.text;
+
+    const ctrlsMatch = html.match(/<div class="ctrls">[\s\S]*?<\/header>/) || [''];
+    expect(ctrlsMatch[0]).toContain('class="kbtn" href="#auth"');
+    expect(ctrlsMatch[0]).toContain('id="hbtn"');
+
+    const hmenuMatch = html.match(/<div class="hmenu"[^>]*>[\s\S]*?<\/div>/) || [''];
+    expect(hmenuMatch[0]).toContain('href="/ustoz"');
+    expect(hmenuMatch[0]).toContain('class="lang hmenu-lang"');
+
+    const headCtaMatch = html.match(/<div class="head-cta">[\s\S]*?<\/div>/) || [''];
+    expect(headCtaMatch[0]).toContain('href="#auth"');
+    expect(headCtaMatch[0]).toContain('href="#cast"');
+    expect(html.indexOf('class="head-cta"')).toBeGreaterThan(-1);
+    expect(html.indexOf('class="head-cta"')).toBeLessThan(html.indexOf('id="cast"'));
+  });
 });

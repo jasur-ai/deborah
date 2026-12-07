@@ -58,6 +58,7 @@
       <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
       <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></svg>
     </button>
+    <a class="kbtn" href="#auth" data-i18n="hdr.kirish">Kirish</a>
     <button class="hbtn" id="hbtn" type="button" aria-label="Menyu" aria-haspopup="menu" aria-expanded="false" aria-controls="hmenu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
@@ -89,6 +90,11 @@
   <a href="/ustoz" role="menuitem" data-i18n="hm.kirish">Kirish</a>
   <a href="#cast" role="menuitem" data-i18n="hm.cast">Cast</a>
   <a href="#kontakt" role="menuitem" data-i18n="hm.documents">Hujjatlar</a>
+  <span class="lang hmenu-lang" role="group" aria-label="Til">
+    <button data-lang="uz" class="on" type="button">UZ</button>
+    <button data-lang="ru" type="button">RU</button>
+    <button data-lang="en" type="button">EN</button>
+  </span>
 </div>
 <!-- SAHIFA -->
 <main class="page" id="main">
@@ -96,6 +102,10 @@
     <div class="kicker" data-i18n="head.kicker">Savolni sinf ekraniga uzatish</div>
     <h1 data-i18n="head.h1">Savol — <em>ekranda</em>. Javob — telefonda.</h1>
     <p data-i18n="head.p">Bir tugma bilan savol sinf ekraniga uzatiladi. Javoblar real vaqtda yig'iladi.</p>
+    <div class="head-cta">
+      <a class="btn btn-gold" href="#auth" data-i18n="head.loginCta">Hisobga kirish</a>
+      <a class="btn" href="#cast" data-i18n="head.joinCta">Kod bilan ulanish</a>
+    </div>
   </div>
   <!-- CAST DEMO -->
   <div class="screen" id="cast">
@@ -198,7 +208,7 @@
       <a href="#top" data-i18n="ftr.l1">Bosh sahifa</a>
       <a href="#cast" data-i18n="ftr.l2">Cast</a>
       <a href="#auth" data-i18n="ftr.l3">Kirish</a>
-      <a href="#auth" data-i18n="ftr.l4">Ro'yxatdan o'tish</a>
+      <a href="#auth" data-auth-tab="reg" data-i18n="ftr.l4">Ro'yxatdan o'tish</a>
       <a href="/ustoz" data-i18n="ftr.teachers">O'qituvchilar</a>
     </div>
     <div>
@@ -226,7 +236,7 @@
 </footer>
 </div><!-- /.site -->
 
-<script src="/js/landing.js?v=ustoz4" defer></script>
+<script src="/js/landing.js?v=ustoz5" defer></script>
 <script>
 /* Universal parol ko'rsatish/yashirish (auth.js yuklanmagan sahifalar uchun) */
 (function(){
