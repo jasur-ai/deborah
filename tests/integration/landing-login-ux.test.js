@@ -265,8 +265,12 @@ describe('Landing login UX & X-Landing JSON guarantees', () => {
     expect(ftrMatch[0]).toBeTruthy();
     expect(ftrMatch[0]).not.toContain("O'qituvchilar");
     expect(ftrMatch[0]).not.toContain('href="/ustoz"');
+    const headMatch = html.match(/<div class="head">[\s\S]*?<!-- CAST DEMO -->/) || [''];
+    expect(headMatch[0]).toContain('class="head-join"');
+    expect(headMatch[0]).toContain('href="#cast" data-i18n="head.joinCta">Castga ulanish</a>');
     expect(html).not.toContain('class="head-cta"');
     expect(html).not.toContain('Hisobga kirish');
+    expect(html).not.toContain('data-i18n="head.loginCta"');
     expect(html).toContain('data-i18n="ftr.legal">© 2026 Deborah</span>');
   });
 });

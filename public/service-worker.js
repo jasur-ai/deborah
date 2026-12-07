@@ -11,7 +11,7 @@
 
 // S34.07: cache version — design asset hash bilan boshqariladi.
 // Tokens.css o'zgarganda version avtomatik yangilanadi (stale CSS/new HTML mismatch oldini oladi).
-const CACHE_VERSION = 'v2.5.0-yakuniy-subtest-mock';  // Faqat admin ko'k, qolgan barcha sahifalar jigarrang
+const CACHE_VERSION = 'v2.5.1-landing-cast-cta';  // Faqat admin ko'k, qolgan barcha sahifalar jigarrang
 const STATIC_CACHE  = 'deborah-static-' + CACHE_VERSION;
 const PAGE_CACHE    = 'deborah-pages-' + CACHE_VERSION;
 const FONT_CACHE    = 'deborah-fonts-' + CACHE_VERSION;
@@ -114,7 +114,9 @@ self.addEventListener('install', function(event) {
 
   event.waitUntil(
     caches.open(STATIC_CACHE).then(function(cache) {
-      return cache.addAll(PRECACHE_URLS);
+      return Promise.all(PRECACHE_URLS.map(function(u) {
+        return cache.add(new Request(u, { cache: 'reload' }));
+      }));
     }).catch(function(err) {
       console.warn('[SW] Precache failed:', err.message);
     })

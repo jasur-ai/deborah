@@ -413,6 +413,11 @@ export async function createApp() {
   // ── Static files ──
   app.use(express.static(join(__dirname, 'public'), {
     maxAge: CONFIG.NODE_ENV === 'production' ? '1d' : 0,
+    setHeaders: (res2, filePath) => {
+      if (/\.(?:css|js|mjs)$/i.test(filePath)) {
+        res2.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
+    },
   }));
   // BUG-086 (S14): /locales kataloglari public/ ichida emas — CastI18n fetch
   // /locales/{locale}/cast.json 404 olardi, cast i18n butunlay ishlamaydi.
