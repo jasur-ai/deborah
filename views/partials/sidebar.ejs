@@ -81,6 +81,8 @@ const _nT = (k, fb) => {
       <div class="shell-nav-sec">Userlar</div>
       <a href="/admin/users" class="shell-nav-link<%= _isActive('/admin/users') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('users', 16) %></span><span>Foydalanuvchilar</span></a>
       <a href="/admin/students" class="shell-nav-link<%= _isActive('/admin/students') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('user', 16) %></span><span>Talabalar</span></a>
+      <div class="shell-nav-sec">Test bazasi</div>
+      <a href="/admin/yakuniy" class="shell-nav-link<%= _isActive('/admin/yakuniy') ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('layers', 16) %></span><span>Subtest va Mock</span></a>
     <% } else if (_role === 'teacher') { %>
       <% /* 12/2026 (user qarori): Kuzatuv va Imtihon muzlatilgan (delete emas).
              Panelda Talabalar, Testlarim va Cast boshqaruv ko'rsatiladi. */ %>
@@ -94,6 +96,7 @@ const _nT = (k, fb) => {
              'Ish maydoni' bo'limi ichida workspace (Panelim) turadi; Xavfsizlik Akkaunt'ga o'tdi. */ %>
       <div class="shell-nav-sec">Ish maydoni</div>
       <a href="/user/panel" class="shell-nav-link<%= _active === 'panel' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('grid', 16) %></span><span><%= _st('myPanel', 'Ish maydonim') %></span></a>
+      <a href="/user/yakuniy" class="shell-nav-link<%= _active === 'yakuniy' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('layers', 16) %></span><span>Subtest va Mock</span></a>
       <% /* C4-10: Testlar alohida bo'lim — Taqdimotlar kabi (panel = umumiy ko'rinish) */ %>
       <a href="/user/tests" class="shell-nav-link<%= _active === 'tests' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('fileText', 16) %></span><span><%= _st('myTests', 'Testlar') %></span></a>
     <% } else if (_role === 'proctor') { %>

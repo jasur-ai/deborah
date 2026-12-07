@@ -129,18 +129,30 @@
     }).join('');
   }
 
-  function updatePagination(total) {
-    document.getElementById('users-total').textContent = fmt(t('users.total', 'Jami: {n} ta foydalanuvchi'), { n: total });
-    document.getElementById('users-page').textContent = String(currentPage);
-    document.getElementById('users-prev').disabled = currentPage <= 1;
-    document.getElementById('users-next').disabled = currentPage * pageSize >= total;
-  }
-
   let currentPage = 1;
   let pageSize = 25;
+  let lastTotal = 0;
+  let loadSeq = 0;
+
+  function totalPagesOf(total) {
+    return Math.max(1, Math.ceil((Number(total) || 0) / pageSize));
+  }
+
+  function updatePagination(total) {
+    lastTotal = Number(total) || 0;
+    const totalPages = totalPagesOf(lastTotal);
+    const start = lastTotal === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+    const end = lastTotal === 0 ? 0 : Math.min(currentPage * pageSize, lastTotal);
+    const rangeTxt = lastTotal > 0 ? (start + '–' + end + ' / ') : '';
+    document.getElementById('users-total').textContent = rangeTxt + fmt(t('users.total', 'Jami: {n} ta foydalanuvchi'), { n: lastTotal });
+    document.getElementById('users-page').textContent = currentPage + ' / ' + totalPages;
+    document.getElementById('users-prev').disabled = currentPage <= 1;
+    document.getElementById('users-next').disabled = currentPage >= totalPages;
+  }
 
   async function loadUsers(page) {
-    currentPage = Math.max(1, page || 1);
+    const reqSeq = ++loadSeq;
+    currentPage = Math.max(1, parseInt(page, 10) || 1);
     const q = document.getElementById('users-q')?.value || '';
     const role = document.getElementById('users-role')?.value || '';
     const status = document.getElementById('users-status')?.value || '';
@@ -149,20 +161,30 @@
     if (role) params.set('role', role);
     if (status) params.set('status', status);
     try {
-      const r = await fetch('/admin/api/users?' + params.toString());
+      const r = await fetch('/admin/api/users?' + params.toString(), { credentials: 'same-origin' });
       const data = await r.json();
+      if (reqSeq !== loadSeq) return;
       if (!r.ok) throw new Error(data.error || 'xato');
-      renderRows(data.users || []);
-      updatePagination(data.total || 0);
+      const list = Array.isArray(data.users) ? data.users : [];
+      const total = Number(data.total || 0);
+      if (list.length === 0 && currentPage > 1 && total > 0) {
+        return loadUsers(totalPagesOf(total));
+      }
+      renderRows(list);
+      updatePagination(total);
     } catch (e) {
+      if (reqSeq !== loadSeq) return;
       showAlert(fmt(t('users.loadFail', "Ro'yxat yuklab bo'lmadi: {err}"), { err: e.message }), false);
     }
   }
 
   function resetFilters() {
-    document.getElementById('users-q').value = '';
-    document.getElementById('users-role').value = '';
-    document.getElementById('users-status').value = '';
+    const qEl = document.getElementById('users-q');
+    const rEl = document.getElementById('users-role');
+    const sEl = document.getElementById('users-status');
+    if (qEl) qEl.value = '';
+    if (rEl) rEl.value = '';
+    if (sEl) sEl.value = '';
     loadUsers(1);
   }
 
@@ -391,12 +413,53 @@
     }
   }
 
-  // Global — inline onclick uchun
-  window.__adminUsers = { openBlock, closeBlockModal, confirmBlock, unblock, changeRole, revokeSessions, vipGrant, vipRevoke, deleteUser };
+  // Global — inline onclick va tashqi chaqiruvlar uchun
+  window.loadUsers = loadUsers;
+  window.resetFilters = resetFilters;
+  window.__adminUsers = {
+    openBlock,
+    closeBlockModal,
+    confirmBlock,
+    unblock,
+    changeRole,
+    revokeSessions,
+    vipGrant,
+    vipRevoke,
+    deleteUser,
+    loadUsers,
+    resetFilters,
+    prevPage: () => { if (currentPage > 1) loadUsers(currentPage - 1); },
+    nextPage: () => { if (currentPage < totalPagesOf(lastTotal)) loadUsers(currentPage + 1); },
+    getCurrentPage: () => currentPage,
+  };
 
-  // Enter qidiruv + debounce (D-10 §07: qidiruv debounce)
+  // Enter qidiruv + debounce + pagination + filtrlar
   document.addEventListener('DOMContentLoaded', function () {
     loadUsers(1);
+    const prevBtn = document.getElementById('users-prev');
+    const nextBtn = document.getElementById('users-next');
+    if (prevBtn) prevBtn.addEventListener('click', function () { if (currentPage > 1) loadUsers(currentPage - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { if (currentPage < totalPagesOf(lastTotal)) loadUsers(currentPage + 1); });
+
+    const filterBtn = document.getElementById('users-filter-btn');
+    const resetBtn = document.getElementById('users-reset-btn');
+    if (filterBtn) filterBtn.addEventListener('click', function () { loadUsers(1); });
+    if (resetBtn) resetBtn.addEventListener('click', function () { resetFilters(); });
+
+    document.querySelectorAll('[data-quick-role]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const r = btn.getAttribute('data-quick-role') || '';
+        const roleSel = document.getElementById('users-role');
+        if (roleSel) roleSel.value = (r === 'student' || r === 'teacher') ? r : '';
+        loadUsers(1);
+      });
+    });
+
+    const roleSel = document.getElementById('users-role');
+    const statusSel = document.getElementById('users-status');
+    if (roleSel) roleSel.addEventListener('change', function () { loadUsers(1); });
+    if (statusSel) statusSel.addEventListener('change', function () { loadUsers(1); });
+
     const q = document.getElementById('users-q');
     if (q) {
       let debounceTimer = null;

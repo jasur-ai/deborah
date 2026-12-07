@@ -88,6 +88,7 @@ import { setRedisService } from './src/modules/auth/session-manager.js';
 import opendataRoutes from './routes/opendata.js';
 import castRoutes from './routes/cast.js';
 import midtermRoutes from './routes/midterm.js'; // Oraliq nazorat (geofence + guruh ro'yxati)
+import examBankRoutes from './routes/exam-banks.js'; // Talaba-only Subtestlar + Mock yakuniy (/user/yakuniy)
 import feedbackRoutes from './routes/feedback.js'; // Yakuniy fikr-mulohaza (30 kun → arxiv → 1 yil)
 import devRoutes from './routes/dev.js';
 import academicRoutes from './routes/academic.js';
@@ -500,6 +501,7 @@ app.get('/health', (req, res) => {
   // Oraliq nazorat: /midterm, /api/midterm/*, /user/midterm* — userRoutes'dan
   // OLDIN mount (o'z requireAuth'iga ega; /user prefiksidagi catch-all'ga tushmasin).
   app.use('/', midtermRoutes);
+  app.use('/', examBankRoutes);
   app.use('/', studentSetupRoutes);
   app.use('/', feedbackRoutes);
   app.use('/user', userRoutes);

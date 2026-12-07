@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="<%= htmlLang %>" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/design/contexts/workspace.css">
+  <link rel="stylesheet" href="/css/yakuniy.css">
+</head>
+<body>
+  <%- include('../partials/sidebar', { active: 'yakuniy', user: { username }, role: 'student' }) %>
+
+  <main class="main" id="main-content" tabindex="-1">
+    <div class="topbar">
+      <div>
+        <h1>Subtestlar va Mock Yakuniy</h1>
+        <div class="ws-header-sub">Subtestlar 25 tadan tartib bilan (darhol yashil/qizil) · Mock yakuniy — bazadan random 25 ta + oxirida tahlil</div>
+      </div>
+      <div class="ws-actions">
+        <span class="yk-stat-pill">@<%= username %></span>
+      </div>
+    </div>
+
+    <div id="yk-alert" class="msg yk-hidden" role="alert" aria-live="polite"></div>
+
+    <!-- ══ VIEW 1: CATALOG ══ -->
+    <section id="yk-view-catalog">
+      <div class="yk-tabs" role="tablist" aria-label="Test turlari">
+        <button type="button" class="yk-tab is-active" data-yk-tab="subtest" role="tab" aria-selected="true"><%- icon('layers', 16) %> Subtestlar (25 tadan)</button>
+        <button type="button" class="yk-tab" data-yk-tab="mock" role="tab" aria-selected="false"><%- icon('target', 16) %> Mock Yakuniy (Random 25)</button>
+      </div>
+
+      <div id="yk-subject-filters" class="yk-filter-row"></div>
+      <div id="yk-catalog-list"></div>
+    </section>
+
+    <!-- ══ VIEW 2: ACTIVE RUNNER ══ -->
+    <section id="yk-view-runner" class="yk-hidden" aria-live="polite">
+      <div class="yk-runner-head">
+        <div>
+          <h2 id="yk-run-title" class="yk-group-title">—</h2>
+          <div id="yk-run-sub" class="yk-group-meta">—</div>
+        </div>
+        <div class="yk-actions-row">
+          <span class="yk-stat-pill" id="yk-run-live-score"></span>
+          <span class="yk-stat-pill" id="yk-run-timer">00:00</span>
+          <button type="button" class="yk-btn" id="yk-run-exit">Chiqish</button>
+        </div>
+      </div>
+
+      <div class="yk-progress-bar"><div class="yk-progress-fill" id="yk-run-prog"></div></div>
+      <div class="yk-nav-pills" id="yk-run-pills"></div>
+
+      <div class="yk-q-box">
+        <p class="yk-q-text" id="yk-q-text"></p>
+        <div class="yk-opts" id="yk-q-opts"></div>
+        <div class="yk-exp yk-hidden" id="yk-q-exp"></div>
+      </div>
+
+      <div class="yk-actions-row">
+        <div class="yk-actions-row">
+          <button type="button" class="yk-btn" id="yk-q-prev"><%- icon('chevronLeft', 15) %> Oldingi</button>
+          <button type="button" class="yk-btn" id="yk-q-next">Keyingi <%- icon('chevronRight', 15) %></button>
+        </div>
+        <button type="button" class="yk-btn yk-btn-primary" id="yk-run-finish"><%- icon('checkCircle', 16) %> Yakunlash</button>
+      </div>
+    </section>
+
+    <!-- ══ VIEW 3: SCORE, MISTAKE RETRY & RESULTS ══ -->
+    <section id="yk-view-result" class="yk-hidden" aria-live="polite">
+      <div class="yk-group">
+        <div class="yk-group-head">
+          <div>
+            <h2 id="yk-res-title" class="yk-group-title">Natija</h2>
+            <div id="yk-res-note" class="yk-group-meta"></div>
+          </div>
+          <span class="yk-stat-pill" id="yk-res-badge">0 / 0</span>
+        </div>
+        <div class="yk-actions-row">
+          <button type="button" class="yk-btn yk-btn-primary yk-hidden" id="yk-retry-mistakes"><%- icon('refresh', 16) %> Faqat xatolardan qayta test qilish</button>
+          <button type="button" class="yk-btn" id="yk-res-back"><%- icon('arrowLeft', 15) %> Bo'limga qaytish</button>
+        </div>
+      </div>
+
+      <div class="yk-res-grid">
+        <div class="yk-group">
+          <h3 class="yk-group-title">Ommaviy Top-10 (1-urinishlar)</h3>
+          <div class="yk-group-meta" id="yk-res-pub-meta">Har bir talabaning eng birinchi urinishi</div>
+          <div id="yk-res-top10"></div>
+        </div>
+        <div class="yk-group">
+          <h3 class="yk-group-title">Mening natijalarim</h3>
+          <div class="yk-group-meta">Keyingi urinishlar faqat sizga ko'rinadi</div>
+          <div id="yk-res-history"></div>
+        </div>
+      </div>
+
+      <div class="yk-group">
+        <div class="yk-group-head">
+          <h3 class="yk-group-title">Tahlil — xato qilingan savollar</h3>
+          <button type="button" class="yk-btn" id="yk-toggle-all-review">Barcha savollarni ko'rsatish</button>
+        </div>
+        <div id="yk-res-review"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ══ DETAIL & RESULTS MODAL (test ustiga bosilganda ochiladi) ══ -->
+  <div id="yk-detail-modal" class="yk-modal yk-hidden" role="dialog" aria-modal="true" aria-labelledby="yk-modal-title">
+    <div class="yk-modal-box">
+      <div class="yk-group-head">
+        <div>
+          <h2 id="yk-modal-title" class="yk-group-title">Test tafsiloti</h2>
+          <div id="yk-modal-sub" class="yk-group-meta"></div>
+        </div>
+        <button type="button" class="yk-btn" id="yk-modal-close" aria-label="Yopish"><%- icon('x', 16) %></button>
+      </div>
+
+      <div class="yk-actions-row">
+        <button type="button" class="yk-btn yk-btn-primary" id="yk-modal-start"><%- icon('play', 16) %> Testni boshlash</button>
+      </div>
+
+      <div class="yk-res-grid">
+        <div>
+          <h3 class="yk-group-title">Ommaviy Top-10 (1-urinishlar)</h3>
+          <div id="yk-modal-top10"></div>
+        </div>
+        <div>
+          <h3 class="yk-group-title">Mening natijalarim</h3>
+          <div id="yk-modal-history"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input type="hidden" id="csrf-token" value="<%= csrfToken %>">
+  <script>
+    window.__YK_CATALOG__ = <%- JSON.stringify(initialCatalog || []).replace(/</g, '\u003c') %>;
+    window.__YK_USERNAME__ = <%- JSON.stringify(username || '') %>;
+  </script>
+  <script src="/js/yakuniy-student.js" defer></script>
+</body>
+</html>

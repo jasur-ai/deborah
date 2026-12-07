@@ -234,24 +234,39 @@ describe('Landing login UX & X-Landing JSON guarantees', () => {
     app.get('authRateLimiter')?._reset?.();
   });
 
-  it('GET / exposes visible Kirish (.kbtn) in ctrls, hero .head-cta above #cast, and camouflaged /ustoz inside #hmenu', async () => {
+  it('GET / centers Kirish (.kbtn), uses compact language dropdown, keeps /ustoz + lang inside #hmenu, and hides teacher option from #fReg', async () => {
     const agent = supertest.agent(app);
     const res = await agent.get('/');
     expect(res.status).toBe(200);
     const html = res.text;
 
+    expect(html).toContain('class="hdr hdr-cast"');
+
+    const midMatch = html.match(/<div class="hdr-mid">[\s\S]*?<\/div>/) || [''];
+    expect(midMatch[0]).toContain('class="kbtn" href="#auth"');
+
     const ctrlsMatch = html.match(/<div class="ctrls">[\s\S]*?<\/header>/) || [''];
-    expect(ctrlsMatch[0]).toContain('class="kbtn" href="#auth"');
+    expect(ctrlsMatch[0]).toContain('data-lang-dd');
+    expect(ctrlsMatch[0]).toContain('class="lang-trig"');
+    expect(ctrlsMatch[0]).toContain('id="themeBtn"');
     expect(ctrlsMatch[0]).toContain('id="hbtn"');
 
     const hmenuMatch = html.match(/<div class="hmenu"[^>]*>[\s\S]*?<\/div>/) || [''];
     expect(hmenuMatch[0]).toContain('href="/ustoz"');
     expect(hmenuMatch[0]).toContain('class="lang hmenu-lang"');
 
-    const headCtaMatch = html.match(/<div class="head-cta">[\s\S]*?<\/div>/) || [''];
-    expect(headCtaMatch[0]).toContain('href="#auth"');
-    expect(headCtaMatch[0]).toContain('href="#cast"');
-    expect(html.indexOf('class="head-cta"')).toBeGreaterThan(-1);
-    expect(html.indexOf('class="head-cta"')).toBeLessThan(html.indexOf('id="cast"'));
+    const fRegMatch = html.match(/<form id="fReg"[\s\S]*?<\/form>/) || [''];
+    expect(fRegMatch[0]).toBeTruthy();
+    expect(fRegMatch[0]).not.toContain('value="teacher"');
+    expect(fRegMatch[0]).not.toContain('auth.roleTeacher');
+    expect(fRegMatch[0]).not.toContain('auth.teacherLink');
+    expect(html).not.toContain('ftr.teachers');
+    const ftrMatch = html.match(/<footer class="ftr"[\s\S]*?<\/footer>/) || [''];
+    expect(ftrMatch[0]).toBeTruthy();
+    expect(ftrMatch[0]).not.toContain("O'qituvchilar");
+    expect(ftrMatch[0]).not.toContain('href="/ustoz"');
+    expect(html).not.toContain('class="head-cta"');
+    expect(html).not.toContain('Hisobga kirish');
+    expect(html).toContain('data-i18n="ftr.legal">© 2026 Deborah</span>');
   });
 });

@@ -58,10 +58,16 @@
     <a href="#auth" data-i18n="nav.kirish">Kirish</a>
   </nav>
   <div class="ctrls">
-    <div class="lang" role="group" aria-label="Til">
-      <button data-lang="uz" class="on" type="button">UZ</button>
-      <button data-lang="ru" type="button">RU</button>
-      <button data-lang="en" type="button">EN</button>
+    <div class="lang" data-lang-dd role="group" aria-label="Til">
+      <button class="lang-trig" type="button" aria-label="Til" aria-haspopup="true" aria-expanded="false">
+        <span class="lang-cur">UZ</span>
+        <svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+      </button>
+      <div class="lang-pop" role="menu">
+        <button data-lang="uz" class="on" type="button" role="menuitem"><span>UZ</span><em class="lang-name">O'zbekcha</em></button>
+        <button data-lang="ru" type="button" role="menuitem"><span>RU</span><em class="lang-name">Русский</em></button>
+        <button data-lang="en" type="button" role="menuitem"><span>EN</span><em class="lang-name">English</em></button>
+      </div>
     </div>
     <button class="tbtn" id="themeBtn" type="button" aria-label="Tema">
       <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
@@ -102,6 +108,8 @@
   <a href="/admin/login" role="menuitem" data-i18n="admin.btn">Admin</a>
   <a href="#cast" role="menuitem" data-i18n="hm.cast">Cast</a>
   <a href="#kontakt" role="menuitem" data-i18n="hm.documents">Hujjatlar</a>
+  <span class="hmenu-sep" aria-hidden="true"></span>
+  <span class="hmenu-lbl" data-i18n="ftr.col4t">Til</span>
   <span class="lang hmenu-lang" role="group" aria-label="Til">
     <button data-lang="uz" class="on" type="button">UZ</button>
     <button data-lang="ru" type="button">RU</button>
@@ -245,7 +253,7 @@
 </footer>
 </div><!-- /.site -->
 
-<script src="/js/landing.js?v=ustoz5" defer></script>
+<script src="/js/landing.js?v=ustoz7" defer></script>
 <script>
 /* Universal parol ko'rsatish/yashirish + eski SW keshidan himoya fallback */
 (function(){

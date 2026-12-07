@@ -61,6 +61,8 @@ export const ROLE_NAV = {
     { section: 'Userlar' },
     { href: '/admin/users', icon: 'users', label: 'Foydalanuvchilar' },
     { href: '/admin/students', icon: 'user', label: 'Talabalar' },
+    { section: 'Test bazasi' },
+    { href: '/admin/yakuniy', icon: 'layers', label: 'Subtest va Mock' },
     { section: 'Testlar' },
     { href: '/admin/feedback', icon: 'clipboard', label: 'Fikr-mulohazalar' },
   ],
@@ -76,6 +78,7 @@ export const ROLE_NAV = {
   student: [
     { section: "Talaba" },
     { href: '/user/panel', icon: 'grid', label: 'Panelim' },
+    { href: '/user/yakuniy', icon: 'layers', label: 'Subtest va Mock' },
     { href: '/midterm', icon: 'target', label: 'Oraliq nazorat' },
     { href: '/user/portfolio', icon: 'award', label: 'Portfolio' },
     { href: '/user/security-profile', icon: 'shieldCheck', label: 'Xavfsizlik' },

@@ -285,6 +285,16 @@
           <span class="ov-lbl">Oxirgi ishlangan</span>
         </span>
       </div>
+
+      <% if (typeof role === 'undefined' || role === 'student') { %>
+      <a class="ov-card" href="/user/yakuniy">
+        <span class="ov-card-ic"><%- icon('layers', 18) %></span>
+        <span class="ov-card-body">
+          <span class="ov-num ov-num--sm">Subtest va Mock</span>
+          <span class="ov-lbl">25 talik subtestlar va yakuniy mock</span>
+        </span>
+      </a>
+      <% } %>
     </div>
   </section>
   <style>

@@ -36,6 +36,8 @@
       <div class="admin-side-label">Userlar</div>
       <a href="/admin/users" class="admin-side-btn active"><span class="admin-side-ico"><%- icon('users', 16) %></span>Foydalanuvchilar</a>
       <a href="/admin/students" class="admin-side-btn"><span class="admin-side-ico"><%- icon('user', 16) %></span>Talabalar</a>
+      <div class="admin-side-label">Test bazasi</div>
+      <a href="/admin/yakuniy" class="admin-side-btn"><span class="admin-side-ico"><%- icon('layers', 16) %></span>Subtest va Mock</a>
     </div>
 
     <main class="admin-main" id="main">
@@ -65,20 +67,12 @@
           <option value="active">Faol</option>
           <option value="blocked">Bloklangan</option>
         </select>
-        <button type="button" class="btn" onclick="quickSection('')" style="min-height:44px">Barchasi</button>
-        <button type="button" class="btn" onclick="quickSection('student')" style="min-height:44px">Talabalar</button>
-        <button type="button" class="btn" onclick="quickSection('teacher')" style="min-height:44px">O'qituvchilar</button>
-        <button type="button" class="btn btn-primary" onclick="loadUsers(1)" style="min-height:44px"><%- icon('filter', 14) %> Filtrlash</button>
-        <button type="button" class="btn" onclick="resetFilters()" style="min-height:44px">Tozalash</button>
+        <button type="button" class="btn" data-quick-role="" style="min-height:44px">Barchasi</button>
+        <button type="button" class="btn" data-quick-role="student" style="min-height:44px">Talabalar</button>
+        <button type="button" class="btn" data-quick-role="teacher" style="min-height:44px">O'qituvchilar</button>
+        <button type="button" class="btn btn-primary" id="users-filter-btn" style="min-height:44px"><%- icon('filter', 14) %> Filtrlash</button>
+        <button type="button" class="btn" id="users-reset-btn" style="min-height:44px">Tozalash</button>
       </div>
-      <script>
-        // Bo'lim filtrlari — Talabalar / O'qituvchilar bir klikda
-        function quickSection(kind) {
-          const roleSel = document.getElementById('users-role');
-          roleSel.value = (kind === 'teacher' || kind === 'student') ? kind : '';
-          loadUsers(1);
-        }
-      </script>
 
       <div class="table-wrap dt-wrap is-reflow"><table class="dt" data-density="default">
         <thead><tr>
@@ -100,9 +94,9 @@
       <div class="admin-pagination" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap">
         <div class="text-muted" id="users-total" style="font-size:.8rem">—</div>
         <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="btn" id="users-prev" onclick="loadUsers(currentPage - 1)" style="min-height:44px" aria-label="Oldingi sahifa"><%- icon('chevronLeft', 14) %> Oldingi</button>
+          <button type="button" class="btn" id="users-prev" style="min-height:44px" aria-label="Oldingi sahifa"><%- icon('chevronLeft', 14) %> Oldingi</button>
           <span id="users-page" class="badge badge-accent" style="font-size:.78rem">1</span>
-          <button type="button" class="btn" id="users-next" onclick="loadUsers(currentPage + 1)" style="min-height:44px" aria-label="Keyingi sahifa">Keyingi <%- icon('chevronRight', 14) %></button>
+          <button type="button" class="btn" id="users-next" style="min-height:44px" aria-label="Keyingi sahifa">Keyingi <%- icon('chevronRight', 14) %></button>
         </div>
       </div>
     </main>

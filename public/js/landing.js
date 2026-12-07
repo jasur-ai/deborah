@@ -54,7 +54,7 @@
     'ftr.col4t':'Til',
     'prov.g.off':'Google kirish serverda sozlanmagan (GOOGLE_CLIENT_ID). Administratorga murojaat qiling — hozir email bilan kiring.',
     
-    'ftr.legal':"© 2026 Deborah · O'qituvchilar uchun AI yordamchi",
+    'ftr.legal':"© 2026 Deborah",
 
     /* S33: namuna (index.html) boLimlari */
     "nav.feat":"Imkoniyatlar",
@@ -196,7 +196,7 @@
     'ftr.col3t':'Алоқа','ftr.l9':'Status',
     'ftr.col4t':'Тил',
     'prov.g.off':'Google кириш серверда созланмаган (GOOGLE_CLIENT_ID). Администраторга мурожаат қилинг — ҳозир email билан киринг.',
-    'ftr.legal':"© 2026 Deborah · Ўқитувчилар учун АИ ёрдамчи",
+    'ftr.legal':"© 2026 Deborah",
 
     /* S33: namuna (index.html) boLimlari */
     "nav.feat":"Имкониятлар",
@@ -327,7 +327,6 @@
     'err.rate':'Слишком много попыток — попробуйте позже',
     'err.wait':'Подождите несколько секунд...','auth.or':'или по email',
     'auth.name':'Имя и фамилия','auth.email':'Email','auth.pass':'Пароль',
-    'auth.login':'Вход','auth.register':'Отправить запрос администратору',
     'auth.doneLogin':'Вход откроется после подтверждения доступа.',
     'admin.btn':'Admin','admin.k':'Панель админа','admin.h3':'Вход <em>администратора</em>','admin.p':'Только для администраторов.',
     'admin.loginL':'Логин','admin.passL':'Пароль','admin.go':'Войти','admin.err':'Неверный логин или пароль.','admin.ok':'Вход успешен',
@@ -338,7 +337,7 @@
     'ftr.col4t':'Язык',
     'prov.g.off':'Вход через Google не настроен на сервере (GOOGLE_CLIENT_ID). Обратитесь к администратору — пока входите по email.',
     
-    'ftr.legal':"© 2026 Deborah · Для преподавателей — ИИ-помощник",
+    'ftr.legal':"© 2026 Deborah",
 
     /* S33: namuna (index.html) boLimlari */
     "nav.feat":"Возможности",
@@ -469,7 +468,6 @@
     'err.rate':'Too many attempts — please try again shortly',
     'err.wait':'Please wait a few seconds...','auth.or':'or with email',
     'auth.name':'Full name','auth.email':'Email','auth.pass':'Password',
-    'auth.login':'Sign in','auth.register':'Send request to admin',
     'auth.doneLogin':'Sign-in opens after access approval.',
     'admin.btn':'Admin','admin.k':'Admin panel','admin.h3':'Administrator <em>sign-in</em>','admin.p':'Administrators only.',
     'admin.loginL':'Login','admin.passL':'Password','admin.go':'Sign in','admin.err':'Wrong login or password.','admin.ok':'Sign-in successful',
@@ -480,7 +478,7 @@
     'ftr.col4t':'Language',
     'prov.g.off':'Google sign-in is not configured on the server (GOOGLE_CLIENT_ID). Contact the administrator — use email for now.',
     
-    'ftr.legal':"© 2026 Deborah · For instructors — AI assistant",
+    'ftr.legal':"© 2026 Deborah",
 
     /* S33: namuna (index.html) boLimlari */
     "nav.feat":"Capabilities",
@@ -579,7 +577,9 @@
     });
     document.documentElement.setAttribute('lang', lang === 'uz-cyrl' ? 'uz-Cyrl' : lang); /* S14: BCP-47 canonical */
     document.title=TITLES[lang]||d.title;
-    document.querySelectorAll('.lang button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-lang')===lang);});
+    document.querySelectorAll('.lang button[data-lang]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-lang')===lang);});
+    var curCode=(lang==='ru'?'RU':lang==='en'?'EN':'UZ');
+    document.querySelectorAll('.lang-cur').forEach(function(el){el.textContent=curCode;});
     try{localStorage.setItem('deborah-lang',lang);}catch(e){}
     /* Real formalar: hidden lang sinxron */
     ['loginLang','regLang','applyLang'].forEach(function(id){var i=document.getElementById(id);if(i)i.value=lang;});
@@ -604,8 +604,32 @@
   }catch(e){}
   applyTheme(savedTheme);
   if(savedLang) applyLang(savedLang); /* /uz-cyrl: server render (kirill) o'zgarmaydi */
-  document.querySelectorAll('.lang button').forEach(function(b){
-    b.addEventListener('click',function(){applyLang(b.getAttribute('data-lang'));});
+  function closeLangDds(){
+    document.querySelectorAll('[data-lang-dd].open').forEach(function(dd){
+      dd.classList.remove('open');
+      var tr=dd.querySelector('.lang-trig');
+      if(tr)tr.setAttribute('aria-expanded','false');
+    });
+  }
+  document.querySelectorAll('[data-lang-dd]').forEach(function(dd){
+    var tr=dd.querySelector('.lang-trig');
+    if(!tr)return;
+    tr.addEventListener('click',function(e){
+      e.stopPropagation();
+      var willOpen=!dd.classList.contains('open');
+      closeLangDds();
+      if(willOpen){
+        dd.classList.add('open');
+        tr.setAttribute('aria-expanded','true');
+        if(hmenu&&hbtn){hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');}
+      }
+    });
+  });
+  document.querySelectorAll('.lang button[data-lang]').forEach(function(b){
+    b.addEventListener('click',function(){
+      applyLang(b.getAttribute('data-lang'));
+      closeLangDds();
+    });
   });
   document.querySelectorAll('[data-lang2]').forEach(function(a){
     a.addEventListener('click',function(e){e.preventDefault();applyLang(a.getAttribute('data-lang2'));});
@@ -649,9 +673,10 @@
   /* Hamburger menyu */
   var hbtn=document.getElementById('hbtn'),hmenu=document.getElementById('hmenu');
   if(hbtn&&hmenu){
-    hbtn.addEventListener('click',function(e){e.stopPropagation();var open=hmenu.classList.toggle('open');hbtn.setAttribute('aria-expanded',open?'true':'false');});
-    document.addEventListener('keydown',function(e){if(e.key==='Escape'){hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');}});
+    hbtn.addEventListener('click',function(e){e.stopPropagation();closeLangDds();var open=hmenu.classList.toggle('open');hbtn.setAttribute('aria-expanded',open?'true':'false');});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeLangDds();hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');}});
     document.addEventListener('click',function(e){
+      if(!e.target.closest||!e.target.closest('[data-lang-dd]'))closeLangDds();
       if(!hmenu.contains(e.target)&&e.target!==hbtn)hmenu.classList.remove('open');
     });
     hmenu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){hmenu.classList.remove('open');hbtn.setAttribute('aria-expanded','false');});});

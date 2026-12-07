@@ -22,6 +22,8 @@ import adminIndexRoutes from './admin/index.js';
 import signupReviewRoutes from './admin/signup-reviews.js';
 // Student management — talaba/guruh boshqaruvi
 import studentRoutes from './admin/students.js';
+// Subtest + Mock yakuniy banklari boshqaruvi (/admin/yakuniy)
+import examBankAdminRoutes from './admin/exam-banks.js';
 // C4-08: institution governance — policy CRUD, publish, diff, migration preview, audit export
 import {
   createInstitutionPolicy,
@@ -50,6 +52,7 @@ router.use(teacherInviteRoutes);
 router.use(adminIndexRoutes); // GET /admin/index — BUG-029
 router.use(signupReviewRoutes);
 router.use(studentRoutes);
+router.use(examBankAdminRoutes);
 
 // ── Dashboard ──
 router.get('/dashboard', async (req, res) => {
@@ -441,10 +444,17 @@ router.post('/api/fans/save', async (req, res) => {
   }
 });
 
+// Strict key validation so empty or traversal keys can never delete a collection root
+function isValidDbKey(k) {
+  return typeof k === 'string' && /^[A-Za-z0-9_.-]{1,120}$/.test(k);
+}
+
 // ── API: Delete fan ──
 router.post('/api/fans/delete', async (req, res) => {
   try {
-    await fb.remove(`${DB_PATHS.MOCK_FANS}/${req.body.key}`);
+    const key = String(req.body?.key || '').trim();
+    if (!isValidDbKey(key)) return res.status(400).json({ error: 'Invalid key' });
+    await fb.remove(`${DB_PATHS.MOCK_FANS}/${key}`);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -525,14 +535,25 @@ router.post('/api/pre-groups/save', async (req, res) => {
 
 // ── API: Delete PRE group ──
 router.post('/api/pre-groups/delete', async (req, res) => {
-  try { await fb.remove(`${DB_PATHS.PRE_GROUPS}/${req.body.key}`); res.json({ success: true }); }
+  try {
+    const key = String(req.body?.key || '').trim();
+    if (!isValidDbKey(key)) return res.status(400).json({ error: 'Invalid key' });
+    await fb.remove(`${DB_PATHS.PRE_GROUPS}/${key}`);
+    res.json({ success: true });
+  }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ── API: Delete user ──
 router.post('/api/users/delete', requireAdminMfaStepUp, async (req, res) => {
   try {
-    await fb.remove(`${DB_PATHS.USERS}/${req.body.key}`);
+    const key = String(req.body?.key || '').trim();
+    if (!isValidDbKey(key)) return res.status(400).json({ error: 'Invalid key' });
+    await fb.remove(`${DB_PATHS.USERS}/${key}`);
+    try {
+      const { revokeByUser } = await import('../src/modules/auth/session-manager.js');
+      await revokeByUser(key, { reason: 'admin_delete' });
+    } catch (_) { /* session revoke fail-soft */ }
     // AUTH A-30 §10: privileged action audit (kim, qachon, nima, IP hash)
     logAuthEvent({
       action: AUDIT_ACTIONS.ADMIN_ACTION,
@@ -541,7 +562,7 @@ router.post('/api/users/delete', requireAdminMfaStepUp, async (req, res) => {
       actorId: req.session?.admin?.username || null,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
-      details: { action: 'user:delete', resource: req.body?.key },
+      details: { action: 'user:delete', resource: key },
     }).catch(() => {});
     res.json({ success: true });
   }
@@ -568,7 +589,12 @@ router.get('/api/results', async (req, res) => {
 
 // ── API: Delete result ──
 router.post('/api/results/delete', async (req, res) => {
-  try { await fb.remove(`${DB_PATHS.RESULTS}/${req.body.code}`); res.json({ success: true }); }
+  try {
+    const code = String(req.body?.code || '').trim();
+    if (!isValidDbKey(code)) return res.status(400).json({ error: 'Invalid code' });
+    await fb.remove(`${DB_PATHS.RESULTS}/${code}`);
+    res.json({ success: true });
+  }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
