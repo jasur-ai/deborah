@@ -131,13 +131,18 @@
   <main class="main" id="main-content" tabindex="-1">
 
     <!-- 12/2026 (user qarori): Testlar bo'limi ikki qismga ajratildi —
-         oddiy cast testlari va alohida ORALIQ NAZORAT bo'limi. -->
+         oddiy cast testlari va (faqat ustoz/admin uchun) ORALIQ NAZORAT bo'limi. -->
+    <% const _isStaffMidterm = typeof role !== 'undefined' && (role === 'teacher' || role === 'admin'); %>
     <nav class="sec-tabs" aria-label="Testlar bo'limlari">
       <a href="/user/tests" class="sec-tab active" aria-current="page"><%- icon('play', 14) %> Cast testlari</a>
+      <% if (_isStaffMidterm) { %>
       <a href="/user/midterm" class="sec-tab"><%- icon('target', 14) %> Oraliq nazorat</a>
+      <% } %>
       <a href="/user/create-test" class="sec-tab-cta"><%- icon('plus', 15) %> Yangi test yaratish</a>
     </nav>
+    <% if (_isStaffMidterm) { %>
     <p class="sec-tab-note">Bu bo'limda oddiy cast testlari. Guruh uchun kod + hudud bilan himoyalangan oraliq nazoratlar alohida bo'limda.</p>
+    <% } %>
 
     <!-- AUTH A-27: passkey nudge — passkey yo'q va WebAuthn qo'llansa ko'rinadi (dismissible) -->
     <div class="email-verify-banner" id="passkey-nudge" role="region" aria-live="polite" data-testid="passkey-nudge" style="display:none">

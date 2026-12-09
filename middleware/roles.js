@@ -79,7 +79,6 @@ export const ROLE_NAV = {
     { section: "Talaba" },
     { href: '/user/panel', icon: 'grid', label: 'Panelim' },
     { href: '/user/yakuniy', icon: 'layers', label: 'Subtest va Mock' },
-    { href: '/midterm', icon: 'target', label: 'Oraliq nazorat' },
     { href: '/user/portfolio', icon: 'award', label: 'Portfolio' },
     { href: '/user/security-profile', icon: 'shieldCheck', label: 'Xavfsizlik' },
   ],

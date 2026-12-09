@@ -255,6 +255,16 @@ Noto'g'ri A
     const stuPanel = await stu.get('/user/panel');
     expect(stuPanel.status).toBe(200);
     expect(stuPanel.text).toContain('/user/yakuniy');
+    expect(stuPanel.text).not.toContain('href="/midterm"');
+    expect(stuPanel.text).not.toContain('href="/user/midterm"');
+
+    const stuTests = await stu.get('/user/tests');
+    expect(stuTests.status).toBe(200);
+    const secTabsMatch = stuTests.text.match(/<nav class="sec-tabs"[\s\S]*?<\/nav>/) || [''];
+    expect(secTabsMatch[0]).toContain('Cast testlari');
+    expect(secTabsMatch[0]).not.toContain('href="/user/midterm"');
+    expect(secTabsMatch[0]).not.toContain('Oraliq nazorat');
+    expect(stuTests.text).not.toContain('class="sec-tab-note"');
 
     const stuPage = await stu.get('/user/yakuniy');
     expect(stuPage.status).toBe(200);
