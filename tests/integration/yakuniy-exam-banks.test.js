@@ -260,6 +260,12 @@ Noto'g'ri A
     expect(stuPage.status).toBe(200);
     expect(stuPage.text).toContain('elektronika_01');
     expect(stuPage.text).toContain('elektronika_13');
+    expect(stuPage.text).toContain('data-yk-tab="subtest"');
+    expect(stuPage.text).toContain('<span>Subtest</span>');
+    expect(stuPage.text).toContain('data-yk-tab="mock"');
+    expect(stuPage.text).toContain('<span>Mock yakuniy</span>');
+    expect(stuPage.text).not.toContain('Subtestlar 25 tadan tartib bilan');
+    expect(stuPage.text).not.toContain('<h1>Subtestlar va Mock Yakuniy</h1>');
 
     const tchPanel = await tch.get('/teacher');
     expect(tchPanel.status).toBe(200);

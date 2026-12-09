@@ -97,7 +97,12 @@
   function renderFilters() {
     const wrap = $('yk-subject-filters');
     if (!wrap) return;
-    if (!state.catalog.length) { wrap.innerHTML = ''; return; }
+    if (state.catalog.length <= 1) {
+      wrap.classList.add('yk-hidden');
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('yk-hidden');
     const chips = [{ id: 'all', name: 'Barcha fanlar' }].concat(state.catalog.map((b) => ({ id: b.id, name: b.name })));
     wrap.innerHTML = chips.map((c) => (
       '<button type="button" class="yk-chip' + (state.selectedBankId === c.id ? ' is-active' : '') + '" data-yk-bank="' + esc(c.id) + '">' + esc(c.name) + '</button>'
@@ -122,14 +127,13 @@
       wrap.innerHTML = banks.map((b) => {
         const cards = (b.subtests || []).map((s) => {
           const st = s.myStats || {};
-          const badge = st.attempts
-            ? '<span class="yk-badge">1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish</span>'
-            : '<span class="yk-badge">' + s.count + ' ta savol</span>';
           return (
             '<button type="button" class="yk-item" data-yk-open="subtest" data-bank-id="' + esc(b.id) + '" data-sub-idx="' + s.index + '">' +
-              '<span class="yk-item-code">' + esc(s.code) + '</span>' +
-              '<span class="yk-item-meta">' + s.rangeStart + '–' + s.rangeEnd + ' savollar (tartib saqlanadi)</span>' +
-              badge +
+              '<span class="yk-item-top">' +
+                '<span class="yk-item-code">' + esc(s.code) + '</span>' +
+                '<span class="yk-badge">' + s.rangeStart + '–' + s.rangeEnd + '</span>' +
+              '</span>' +
+              '<span class="yk-item-meta">' + (st.attempts ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish') : (s.count + ' ta savol')) + '</span>' +
             '</button>'
           );
         }).join('');
@@ -146,14 +150,13 @@
     } else {
       wrap.innerHTML = '<div class="yk-grid">' + banks.map((b) => {
         const st = b.myMockStats || {};
-        const badge = st.attempts
-          ? '<span class="yk-badge">1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish</span>'
-          : '<span class="yk-badge">' + b.mockCount + ' ta random savol</span>';
         return (
           '<button type="button" class="yk-item" data-yk-open="mock" data-bank-id="' + esc(b.id) + '">' +
-            '<span class="yk-item-code">' + esc(b.name) + ' · Mock Yakuniy</span>' +
-            '<span class="yk-item-meta">' + b.count + ' talik bazadan random ' + b.mockCount + ' ta + variantlar aralash</span>' +
-            badge +
+            '<span class="yk-item-top">' +
+              '<span class="yk-item-code">' + esc(b.name) + '</span>' +
+              '<span class="yk-badge">Mock · ' + b.mockCount + ' ta</span>' +
+            '</span>' +
+            '<span class="yk-item-meta">' + (st.attempts ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish') : ('Bazadan random ' + b.mockCount + ' ta savol')) + '</span>' +
           '</button>'
         );
       }).join('') + '</div>';
@@ -428,7 +431,7 @@
         document.querySelectorAll('[data-yk-tab]').forEach((b) => {
           const act = b === btn;
           b.classList.toggle('is-active', act);
-          b.setAttribute('aria-selected', act ? 'true' : 'false');
+          b.setAttribute('aria-pressed', act ? 'true' : 'false');
         });
         renderCatalog();
       });

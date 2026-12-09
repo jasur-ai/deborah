@@ -28,7 +28,7 @@ export const LANDING_COPY = {
   uz: {
     meta: {
       title: 'Deborah',
-      description: 'Savol tuzing, sinf ekraniga uzating, javoblarni jonli ko\'ring. OTM o\'qituvchilari uchun jonli baholash.',
+      description: "Oraliq nazorat, jonli Cast va testlar platformasi — o'qituvchi va talabalar uchun.",
     },
     header: {
       themeLabel: 'Mavzu', themeSystem: 'Tizim', themeLight: 'Yoru\u02bbq', themeDark: 'Qorong\u02bbi', cta: 'Kirish',

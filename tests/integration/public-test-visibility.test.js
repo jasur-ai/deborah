@@ -290,13 +290,14 @@ describe('Role-scoped Public Test Visibility (Teacher vs Student)', () => {
     const anon = supertest.agent(app);
     const homeRes = await anon.get('/');
     expect(homeRes.status).toBe(200);
-    expect(homeRes.text).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/images\/og-image\.png\?v=3">/);
+    expect(homeRes.text).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/images\/og-image\.png\?v=5">/);
     expect(homeRes.text).toContain('Oraliq nazorat');
 
     const ustozRes = await anon.get('/ustoz');
     expect(ustozRes.status).toBe(200);
-    expect(ustozRes.text).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/images\/og-image\.png\?v=3">/);
+    expect(ustozRes.text).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/images\/og-image\.png\?v=5">/);
     expect(ustozRes.text).toMatch(/<meta property="og:url" content="https?:\/\/[^"]+\/ustoz">/);
+    expect(ustozRes.text).toMatch(/<meta property="og:description" content="O(?:'|&#39;|&#x27;)qituvchilar uchun oraliq nazorat/);
     expect(ustozRes.text).toContain('Oraliq nazorat');
   });
 });

@@ -414,7 +414,7 @@ export async function createApp() {
   app.use(express.static(join(__dirname, 'public'), {
     maxAge: CONFIG.NODE_ENV === 'production' ? '1d' : 0,
     setHeaders: (res2, filePath) => {
-      if (/\.(?:css|js|mjs)$/i.test(filePath)) {
+      if (/\.(?:css|js|mjs)$/i.test(filePath) || /(?:og-image|poster|logo-vintage|logo-icon)/i.test(filePath)) {
         res2.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       }
     },

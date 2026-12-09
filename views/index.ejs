@@ -8,7 +8,7 @@
 -->
 <html lang="<%= lang === 'ru' ? 'ru' : lang === 'en' ? 'en' : lang === 'uz-cyrl' ? 'uz-Cyrl' : 'uz' %>" data-theme="dark" dir="ltr">
 <head>
-  <%- include('partials/landing-head', { title: "O'qituvchilar maydoni — Deborah", description: copy.meta.description, siteUrl: (typeof siteUrl !== 'undefined' ? siteUrl : ''), path: path, lang: lang }) %>
+  <%- include('partials/landing-head', { title: "O'qituvchilar maydoni — Deborah", description: (typeof description !== 'undefined' && description) ? description : copy.meta.description, siteUrl: (typeof siteUrl !== 'undefined' ? siteUrl : ''), path: path, lang: lang }) %>
 <style>
 .ustoz-page{max-width:1080px;margin:0 auto;padding:112px 26px 64px;min-height:calc(100dvh - 170px);display:flex;align-items:center}
 .ustoz-grid{width:100%;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(340px,430px);gap:clamp(28px,4.5vw,56px);align-items:center}
@@ -35,11 +35,21 @@
 .pw-wrap>input{padding-right:52px !important;box-sizing:border-box;width:100%}
 .pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;font-size:1.05rem;line-height:1;color:inherit;opacity:.7;border-radius:10px}
 .pw-toggle:hover{opacity:1}
+.lang[data-lang-dd]{position:relative;border:none;overflow:visible}
+.lang .lang-trig{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:6px 10px;border:1px solid var(--line);background:transparent;color:var(--ivory);font-family:'IBM Plex Mono',Consolas,monospace;font-size:.75rem;font-weight:700;letter-spacing:.08em;line-height:1;cursor:pointer}
+.lang .lang-caret{width:11px;height:11px;flex-shrink:0;transition:transform .2s ease}
+.lang[data-lang-dd].open .lang-caret{transform:rotate(180deg)}
+.lang .lang-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:960;min-width:154px;border:1px solid var(--line2);background:var(--panel-a);backdrop-filter:blur(10px);box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+.lang[data-lang-dd].open .lang-pop{opacity:1;transform:none;pointer-events:auto}
+.lang .lang-pop button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;min-height:38px;padding:8px 10px;border:none;background:transparent;color:var(--mut);font-family:'IBM Plex Mono',Consolas,monospace;font-size:.75rem;letter-spacing:.06em;line-height:1.2;cursor:pointer;text-align:left}
+.lang .lang-pop button+button{border-left:none}
+.lang .lang-pop button:hover{background:var(--card-bg);color:var(--ivory)}
+.lang .lang-pop button.on{background:var(--ld-gold);color:var(--on-gold);font-weight:700}
 .hmenu .hmenu-lang{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;margin:2px 4px 4px;padding:0;border:1px solid var(--line);width:calc(100% - 8px);overflow:hidden;box-sizing:border-box}
 .hmenu .hmenu-lang button{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:38px;height:100%;margin:0;padding:0 6px;border:0;line-height:1;font-size:.75rem;text-align:center;box-sizing:border-box}
 .hmenu .hmenu-lang button+button{border-left:1px solid var(--line)}
 .hmenu .hmenu-lang button.on{background:var(--ld-gold);color:var(--on-gold);font-weight:700}
-@media (max-width:640px){.hmenu .hmenu-lang button{min-height:44px;min-width:0;padding:0 6px}}
+@media (max-width:640px){.lang .lang-trig{min-width:48px;min-height:44px;padding:8px 9px;font-size:.78rem}.lang .lang-pop button{min-height:44px;min-width:0;padding:8px 10px}.hmenu .hmenu-lang button{min-height:44px;min-width:0;padding:0 6px}}
 </style>
 </head>
 <body>
@@ -55,7 +65,7 @@
 <!-- HEADER (S31 kontrakti: UZ/RU/EN → tema → Kirish → ⋮; admin FAQAT menyu ichida) -->
 <header class="hdr">
   <a class="logo" href="#top">
-    <img class="logo-mark" src="/images/logo-vintage.png" alt="Deborah">
+    <img class="logo-mark" src="/images/logo-vintage.png?v=5" alt="Deborah">
     <span class="logo-word" aria-hidden="true">deborah</span>
   </a>
   <nav class="nav">
@@ -161,7 +171,7 @@
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
         <div class="auth-head">
           <div class="uz-card-crest" aria-hidden="true">
-            <img src="/images/logo-vintage.png" alt="" width="38" height="44">
+            <img src="/images/logo-vintage.png?v=5" alt="" width="38" height="44">
           </div>
           <div class="k" data-i18n="auth.k">Deborah hisobi</div>
           <h2 data-i18n="auth.h2">Hisobingizga kiring</h2>
@@ -258,7 +268,7 @@
 </footer>
 </div><!-- /.site -->
 
-<script src="/js/landing.js?v=ustoz8" defer></script>
+<script src="/js/landing.js?v=ustoz9" defer></script>
 <script>
 /* Universal parol ko'rsatish/yashirish + eski SW keshidan himoya fallback */
 (function(){
