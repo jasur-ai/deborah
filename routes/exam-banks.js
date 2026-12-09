@@ -73,7 +73,7 @@ router.get('/user/yakuniy', async (req, res) => {
 router.get('/user/api/yakuniy/catalog', async (req, res) => {
   try {
     const banks = await getStudentCatalog(req.session.user.safeKey);
-    res.json({ ok: true, banks });
+    res.json({ ok: true, banks, csrfToken: req.session?.csrfToken || '' });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -101,7 +101,7 @@ router.get('/user/api/yakuniy/results', async (req, res) => {
     }
 
     const data = await getTargetLeaderboardAndHistory(targetKey, req.session.user.safeKey);
-    res.json({ ok: true, targetKey, ...data });
+    res.json({ ok: true, targetKey, csrfToken: req.session?.csrfToken || '', ...data });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

@@ -23,10 +23,53 @@
     activeSubPage: 0,
     search: '',
     saving: false,
+    csrfToken: '',
   };
 
   const $ = (id) => document.getElementById(id);
-  const csrf = () => $('csrf-token')?.value || '';
+
+  function syncCsrf(tok) {
+    if (!tok || typeof tok !== 'string') return '';
+    state.csrfToken = tok;
+    window.__CSRF_TOKEN = tok;
+    const inp = $('csrf-token');
+    if (inp) inp.value = tok;
+    return tok;
+  }
+
+  function csrf() {
+    return state.csrfToken || $('csrf-token')?.value || window.__CSRF_TOKEN || '';
+  }
+
+  async function refreshCsrf() {
+    try {
+      const r = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if (d && d.csrfToken) return syncCsrf(d.csrfToken);
+    } catch (_) {}
+    return csrf();
+  }
+
+  async function postJson(url, payload) {
+    let tok = csrf();
+    if (!tok) tok = await refreshCsrf();
+    const doFetch = (t) => fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': t },
+      credentials: 'same-origin',
+      body: JSON.stringify(Object.assign({}, payload || {}, { _csrf: t })),
+    });
+    let r = await doFetch(tok);
+    if (r.status === 403) {
+      const errBody = await r.clone().json().catch(() => ({}));
+      if (!errBody || errBody.code !== 'ORIGIN_BLOCKED') {
+        const fresh = await refreshCsrf();
+        if (fresh) r = await doFetch(fresh);
+      }
+    }
+    const d = await r.json().catch(() => ({}));
+    return { r, d };
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -329,13 +372,7 @@
 
   async function importTextViaServer(rawText, replace) {
     try {
-      const r = await fetch('/admin/api/yakuniy/parse-text', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-        credentials: 'same-origin',
-        body: JSON.stringify({ text: rawText }),
-      });
-      const d = await r.json();
+      const { r, d } = await postJson('/admin/api/yakuniy/parse-text', { text: rawText });
       if (!r.ok || !d.ok) throw new Error(d.error || 'Matn tahlil qilinmadi');
       if (!d.questions || !d.questions.length) {
         showAlert("Matndan savollar ajratib bo'lmadi — formatni tekshiring.", false);
@@ -442,13 +479,7 @@
     if (btn) btn.disabled = true;
 
     try {
-      const r = await fetch('/admin/api/yakuniy/banks/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-        credentials: 'same-origin',
-        body: JSON.stringify({ id: state.editingId, name, questions: clean }),
-      });
-      const d = await r.json();
+      const { r, d } = await postJson('/admin/api/yakuniy/banks/save', { id: state.editingId, name, questions: clean });
       if (!r.ok || !d.ok) throw new Error(d.error || 'Saqlanmadi');
       state.editingId = d.bank.id;
       await refreshBankList();
@@ -465,13 +496,7 @@
   async function deleteBank(bankId, bankName) {
     if (!confirm('"' + bankName + '" bazasini o\'chirishni tasdiqlaysizmi? (Foydalanuvchilarga ta\'sir qilmaydi)')) return;
     try {
-      const r = await fetch('/admin/api/yakuniy/banks/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-        credentials: 'same-origin',
-        body: JSON.stringify({ id: bankId }),
-      });
-      const d = await r.json();
+      const { r, d } = await postJson('/admin/api/yakuniy/banks/delete', { id: bankId });
       if (!r.ok || !d.ok) throw new Error(d.error || 'O\'chirilmadi');
       if (state.editingId === bankId) startNewBank();
       await refreshBankList();
@@ -482,6 +507,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    syncCsrf($('csrf-token')?.value || window.__CSRF_TOKEN || '');
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refreshCsrf(); });
     const drawerBtn = $('ay-drawer-btn');
     const drawerOv = $('admin-drawer-overlay');
     const toggleDrawer = () => {

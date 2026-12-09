@@ -1,26 +1,30 @@
 /**
- * Deborah — Student Subtestlar & Mock Yakuniy UI (/user/yakuniy)
+ * Deborah — Student Subtest & Mock Yakuniy UI (/user/yakuniy)
  * -------------------------------------------------------------------
- * - Subtestlar: exact authored order & options; immediate green/red feedback
- * - Mock yakuniy: 25 random questions + shuffled options; feedback only at end
- * - Public Top-10: 1st attempt per username; Personal history: private retries
- * - Mistake-only retry: available at end screen for both Subtest and Mock
+ * - CSRF-resilient JSON POSTs (syncs from GET /catalog, GET /results, &
+ *   /api/csrf-token with transparent 403 retry)
+ * - Clean catalog (Subtest | Mock yakuniy) -> Detail Modal -> Focused Runner
+ *   -> Score Hero + Tahlil / Top-10 / History + Mistake-Only Retry
  */
 (function () {
   'use strict';
 
   const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
   const $ = (id) => document.getElementById(id);
-  const csrf = () => $('csrf-token')?.value || '';
 
   const state = {
     catalog: Array.isArray(window.__YK_CATALOG__) ? window.__YK_CATALOG__ : [],
     activeTab: 'subtest', // 'subtest' | 'mock'
     selectedBankId: 'all',
-    modalTarget: null,    // { type: 'subtest'|'mock', bankId, subIndex?, title, subText }
-    run: null,            // { mode, bankId, subIndex?, attemptId?, questions, answers, curIdx, startedAt, timerId, isRetryMistakes }
+    modalTarget: null,    // { type: 'subtest'|'mock', bankId, subIndex? }
+    modalTab: 'top10',    // 'top10' | 'history'
+    resultTab: 'review',  // 'review' | 'top10' | 'history'
+    run: null,            // { mode, bankId, subIndex?, attemptId?, title, questions, answers, curIdx, startedAt, timerId, isRetryMistakes }
     lastResult: null,
     showAllReview: false,
+    csrfToken: '',
+    starting: false,
+    finishing: false,
   };
 
   function esc(s) {
@@ -43,12 +47,83 @@
     el.className = 'msg ' + (ok ? 'ok' : 'err');
     el.classList.remove('yk-hidden');
     clearTimeout(showAlert._t);
-    showAlert._t = setTimeout(() => el.classList.add('yk-hidden'), 5000);
+    showAlert._t = setTimeout(() => el.classList.add('yk-hidden'), 5500);
+  }
+
+  function syncCsrf(tok) {
+    if (!tok || typeof tok !== 'string') return '';
+    state.csrfToken = tok;
+    window.__CSRF_TOKEN = tok;
+    const inp = $('csrf-token');
+    if (inp) inp.value = tok;
+    return tok;
+  }
+
+  function getCsrf() {
+    return state.csrfToken || $('csrf-token')?.value || window.__CSRF_TOKEN || '';
+  }
+
+  async function refreshCsrf() {
+    try {
+      const r = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if (d && d.csrfToken) return syncCsrf(d.csrfToken);
+    } catch (_) {}
+    return getCsrf();
+  }
+
+  async function postJson(url, payload) {
+    let tok = getCsrf();
+    if (!tok) tok = await refreshCsrf();
+    const doFetch = (t) => fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': t },
+      credentials: 'same-origin',
+      body: JSON.stringify(Object.assign({}, payload || {}, { _csrf: t })),
+    });
+    let r = await doFetch(tok);
+    if (r.status === 403) {
+      const errBody = await r.clone().json().catch(() => ({}));
+      if (!errBody || errBody.code !== 'ORIGIN_BLOCKED') {
+        const fresh = await refreshCsrf();
+        if (fresh) r = await doFetch(fresh);
+      }
+    }
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) {
+      showAlert('Sessiya tugagan — qayta kiring.', false);
+      setTimeout(() => { window.location.href = '/#auth'; }, 900);
+    }
+    return { r, d };
   }
 
   function switchView(name) {
     ['catalog', 'runner', 'result'].forEach((v) => {
       $('yk-view-' + v)?.classList.toggle('yk-hidden', v !== name);
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function setModalTab(tab) {
+    state.modalTab = tab === 'history' ? 'history' : 'top10';
+    document.querySelectorAll('[data-yk-mtab]').forEach((b) => {
+      const act = b.getAttribute('data-yk-mtab') === state.modalTab;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', act ? 'true' : 'false');
+    });
+    $('yk-modal-top10')?.classList.toggle('yk-hidden', state.modalTab !== 'top10');
+    $('yk-modal-history')?.classList.toggle('yk-hidden', state.modalTab !== 'history');
+  }
+
+  function setResultTab(tab) {
+    state.resultTab = ['review', 'top10', 'history'].includes(tab) ? tab : 'review';
+    document.querySelectorAll('[data-yk-rtab]').forEach((b) => {
+      const act = b.getAttribute('data-yk-rtab') === state.resultTab;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', act ? 'true' : 'false');
+    });
+    ['review', 'top10', 'history'].forEach((k) => {
+      $('yk-rtab-' + k)?.classList.toggle('yk-hidden', k !== state.resultTab);
     });
   }
 
@@ -81,10 +156,10 @@
     el.innerHTML = (
       '<table class="yk-table"><thead><tr><th>Urinish</th><th>Natija</th><th>Vaqt</th></tr></thead><tbody>' +
       history.map((h, i) => {
-        const tag = h.isFirstPublic ? '1-ommaviy' : (h.isRetryMistakes ? 'Xatolar mashqi' : 'Qayta urinish');
+        const tag = h.isFirstPublic ? '1-ommaviy' : (h.isRetryMistakes ? 'Xatolar' : 'Qayta');
         return (
           '<tr>' +
-            '<td>' + (history.length - i) + '-chi (' + tag + ')</td>' +
+            '<td>' + (history.length - i) + '-chi · ' + tag + '</td>' +
             '<td>' + h.correct + '/' + h.total + ' (' + h.pct + '%)</td>' +
             '<td>' + fmtDur(h.durationSec) + '</td>' +
           '</tr>'
@@ -127,13 +202,19 @@
       wrap.innerHTML = banks.map((b) => {
         const cards = (b.subtests || []).map((s) => {
           const st = s.myStats || {};
+          const metaTxt = st.attempts
+            ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish')
+            : (s.count + ' ta savol');
           return (
             '<button type="button" class="yk-item" data-yk-open="subtest" data-bank-id="' + esc(b.id) + '" data-sub-idx="' + s.index + '">' +
               '<span class="yk-item-top">' +
                 '<span class="yk-item-code">' + esc(s.code) + '</span>' +
                 '<span class="yk-badge">' + s.rangeStart + '–' + s.rangeEnd + '</span>' +
               '</span>' +
-              '<span class="yk-item-meta">' + (st.attempts ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish') : (s.count + ' ta savol')) + '</span>' +
+              '<span class="yk-item-bottom">' +
+                '<span class="yk-item-meta">' + metaTxt + '</span>' +
+                '<span class="yk-item-arrow" aria-hidden="true">→</span>' +
+              '</span>' +
             '</button>'
           );
         }).join('');
@@ -150,13 +231,19 @@
     } else {
       wrap.innerHTML = '<div class="yk-grid">' + banks.map((b) => {
         const st = b.myMockStats || {};
+        const metaTxt = st.attempts
+          ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish')
+          : ('Bazadan random ' + b.mockCount + ' ta savol');
         return (
           '<button type="button" class="yk-item" data-yk-open="mock" data-bank-id="' + esc(b.id) + '">' +
             '<span class="yk-item-top">' +
               '<span class="yk-item-code">' + esc(b.name) + '</span>' +
               '<span class="yk-badge">Mock · ' + b.mockCount + ' ta</span>' +
             '</span>' +
-            '<span class="yk-item-meta">' + (st.attempts ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish') : ('Bazadan random ' + b.mockCount + ' ta savol')) + '</span>' +
+            '<span class="yk-item-bottom">' +
+              '<span class="yk-item-meta">' + metaTxt + '</span>' +
+              '<span class="yk-item-arrow" aria-hidden="true">→</span>' +
+            '</span>' +
           '</button>'
         );
       }).join('') + '</div>';
@@ -165,9 +252,10 @@
 
   async function refreshCatalog() {
     try {
-      const r = await fetch('/user/api/yakuniy/catalog', { credentials: 'same-origin' });
+      const r = await fetch('/user/api/yakuniy/catalog', { credentials: 'same-origin', cache: 'no-store' });
       const d = await r.json();
       if (r.ok && d.ok) {
+        if (d.csrfToken) syncCsrf(d.csrfToken);
         state.catalog = d.banks || [];
         renderCatalog();
       }
@@ -178,29 +266,42 @@
     const bank = state.catalog.find((b) => b.id === bankId);
     if (!bank) return;
 
-    let title = bank.name + ' — Mock Yakuniy';
-    let subText = bank.count + ' ta savol ichidan random ' + bank.mockCount + ' ta (oxirida tahlil)';
+    let title = bank.name + ' · Mock yakuniy';
+    let subText = bank.count + ' ta savol ichidan random ' + bank.mockCount + ' ta';
+    let pills = [
+      bank.mockCount + ' ta random savol',
+      'Variantlar aralash',
+      'Oxirida tahlil',
+    ];
     let q = 'type=mock&bankId=' + encodeURIComponent(bankId);
 
     if (type === 'subtest') {
       const s = (bank.subtests || []).find((x) => x.index === subIndex);
       if (!s) return;
       title = s.code;
-      subText = bank.name + ' · ' + s.rangeStart + '–' + s.rangeEnd + ' savollar (darhol yashil/qizil)';
+      subText = bank.name + ' · ' + s.rangeStart + '–' + s.rangeEnd + ' savollar';
+      pills = [
+        s.count + ' ta savol',
+        'Tartib saqlanadi',
+        'Darhol yashil/qizil',
+      ];
       q = 'type=subtest&bankId=' + encodeURIComponent(bankId) + '&subIndex=' + s.index;
     }
 
-    state.modalTarget = { type, bankId, subIndex, title, subText };
+    state.modalTarget = { type, bankId, subIndex };
     $('yk-modal-title').textContent = title;
     $('yk-modal-sub').textContent = subText;
+    $('yk-modal-pills').innerHTML = pills.map((p) => '<span class="yk-badge">' + esc(p) + '</span>').join('');
     $('yk-modal-top10').innerHTML = '<div class="yk-group-meta">Yuklanmoqda...</div>';
     $('yk-modal-history').innerHTML = '<div class="yk-group-meta">Yuklanmoqda...</div>';
+    setModalTab('top10');
     $('yk-detail-modal').classList.remove('yk-hidden');
 
     try {
-      const r = await fetch('/user/api/yakuniy/results?' + q, { credentials: 'same-origin' });
+      const r = await fetch('/user/api/yakuniy/results?' + q, { credentials: 'same-origin', cache: 'no-store' });
       const d = await r.json();
       if (!r.ok || !d.ok) throw new Error(d.error || 'Yuklanmadi');
+      if (d.csrfToken) syncCsrf(d.csrfToken);
       renderTop10Table($('yk-modal-top10'), d.top10);
       renderHistoryTable($('yk-modal-history'), d.myHistory);
     } catch (e) {
@@ -219,33 +320,34 @@
     }
   }
 
+  function hideConfirmBar() {
+    $('yk-finish-confirm')?.classList.add('yk-hidden');
+  }
+
   async function startQuiz({ type, bankId, subIndex = 0, onlyQuestionIds = null }) {
-    closeModal();
+    if (state.starting) return;
+    state.starting = true;
+    const startBtn = $('yk-modal-start');
+    if (startBtn) startBtn.disabled = true;
     stopRunTimer();
+    hideConfirmBar();
+
     try {
       const url = type === 'subtest' ? '/user/api/yakuniy/subtest/start' : '/user/api/yakuniy/mock/start';
       const body = type === 'subtest'
         ? { bankId, subIndex, onlyQuestionIds }
         : { bankId, onlyQuestionIds };
 
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-        credentials: 'same-origin',
-        body: JSON.stringify(body),
-      });
-      const d = await r.json();
-      if (!r.ok || !d.ok) throw new Error(d.error || 'Boshlab bo\'lmadi');
+      const { r, d } = await postJson(url, body);
+      if (!r.ok || !d.ok) throw new Error(d.error || "Boshlab bo'lmadi");
 
+      closeModal();
       state.run = {
         mode: type,
         bankId,
         subIndex,
         attemptId: d.attemptId || null,
-        title: type === 'subtest' ? d.subtest.code : (d.bank.name + ' · Mock Yakuniy'),
-        subText: type === 'subtest'
-          ? (d.isRetryMistakes ? 'Faqat xato savollar qayta mashqi' : ('Subtest ' + d.subtest.rangeStart + '–' + d.subtest.rangeEnd))
-          : (d.isRetryMistakes ? 'Mock xatolardan qayta mashq' : 'Random 25 savol · Variantlar aralashtirilgan'),
+        title: type === 'subtest' ? d.subtest.code : (d.bank.name + ' · Mock'),
         questions: d.questions || [],
         answers: {},
         curIdx: 0,
@@ -263,7 +365,11 @@
       switchView('runner');
       renderRunner();
     } catch (e) {
+      closeModal();
       showAlert('Xato: ' + e.message, false);
+    } finally {
+      state.starting = false;
+      if (startBtn) startBtn.disabled = false;
     }
   }
 
@@ -274,9 +380,11 @@
     const q = qs[run.curIdx];
     const chosen = run.answers[q.qId];
     const answeredCount = Object.keys(run.answers).length;
+    const isLast = run.curIdx >= qs.length - 1;
+    const allDone = answeredCount >= qs.length;
 
-    $('yk-run-title').textContent = run.title;
-    $('yk-run-sub').textContent = run.subText + ' · Savol ' + (run.curIdx + 1) + ' / ' + qs.length;
+    $('yk-run-title').textContent = run.title + (run.isRetryMistakes ? ' (Xatolar)' : '');
+    $('yk-run-sub').textContent = 'Savol ' + (run.curIdx + 1) + ' / ' + qs.length;
 
     if (run.mode === 'subtest') {
       let ok = 0; let bad = 0;
@@ -284,12 +392,14 @@
         const ch = run.answers[item.qId];
         if (typeof ch === 'number') { if (ch === item.correct) ok++; else bad++; }
       });
-      $('yk-run-live-score').textContent = 'To\'g\'ri: ' + ok + ' · Xato: ' + bad;
+      $('yk-run-live-score').textContent = '✓ ' + ok + '  ·  ✕ ' + bad;
     } else {
-      $('yk-run-live-score').textContent = 'Belgilandi: ' + answeredCount + ' / ' + qs.length;
+      $('yk-run-live-score').textContent = answeredCount + ' / ' + qs.length;
     }
 
     $('yk-run-prog').style.width = Math.round(((run.curIdx + 1) / qs.length) * 100) + '%';
+    const mapCnt = $('yk-map-count');
+    if (mapCnt) mapCnt.textContent = answeredCount + ' / ' + qs.length + ' belgilandi';
 
     $('yk-run-pills').innerHTML = qs.map((item, idx) => {
       const ch = run.answers[item.qId];
@@ -307,36 +417,66 @@
     const locked = run.mode === 'subtest' && typeof chosen === 'number';
     $('yk-q-opts').innerHTML = q.options.map((optTxt, oi) => {
       let cls = 'yk-opt';
+      let keyLabel = LETTERS[oi];
       if (run.mode === 'subtest' && locked) {
-        if (oi === q.correct) cls += ' is-correct';
-        else if (oi === chosen) cls += ' is-wrong';
+        if (oi === q.correct) { cls += ' is-correct'; keyLabel = '✓'; }
+        else if (oi === chosen) { cls += ' is-wrong'; keyLabel = '✕'; }
       } else if (chosen === oi) {
         cls += ' is-selected';
       }
       return (
         '<button type="button" class="' + cls + '" data-yk-opt="' + oi + '"' + (locked ? ' disabled' : '') + '>' +
-          '<span class="yk-opt-key">' + LETTERS[oi] + '</span>' +
-          '<span>' + esc(optTxt) + '</span>' +
+          '<span class="yk-opt-key">' + keyLabel + '</span>' +
+          '<span class="yk-opt-txt">' + esc(optTxt) + '</span>' +
         '</button>'
       );
     }).join('');
 
+    const fbEl = $('yk-q-feedback');
+    if (fbEl) {
+      if (run.mode === 'subtest' && locked) {
+        const right = chosen === q.correct;
+        fbEl.className = 'yk-feedback ' + (right ? 'yk-feedback--ok' : 'yk-feedback--bad');
+        fbEl.textContent = right
+          ? "To'g'ri javob!"
+          : ("Noto'g'ri — to'g'ri javob: " + LETTERS[q.correct]);
+        fbEl.classList.remove('yk-hidden');
+      } else {
+        fbEl.classList.add('yk-hidden');
+      }
+    }
+
     const expEl = $('yk-q-exp');
-    if (run.mode === 'subtest' && locked && q.explanation) {
-      expEl.textContent = 'Izoh: ' + q.explanation;
-      expEl.classList.remove('yk-hidden');
-    } else {
-      expEl.classList.add('yk-hidden');
+    if (expEl) {
+      if (run.mode === 'subtest' && locked && q.explanation) {
+        expEl.textContent = 'Izoh: ' + q.explanation;
+        expEl.classList.remove('yk-hidden');
+      } else {
+        expEl.classList.add('yk-hidden');
+      }
     }
 
     $('yk-q-prev').disabled = run.curIdx === 0;
-    $('yk-q-next').disabled = run.curIdx >= qs.length - 1;
+    const nextBtn = $('yk-q-next');
+    const finBtn = $('yk-run-finish');
+    if (nextBtn) {
+      nextBtn.disabled = isLast;
+      nextBtn.classList.toggle('yk-btn-primary', !isLast && !allDone);
+    }
+    if (finBtn) {
+      finBtn.classList.toggle('yk-btn-primary', isLast || allDone);
+    }
   }
 
-  async function finishRun() {
+  async function submitRun() {
     const run = state.run;
-    if (!run) return;
+    if (!run || state.finishing) return;
+    state.finishing = true;
+    const finBtn = $('yk-run-finish');
+    if (finBtn) finBtn.disabled = true;
+    hideConfirmBar();
     stopRunTimer();
+
     const durationSec = Math.max(1, Math.round((Date.now() - run.startedAt) / 1000));
     const url = run.mode === 'subtest' ? '/user/api/yakuniy/subtest/submit' : '/user/api/yakuniy/mock/submit';
     const body = run.mode === 'subtest'
@@ -355,41 +495,59 @@
         };
 
     try {
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-        credentials: 'same-origin',
-        body: JSON.stringify(body),
-      });
-      const d = await r.json();
+      const { r, d } = await postJson(url, body);
       if (!r.ok || !d.ok) throw new Error(d.error || 'Natija saqlanmadi');
 
       state.lastResult = d;
       state.run = null;
       state.showAllReview = false;
+      const toggleBtn = $('yk-toggle-all-review');
+      if (toggleBtn) toggleBtn.textContent = 'Barcha savollar';
       renderResult();
+      setResultTab('review');
       switchView('result');
       refreshCatalog();
     } catch (e) {
       showAlert('Xato: ' + e.message, false);
+    } finally {
+      state.finishing = false;
+      if (finBtn) finBtn.disabled = false;
     }
+  }
+
+  function handleFinishClick() {
+    const run = state.run;
+    if (!run) return;
+    const unanswered = run.questions.length - Object.keys(run.answers).length;
+    if (unanswered > 0) {
+      const msgEl = $('yk-finish-msg');
+      if (msgEl) msgEl.textContent = unanswered + ' ta savol javobsiz qoldi. Baribir yakunlaysizmi?';
+      $('yk-finish-confirm')?.classList.remove('yk-hidden');
+      return;
+    }
+    submitRun();
   }
 
   function renderResult() {
     const res = state.lastResult;
     if (!res) return;
     const sc = res.score || {};
-    $('yk-res-title').textContent = (res.mode === 'subtest' ? res.subtest.code : res.bank.name + ' · Mock Yakuniy') + ' — Natija';
-    $('yk-res-badge').textContent = sc.correct + ' / ' + sc.total + ' (' + sc.pct + '%) · ' + fmtDur(sc.durationSec);
+    const wrongCount = Math.max(0, Number(sc.total || 0) - Number(sc.correct || 0));
+
+    $('yk-res-title').textContent = (res.mode === 'subtest' ? res.subtest.code : res.bank.name + ' · Mock yakuniy');
+    $('yk-res-pct').textContent = (sc.pct || 0) + '%';
+    $('yk-res-ok').textContent = "To'g'ri: " + (sc.correct || 0) + ' / ' + (sc.total || 0);
+    $('yk-res-bad').textContent = 'Xato: ' + wrongCount;
+    $('yk-res-time').textContent = 'Vaqt: ' + fmtDur(sc.durationSec);
     $('yk-res-note').textContent = res.isFirstPublic
-      ? 'Sizning 1-natijangiz ommaviy Top-10 jadvaliga yozildi.'
-      : (res.isRetryMistakes ? 'Faqat xato savollar mashqi — faqat shaxsiy tarixingizga saqlandi.' : 'Qayta urinish faqat shaxsiy natijalaringizda saqlandi (omdaviy Top-10da 1-natija qoladi).');
+      ? '1-natijangiz ommaviy Top-10 jadvaliga qo\'shildi.'
+      : (res.isRetryMistakes ? 'Xatolar mashqi shaxsiy tarixga saqlandi.' : 'Qayta urinish shaxsiy tarixga saqlandi.');
 
     const retryBtn = $('yk-retry-mistakes');
     const missCount = (res.mistakeQuestionIds || []).length;
     if (retryBtn) {
       retryBtn.classList.toggle('yk-hidden', missCount === 0);
-      retryBtn.textContent = 'Faqat xatolardan qayta test qilish (' + missCount + ' ta)';
+      retryBtn.textContent = 'Faqat xatolardan qayta test (' + missCount + ' ta)';
     }
 
     renderTop10Table($('yk-res-top10'), res.top10);
@@ -403,7 +561,7 @@
     if (!res || !wrap) return;
     const items = (res.review || []).filter((item) => state.showAllReview || !item.isCorrect);
     if (!items.length) {
-      wrap.innerHTML = '<div class="yk-group-meta">Barcha savollar to\'g\'ri topildi! Xato yo\'q.</div>';
+      wrap.innerHTML = '<div class="yk-group-meta">Barcha savollar to\'g\'ri topildi — xato yo\'q!</div>';
       return;
     }
     wrap.innerHTML = items.map((item) => {
@@ -423,7 +581,11 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    syncCsrf($('csrf-token')?.value || window.__CSRF_TOKEN || '');
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refreshCsrf(); });
+
     renderCatalog();
+    refreshCatalog();
 
     document.querySelectorAll('[data-yk-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -435,6 +597,14 @@
         });
         renderCatalog();
       });
+    });
+
+    document.querySelectorAll('[data-yk-mtab]').forEach((btn) => {
+      btn.addEventListener('click', () => setModalTab(btn.getAttribute('data-yk-mtab')));
+    });
+
+    document.querySelectorAll('[data-yk-rtab]').forEach((btn) => {
+      btn.addEventListener('click', () => setResultTab(btn.getAttribute('data-yk-rtab')));
     });
 
     $('yk-subject-filters')?.addEventListener('click', (e) => {
@@ -465,6 +635,7 @@
     $('yk-run-pills')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-yk-jump]');
       if (!b || !state.run) return;
+      hideConfirmBar();
       state.run.curIdx = parseInt(b.getAttribute('data-yk-jump'), 10) || 0;
       renderRunner();
     });
@@ -475,28 +646,34 @@
       const q = state.run.questions[state.run.curIdx];
       if (!q) return;
       if (state.run.mode === 'subtest' && typeof state.run.answers[q.qId] === 'number') return;
+      hideConfirmBar();
       state.run.answers[q.qId] = parseInt(b.getAttribute('data-yk-opt'), 10);
       renderRunner();
     });
 
     $('yk-q-prev')?.addEventListener('click', () => {
       if (state.run && state.run.curIdx > 0) {
+        hideConfirmBar();
         state.run.curIdx -= 1;
         renderRunner();
       }
     });
     $('yk-q-next')?.addEventListener('click', () => {
       if (state.run && state.run.curIdx < state.run.questions.length - 1) {
+        hideConfirmBar();
         state.run.curIdx += 1;
         renderRunner();
       }
     });
     $('yk-run-exit')?.addEventListener('click', () => {
       stopRunTimer();
+      hideConfirmBar();
       state.run = null;
       switchView('catalog');
     });
-    $('yk-run-finish')?.addEventListener('click', finishRun);
+    $('yk-run-finish')?.addEventListener('click', handleFinishClick);
+    $('yk-finish-cancel')?.addEventListener('click', hideConfirmBar);
+    $('yk-finish-go')?.addEventListener('click', submitRun);
 
     $('yk-res-back')?.addEventListener('click', () => switchView('catalog'));
     $('yk-retry-mistakes')?.addEventListener('click', () => {
@@ -513,8 +690,47 @@
     $('yk-toggle-all-review')?.addEventListener('click', () => {
       state.showAllReview = !state.showAllReview;
       const btn = $('yk-toggle-all-review');
-      if (btn) btn.textContent = state.showAllReview ? 'Faqat xato savollarni ko\'rsatish' : 'Barcha savollarni ko\'rsatish';
+      if (btn) btn.textContent = state.showAllReview ? 'Faqat xatolar' : 'Barcha savollar';
       renderReviewList();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('yk-detail-modal')?.classList.contains('yk-hidden')) {
+        closeModal();
+        return;
+      }
+      if (!state.run || $('yk-view-runner')?.classList.contains('yk-hidden')) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      const qs = state.run.questions || [];
+      const q = qs[state.run.curIdx];
+      if (!q) return;
+
+      if (e.key === 'ArrowRight' && state.run.curIdx < qs.length - 1) {
+        hideConfirmBar();
+        state.run.curIdx += 1;
+        renderRunner();
+        return;
+      }
+      if (e.key === 'ArrowLeft' && state.run.curIdx > 0) {
+        hideConfirmBar();
+        state.run.curIdx -= 1;
+        renderRunner();
+        return;
+      }
+
+      const low = e.key.toLowerCase();
+      let idx = -1;
+      if (/^[1-6]$/.test(low)) idx = parseInt(low, 10) - 1;
+      else idx = LETTERS.map((l) => l.toLowerCase()).indexOf(low);
+
+      if (idx >= 0 && idx < q.options.length) {
+        if (state.run.mode === 'subtest' && typeof state.run.answers[q.qId] === 'number') return;
+        hideConfirmBar();
+        state.run.answers[q.qId] = idx;
+        renderRunner();
+      }
     });
   });
 })();

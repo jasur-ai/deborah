@@ -268,12 +268,17 @@ Noto'g'ri A
 
     const stuPage = await stu.get('/user/yakuniy');
     expect(stuPage.status).toBe(200);
+    expect(stuPage.headers['cache-control']).toContain('no-store');
     expect(stuPage.text).toContain('elektronika_01');
     expect(stuPage.text).toContain('elektronika_13');
     expect(stuPage.text).toContain('data-yk-tab="subtest"');
     expect(stuPage.text).toContain('<span>Subtest</span>');
     expect(stuPage.text).toContain('data-yk-tab="mock"');
     expect(stuPage.text).toContain('<span>Mock yakuniy</span>');
+    expect(stuPage.text).toContain('data-yk-mtab="top10"');
+    expect(stuPage.text).toContain('data-yk-mtab="history"');
+    expect(stuPage.text).toContain('data-yk-rtab="review"');
+    expect(stuPage.text).toContain('id="yk-finish-confirm"');
     expect(stuPage.text).not.toContain('Subtestlar 25 tadan tartib bilan');
     expect(stuPage.text).not.toContain('<h1>Subtestlar va Mock Yakuniy</h1>');
 
@@ -433,6 +438,55 @@ Noto'g'ri A
       expect(mRetry.body.isRetryMistakes).toBe(true);
       expect(mRetry.body.questions).toHaveLength(mSub.body.mistakeQuestionIds.length);
     }
+  });
+
+  it('CSRF hygiene: /user/api/yakuniy/catalog & results return csrfToken, and stale CSRF recovers via /api/csrf-token for Subtest & Mock start', async () => {
+    const { agent: stu1 } = await seedAndLoginUser(stuA, 'student');
+
+    const catRes = await stu1.get('/user/api/yakuniy/catalog');
+    expect(catRes.status).toBe(200);
+    expect(catRes.body.ok).toBe(true);
+    expect(typeof catRes.body.csrfToken).toBe('string');
+    expect(catRes.body.csrfToken.length).toBeGreaterThan(10);
+
+    const resGet = await stu1.get(`/user/api/yakuniy/results?type=mock&bankId=${createdBankId}`);
+    expect(resGet.status).toBe(200);
+    expect(resGet.body.ok).toBe(true);
+    expect(resGet.body.csrfToken).toBe(catRes.body.csrfToken);
+
+    // Stale CSRF on Subtest start returns 403, then refreshing via /api/csrf-token succeeds
+    const staleSub = await stu1
+      .post('/user/api/yakuniy/subtest/start')
+      .set('X-CSRF-Token', 'stale-subtest-csrf')
+      .send({ bankId: createdBankId, subIndex: 0 });
+    expect(staleSub.status).toBe(403);
+
+    // Stale CSRF on Mock start returns 403
+    const staleMock = await stu1
+      .post('/user/api/yakuniy/mock/start')
+      .set('X-CSRF-Token', 'stale-mock-csrf')
+      .send({ bankId: createdBankId });
+    expect(staleMock.status).toBe(403);
+
+    const tokRes = await stu1.get('/api/csrf-token');
+    expect(tokRes.status).toBe(200);
+    expect(tokRes.headers['cache-control']).toContain('no-store');
+    const fresh = tokRes.body.csrfToken;
+    expect(fresh).toBeTruthy();
+
+    const okSub = await stu1
+      .post('/user/api/yakuniy/subtest/start')
+      .set('X-CSRF-Token', fresh)
+      .send({ bankId: createdBankId, subIndex: 0, _csrf: fresh });
+    expect(okSub.status).toBe(200);
+    expect(okSub.body.ok).toBe(true);
+
+    const okMock = await stu1
+      .post('/user/api/yakuniy/mock/start')
+      .set('X-CSRF-Token', fresh)
+      .send({ bankId: createdBankId, _csrf: fresh });
+    expect(okMock.status).toBe(200);
+    expect(okMock.body.ok).toBe(true);
   });
 
   it('Admin can delete a question bank without touching any users', async () => {

@@ -327,7 +327,12 @@ export async function createApp() {
     '/user/login', '/user/register', '/admin/login', '/user/reset',
   ]);
   app.use((req, res, next) => {
-    if (req.method === 'GET' && NO_STORE_CSRF_PATHS.has(req.path)) {
+    const p = req.path || '';
+    const isStaticAsset = /\.(?:css|js|mjs|png|jpe?g|webp|avif|svg|woff2?|json|ico)$/i.test(p);
+    const isProtectedDynamicGet =
+      NO_STORE_CSRF_PATHS.has(p) ||
+      (!isStaticAsset && (p.startsWith('/user/') || p.startsWith('/admin/') || p === '/teacher'));
+    if (req.method === 'GET' && isProtectedDynamicGet) {
       res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       res.set('Pragma', 'no-cache');
       res.set('Expires', '0');
