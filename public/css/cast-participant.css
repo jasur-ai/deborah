@@ -914,3 +914,141 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
 
 /* 12/2026: QR orqali kirishda kod/qatnashish maydonlari va 1-qadam yashiriladi */
 #join-code-field[hidden],#join-delivery-field[hidden],.join-step[hidden]{display:none!important;}
+
+/* ── C4-11: Savol yakunidagi animatsiyali ball va natija kartasi ── */
+.part-round-feedback {
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--cast-surface, #241f19);
+  border: 2px solid rgba(201, 165, 101, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+.part-round-feedback[hidden] { display: none !important; }
+.part-round-feedback.is-correct {
+  border-color: var(--cast-green, #7FA055);
+  background: linear-gradient(135deg, rgba(127, 160, 85, 0.2), rgba(36, 31, 25, 0.92));
+}
+.part-round-feedback.is-wrong {
+  border-color: var(--cast-red, #c05b44);
+  background: linear-gradient(135deg, rgba(192, 91, 68, 0.2), rgba(36, 31, 25, 0.92));
+}
+.part-round-feedback.is-timeout {
+  border-color: rgba(201, 165, 101, 0.55);
+  background: linear-gradient(135deg, rgba(201, 165, 101, 0.14), rgba(36, 31, 25, 0.92));
+}
+.part-round-feedback.rf-pop {
+  animation: rfPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes rfPopIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.94); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.part-rf-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.part-rf-verdict {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--cast-text, #f6ecd9);
+}
+.part-round-feedback.is-correct .part-rf-verdict { color: var(--cast-green, #7FA055); }
+.part-round-feedback.is-wrong .part-rf-verdict { color: var(--cast-red, #e07856); }
+.part-rf-points {
+  font-size: 1.28rem;
+  font-weight: 900;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(201, 165, 101, 0.2);
+  border: 1px solid rgba(201, 165, 101, 0.55);
+  color: #f6ecd9;
+  font-variant-numeric: tabular-nums;
+}
+.part-round-feedback.is-correct .part-rf-points {
+  background: rgba(127, 160, 85, 0.25);
+  border-color: rgba(127, 160, 85, 0.6);
+  color: #e8f5da;
+}
+.part-rf-meta {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--cast-muted-text, #c4b48c);
+}
+.part-rf-correct {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(127, 160, 85, 0.14);
+  border: 1px solid rgba(127, 160, 85, 0.4);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #dceccb;
+}
+.part-rf-total {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(201, 165, 101, 0.24);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f3cf7d;
+}
+
+.podium-delta {
+  display: inline-block;
+  margin: 4px 0 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  border: 1px solid rgba(201, 165, 101, 0.45);
+  background: rgba(201, 165, 101, 0.16);
+  color: #f6ecd9;
+}
+.podium-delta.is-correct { border-color: rgba(127, 160, 85, 0.65); background: rgba(127, 160, 85, 0.22); }
+.podium-delta.is-wrong { border-color: rgba(192, 91, 68, 0.65); background: rgba(192, 91, 68, 0.22); }
+.podium-delta[hidden] { display: none !important; }
+
+.part-final-summary {
+  margin-top: 16px;
+  text-align: left;
+}
+.part-final-summary[hidden] { display: none !important; }
+.part-final-mine {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(201, 165, 101, 0.14);
+  border: 1px solid rgba(201, 165, 101, 0.45);
+  text-align: center;
+  margin-bottom: 14px;
+}
+.part-final-rank { font-size: 1.4rem; font-weight: 900; color: #f6ecd9; }
+.part-final-score { font-size: 1.15rem; font-weight: 800; color: #f3cf7d; margin-top: 2px; }
+.part-final-stats { font-size: 0.84rem; font-weight: 600; color: #c4b48c; margin-top: 4px; }
+.part-final-podium-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c9a565;
+  margin-bottom: 6px;
+}
+.part-final-rows .p-row { padding: 10px 14px; }
+.part-final-rows .p-row .p-med { flex: 0 0 36px; height: 36px; font-size: 1rem; }
+.part-final-rows .p-row .p-name,
+.part-final-rows .p-row .p-score { font-size: 0.95rem; }
+
+#part-options .opt.wrong {
+  border-color: var(--cast-red, #c05b44);
+  background: rgba(192, 91, 68, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .part-round-feedback.rf-pop { animation: none !important; }
+}

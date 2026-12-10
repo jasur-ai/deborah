@@ -21,6 +21,7 @@ import { builderCopyFor } from '../data/test-builder-i18n.js';
 import { practiceCopyFor } from '../data/practice-i18n.js';
 import { getTeacherStudentBonuses } from '../src/modules/students/cast-bonus.js';
 import { publicScopeForRole, listAccessiblePublicTests, findAccessiblePublicTest } from '../src/modules/tests/visibility.js';
+import { listUserCastGames } from '../services/cast/game-history.js';
 
 const router = Router();
 
@@ -205,6 +206,8 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
         lastUse: t.lastUsedAt || t.last_used_at || 0,
       }));
 
+    const gamesSummary = await listUserCastGames(user).catch(() => ({ counts: { all: 0 } }));
+
     res.render(viewName, {
       title: fallbackTitle + ' — Deborah',
       active: activeKey,
@@ -229,6 +232,7 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
       tests: testsList,
       // C4-10 overview statistikasi
       testsCount: testsList.length,
+      gamesCount: gamesSummary.counts?.all || 0,
       totalQuestions: testsList.reduce((a, t) => a + (Number(t.count) || 0), 0),
       lastActivityAt: Math.max(0, ...testsList.map((t) => Number(t.updatedAt) || 0)),
       recentTests: testsList.slice(0, 5),

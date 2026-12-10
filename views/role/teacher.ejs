@@ -131,6 +131,7 @@
       <a href="/teacher?tab=students" class="role-tab <%= tab === 'students' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'students' %>"><%- icon('users', 14) %> Talabalar</a>
       <a href="/teacher?tab=tests" class="role-tab <%= tab === 'tests' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'tests' %>"><%- icon('fileText', 14) %> Testlarim (<%= myTests.length %>)</a>
       <a href="/teacher?tab=cast" class="role-tab <%= tab === 'cast' ? 'active' : '' %>" role="tab" aria-selected="<%= tab === 'cast' %>"><%- icon('play', 14) %> Cast boshqaruv</a>
+      <a href="/user/games" class="role-tab" role="tab"><%- icon('award', 14) %> O‘yinlar</a>
       <a href="/user/midterm" class="role-tab" role="tab"><%- icon('target', 14) %> Oraliq nazorat</a>
     </div>
 
@@ -432,6 +433,7 @@
         <div class="ov-stat"><div class="n"><%= mySessions.length %></div><div class="l">Jami sessiyalarim</div></div>
         <div class="ov-stat"><div class="n"><%= mySessions.reduce(function (a, s) { return a + s.players; }, 0) %></div><div class="l">Jami ishtirokchilar</div></div>
         <div class="ov-stat"><div class="n"><%= myTests.length %></div><div class="l">Testlarim</div></div>
+        <div class="ov-stat"><div class="n"><a href="/user/games">O‘yinlar</a></div><div class="l">Shoxsupa va arxiv</div></div>
       </div>
       <div class="quick-grid">
         <% if (mySessions.length === 0) { %>
@@ -441,8 +443,12 @@
             <div class="role-card">
               <div class="rc-ico rc-ico--primary"><%- icon('gamepad', 18) %></div>
               <div class="rc-title"><%= s.testName %> <span class="rc-code">#<%= s.code %></span></div>
-              <div class="rc-sub"><%= s.players %> ishtirokchi · <%= s.status === 'waiting' ? 'Kutish' : s.status === 'active' ? 'Aktiv' : 'Yakunlangan' %> · <%= new Date(s.createdAt).toLocaleDateString('uz-UZ') %></div>
-              <a href="/host/<%= s.code %>" class="tp-btn tp-btn--primary" style="margin-top:12px"><%- icon('monitor', 14) %> Boshqaruv paneli</a>
+              <div class="rc-sub"><%= s.players %> ishtirokchi · <%= s.status === 'waiting' ? 'Kutish' : s.status === 'active' ? 'Aktiv' : s.status === 'archived' ? 'Arxiv' : 'Yakunlangan' %><%= s.topScore ? ` · Top ${s.topScore} ball` : '' %> · <%= new Date(s.createdAt).toLocaleDateString('uz-UZ') %></div>
+              <% if (s.isCastGame && s.sessionId) { %>
+                <a href="/user/games?game=<%= encodeURIComponent(s.sessionId) %>" class="tp-btn tp-btn--primary"><%- icon('award', 14) %> Shoxsupa va natijalar</a>
+              <% } else { %>
+                <a href="/host/<%= s.code %>" class="tp-btn tp-btn--primary" style="margin-top:12px"><%- icon('monitor', 14) %> Boshqaruv paneli</a>
+              <% } %>
             </div>
           <% }); %>
         <% } %>

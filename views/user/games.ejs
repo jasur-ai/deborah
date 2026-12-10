@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="<%= typeof htmlLang !== 'undefined' ? htmlLang : 'uz' %>" dir="ltr">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/design/contexts/workspace.css">
+  <link rel="stylesheet" href="/css/games-history.css">
+</head>
+<body>
+  <%- include('../partials/sidebar', { active: 'games', user: { username: user.username, displayName: user.displayName }, role: user.role || 'student' }) %>
+
+  <main class="main" id="main-content" tabindex="-1">
+    <div class="gh-shell">
+      <header class="gh-header">
+        <div class="gh-head-copy">
+          <div class="gh-kicker">Jonli Cast natijalari</div>
+          <h1 class="gh-title"><%- icon('award', 24) %> O‘yinlar</h1>
+          <p class="gh-subtitle">O‘tkazilgan o‘yinlar 1 oy (30 kun) faol bazada va yana 1 yil (365 kun) arxivda saqlanadi.</p>
+        </div>
+        <div class="gh-head-actions">
+          <% const newCastHref = user.role === 'teacher' ? '/teacher?tab=tests' : '/user/tests'; %>
+          <a class="gh-btn gh-btn-primary" href="<%= newCastHref %>"><%- icon('play', 16) %> Yangi Cast boshlash</a>
+        </div>
+      </header>
+
+      <nav class="gh-filters" aria-label="Saqlash holati bo‘yicha filtr">
+        <a class="gh-filter-pill <%= currentFilter === 'all' ? 'is-active' : '' %>" href="/user/games?filter=all">
+          Barchasi <span class="gh-pill-count"><%= counts.all %></span>
+        </a>
+        <a class="gh-filter-pill <%= currentFilter === 'active' ? 'is-active' : '' %>" href="/user/games?filter=active">
+          Faol (1 oy) <span class="gh-pill-count"><%= counts.active %></span>
+        </a>
+        <a class="gh-filter-pill <%= currentFilter === 'archived' ? 'is-active' : '' %>" href="/user/games?filter=archived">
+          Arxiv (1 yil) <span class="gh-pill-count"><%= counts.archived %></span>
+        </a>
+      </nav>
+
+      <% if (!games || games.length === 0) { %>
+        <section class="gh-empty">
+          <div class="gh-empty-ico"><%- icon('award', 34) %></div>
+          <h2>Hali yakunlangan o‘yinlar yo‘q</h2>
+          <p>Cast sessiyasini o‘tkazib tugatganingizdan so‘ng shoxsupa, barcha o‘yinchilar ballari hamda har bir savolga ketgan vaqt shu yerda paydo bo‘ladi.</p>
+          <a class="gh-btn gh-btn-primary" href="<%= newCastHref %>"><%- icon('play', 16) %> Cast o‘yinini boshlash</a>
+        </section>
+      <% } else { %>
+        <section class="gh-grid" aria-label="O‘yinlar ro‘yxati">
+          <% games.forEach((g) => { %>
+            <%
+              const endedDate = g.endedAt ? new Date(g.endedAt) : new Date();
+              const dateStr = endedDate.toLocaleDateString('uz-UZ', { year: 'numeric', month: 'short', day: 'numeric' });
+              const timeStr = endedDate.toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+              const isArchived = g.lifecycle && g.lifecycle.isArchived;
+              const daysLeft = g.lifecycle ? g.lifecycle.daysLeftInStage : 30;
+            %>
+            <article class="gh-card" data-game-id="<%= g.sessionId %>">
+              <div class="gh-card-top">
+                <div class="gh-card-meta">
+                  <span class="gh-status <%= isArchived ? 'is-archived' : 'is-active' %>">
+                    <%= isArchived ? `Arxiv · ${daysLeft} kun qoldi` : `Faol · ${daysLeft} kun` %>
+                  </span>
+                  <% if (g.joinCode) { %>
+                    <span class="gh-code">Kod: <%= g.joinCode %></span>
+                  <% } %>
+                </div>
+                <span class="gh-date"><%= dateStr %> · <%= timeStr %></span>
+              </div>
+
+              <h2 class="gh-card-title"><%= g.title || "Cast o'yini" %></h2>
+
+              <div class="gh-card-stats">
+                <span><%- icon('users', 14) %> <%= g.playerCount %> o‘yinchi</span>
+                <span><%- icon('fileText', 14) %> <%= g.questionCount %> savol</span>
+                <span><%- icon('award', 14) %> Top: <%= g.topScore %> ball</span>
+              </div>
+
+              <% if (Array.isArray(g.podium) && g.podium.length) { %>
+                <ol class="gh-mini-podium">
+                  <% g.podium.slice(0, 3).forEach((p) => { %>
+                    <li class="gh-mini-row r<%= Math.min(3, Number(p.rank) || 1) %>">
+                      <span class="gh-mini-rank"><%= p.rank %></span>
+                      <span class="gh-mini-name"><%= p.displayAlias %></span>
+                      <span class="gh-mini-score"><%= p.score %> ball</span>
+                    </li>
+                  <% }) %>
+                </ol>
+              <% } else { %>
+                <div class="gh-no-players">Ishtirokchi natijalari qayd etilmagan</div>
+              <% } %>
+
+              <div class="gh-card-actions">
+                <button type="button" class="gh-btn gh-btn-primary gh-btn-sm" data-open-game="<%= g.sessionId %>">
+                  <%- icon('barChart', 15) %> Shoxsupa va natijalar
+                </button>
+                <a class="gh-btn gh-btn-outline gh-btn-sm" href="/cast/<%= encodeURIComponent(g.sessionId) %>/results">
+                  <%- icon('arrowRight', 14) %> Hisobot
+                </a>
+              </div>
+            </article>
+          <% }) %>
+        </section>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Batafsil Shoxsupa va Natijalar modali -->
+  <div class="gh-modal" id="gh-detail-modal" role="dialog" aria-modal="true" aria-labelledby="gh-modal-title" hidden>
+    <div class="gh-modal-box">
+      <div class="gh-modal-head">
+        <div>
+          <div class="gh-kicker" id="gh-modal-lifecycle">—</div>
+          <h2 id="gh-modal-title">O‘yin natijalari</h2>
+          <p class="gh-modal-sub" id="gh-modal-meta">—</p>
+        </div>
+        <button type="button" class="gh-close-btn" id="gh-modal-close" aria-label="Yopish"><%- icon('x', 18) %></button>
+      </div>
+
+      <div class="gh-modal-body" id="gh-modal-body">
+        <section class="gh-podium-sec">
+          <h3 class="gh-sec-label">Shoxsupa</h3>
+          <div class="gh-podium" id="gh-podium"></div>
+        </section>
+
+        <section class="gh-table-sec">
+          <h3 class="gh-sec-label">Barcha o‘yinchilar reytingi</h3>
+          <div class="gh-table-wrap">
+            <table class="gh-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>O‘yinchi</th>
+                  <th>Ball</th>
+                  <th>To‘g‘ri</th>
+                  <th>Aniqlik</th>
+                  <th>Jami vaqt</th>
+                  <th>O‘rtacha vaqt</th>
+                </tr>
+              </thead>
+              <tbody id="gh-players-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="gh-table-sec">
+          <h3 class="gh-sec-label">Har bir savol bo‘yicha javob va sarflangan vaqt</h3>
+          <div class="gh-table-wrap" id="gh-matrix-wrap">
+            <table class="gh-table gh-matrix-table">
+              <thead id="gh-matrix-head"></thead>
+              <tbody id="gh-matrix-body"></tbody>
+            </table>
+          </div>
+          <ul class="gh-qlegend" id="gh-qlegend"></ul>
+        </section>
+      </div>
+
+      <div class="gh-modal-foot">
+        <a class="gh-btn gh-btn-outline" id="gh-modal-report-link" href="#"><%- icon('arrowRight', 15) %> To‘liq Cast hisoboti</a>
+        <button type="button" class="gh-btn gh-btn-primary" id="gh-modal-done">Yopish</button>
+      </div>
+    </div>
+  </div>
+
+  <script id="gh-boot" type="application/json"><%- JSON.stringify({ initialGameId: initialGameId || '' }).replace(/</g, '\\u003c') %></script>
+  <script src="/js/icon-kit.js"></script>
+  <script src="/js/games-history.js"></script>
+</body>
+</html>

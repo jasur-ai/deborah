@@ -124,7 +124,7 @@ export const PRESET_REGISTRY = {
         topN: 5,
         frequency: CAST_LB_FREQUENCY.EVERY_QUESTION,
         anonymizeLowRanks: true,
-        showExactScore: false,
+        showExactScore: true,
       },
       feedback: {
         correctness: 'after_question',
@@ -674,9 +674,9 @@ export function resolvePreset(presetId, overrides = {}) {
 
   // C4-02 (item 4): hybrid'da speed bonus default 0 — remote va in-room
   // participantlar o'rtasida adolatsizlik bo'lmasligi uchun (network kechikishi
-  // speed ballga ta'sir qilmaydi). Teacher override qilsa — warning path'da
-  // HYBRID_SPEED_WARNING ko'rsatiladi (item 5).
-  if (merged.participation?.delivery === 'hybrid' && merged.scoring?.speedBonusMax) {
+  // speed ballga ta'sir qilmaydi). Explicit speedBonusMax yuborilsa saqlanadi.
+  const explicitSpeedBonus = overrides && overrides.scoring && typeof overrides.scoring.speedBonusMax === 'number';
+  if (merged.participation?.delivery === 'hybrid' && merged.scoring?.speedBonusMax && !explicitSpeedBonus) {
     merged.scoring.speedBonusMax = 0;
   }
 

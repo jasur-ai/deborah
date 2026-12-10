@@ -731,6 +731,28 @@
         stopTimerUI();
         $('dir-timer-val').textContent = '—';
         break;
+      case 'cast:roundSummary': {
+        const correct = new Set(Array.isArray(data.correctOptionIds) ? data.correctOptionIds : []);
+        const dist = Array.isArray(data.distribution) ? data.distribution : [];
+        const total = Math.max(1, Number(data.totalAnswered) || 0);
+        const byOpt = new Map(dist.map((d) => [d.optionId, d]));
+        document.querySelectorAll('#dir-q-options .opt').forEach((row) => {
+          const optId = row.dataset.id;
+          const isOk = optId && correct.has(optId);
+          row.classList.toggle('ok', Boolean(isOk));
+          row.classList.toggle('dim', correct.size > 0 && !isOk);
+          const item = byOpt.get(optId);
+          const cnt = item ? Number(item.count || 0) : 0;
+          const pct = item && typeof item.pct === 'number'
+            ? item.pct
+            : Math.round((cnt / total) * 100);
+          const pctEl = row.querySelector('.pct');
+          if (pctEl) pctEl.textContent = `${cnt} · ${pct}%${isOk ? ' ✓' : ''}`;
+          const barEl = row.querySelector('.track i');
+          if (barEl) barEl.style.width = `${Math.max(isOk ? 8 : 0, pct)}%`;
+        });
+        break;
+      }
       case 'cast:questionRevealed': {
         phase = 'REVEAL';
         renderReveal(data);
@@ -785,17 +807,28 @@
         break;
       case 'cast:sessionEnded':
         phase = 'ENDED';
+        document.body.classList.add('is-ended');
         stopTimerUI();
-        announce('Sessiya tugadi', true);
-        $('dir-q-meta').textContent = 'Sessiya tugatildi';
-        $('dir-q-text').textContent = 'Barcha ishtirokchilarga yakun yuborildi.';
-        showEndedOverlay(null);
+        announce('Sessiya tugadi — Shoxsupa ochildi', true);
+        if ($('dir-lobby')) $('dir-lobby').hidden = true;
+        if ($('dir-question')) $('dir-question').hidden = true;
+        if ($('btn-close-pill')) $('btn-close-pill').hidden = true;
+        renderDirectorShoxsupa(lastFinalPodiumData);
+        fetchFullResultsData();
         updateControls();
         break;
-      // 12/2026: yakuniy shohsupa — caster ekranida ham natijalar ko'rinadi
+      // 12/2026: yakuniy shohsupa — caster ekranida ham shohsupa doimiy qoladi
       case 'cast:podiumShow': {
         if (!data || !data.final) break;
-        showEndedOverlay(data.topN);
+        lastFinalPodiumData = data;
+        phase = 'ENDED';
+        document.body.classList.add('is-ended');
+        if ($('dir-lobby')) $('dir-lobby').hidden = true;
+        if ($('dir-question')) $('dir-question').hidden = true;
+        if ($('btn-close-pill')) $('btn-close-pill').hidden = true;
+        renderDirectorShoxsupa(data);
+        fetchFullResultsData();
+        updateControls();
         break;
       }
       // C5-11 AI Co-host shadow (recommendation card)
@@ -1701,9 +1734,41 @@
     try { await send('cast:lockLobby', { locked: true }); announce('Lobbi qulflandi'); } catch (e) { showCmdError(e); }
   });
 
-  // 12/2026: yakuniy natijalar oynasini yopish
+  // 12/2026: yakuniy natijalar oynasini yopish + Shoxsupa "Natijalar" modali
   const endedCloseBtn = $('dir-ended-close');
   if (endedCloseBtn) endedCloseBtn.addEventListener('click', () => { $('dir-ended').hidden = true; });
+
+  const endTopBtn = $('btn-end-top');
+  if (endTopBtn) endTopBtn.addEventListener('click', () => { $('end-modal').hidden = false; });
+
+  const shoxResultsBtn = $('btn-shoxsupa-results');
+  const resModal = $('dir-results-modal');
+  const resModalClose = $('dir-res-modal-close');
+  async function openDirectorResultsModal() {
+    if (!resModal) return;
+    resModal.hidden = false;
+    if (!cachedFullGameData) await fetchFullResultsData();
+    else renderResultsModalContent(cachedFullGameData);
+  }
+  if (shoxResultsBtn) shoxResultsBtn.addEventListener('click', openDirectorResultsModal);
+  if (resModalClose && resModal) {
+    resModalClose.addEventListener('click', () => { resModal.hidden = true; });
+    resModal.addEventListener('click', (e) => { if (e.target === resModal) resModal.hidden = true; });
+  }
+  document.querySelectorAll('.dir-res-tab').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const targetTab = tabBtn.dataset.resTab;
+      document.querySelectorAll('.dir-res-tab').forEach((b) => {
+        const active = b.dataset.resTab === targetTab;
+        b.classList.toggle('cast-btn-primary', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      const bBoard = $('dir-res-body-board');
+      const bMatrix = $('dir-res-body-matrix');
+      if (bBoard) bBoard.hidden = targetTab !== 'board';
+      if (bMatrix) bMatrix.hidden = targetTab !== 'matrix';
+    });
+  });
 
   // End session — two-step confirmation
   $('btn-end-session').addEventListener('click', () => { $('end-modal').hidden = false; });
@@ -2308,25 +2373,167 @@
       box.appendChild(row);
     });
   }
-  // 12/2026: yakuniy natijalar oynasi (caster) — Top-N yoki faqat "tugadi"
-  function showEndedOverlay(topN) {
-    const ov = $('dir-ended');
-    if (!ov) return;
-    const rows = $('dir-ended-rows');
-    if (rows) {
-      rows.textContent = '';
-      const entries = (topN && Array.isArray(topN.entries)) ? topN.entries : [];
-      rows.hidden = entries.length === 0;
-      entries.forEach((e) => {
+  // 12/2026: yakuniy natijalar oynasi va Shoxsupa + Batafsil Natijalar modali
+  let lastFinalPodiumData = null;
+  let cachedFullGameData = null;
+
+  function renderDirectorShoxsupa(podiumPayload) {
+    const shox = $('dir-shoxsupa');
+    if (!shox) return;
+    if ($('dir-lobby')) $('dir-lobby').hidden = true;
+    if ($('dir-question')) $('dir-question').hidden = true;
+    if ($('dir-ended')) $('dir-ended').hidden = true;
+    shox.hidden = false;
+
+    const topN = podiumPayload && podiumPayload.topN;
+    const bonusList = (podiumPayload && Array.isArray(podiumPayload.podiumBonuses)) ? podiumPayload.podiumBonuses : [];
+    const entries = cachedFullGameData && Array.isArray(cachedFullGameData.players) && cachedFullGameData.players.length
+      ? cachedFullGameData.players.map((p) => ({
+          rank: p.rank,
+          displayAlias: p.displayAlias,
+          scoreDisplay: `${p.score} ball`,
+          correctCount: p.correctCount,
+          totalQuestions: cachedFullGameData.questionCount,
+          totalTimeMs: p.totalTimeMs,
+          bonusPoints: p.bonusPoints || 0,
+        }))
+      : ((topN && Array.isArray(topN.entries)) ? topN.entries : []);
+
+    const subEl = $('dir-shox-sub');
+    if (subEl) {
+      subEl.textContent = entries.length
+        ? `${entries.length} ta ishtirokchi · Natijalar tarixda saqlandi`
+        : 'O‘yin yakunlandi. Ishtirokchi ballari qayd etilmadi.';
+    }
+
+    const pedWrap = $('dir-podium-pedestals');
+    const restWrap = $('dir-podium-rest');
+    if (pedWrap) pedWrap.innerHTML = '';
+    if (restWrap) { restWrap.innerHTML = ''; restWrap.hidden = true; }
+
+    if (pedWrap && entries.length) {
+      const top3 = entries.slice(0, 3);
+      const order = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3;
+      order.forEach((e) => {
+        if (!e) return;
+        const r = Number(e.rank) || 1;
+        const col = document.createElement('div');
+        col.className = 'dir-pedestal r' + Math.min(3, r);
+        const bonMatch = bonusList.find((b) => b && (Number(b.rank) === r || b.displayAlias === e.displayAlias));
+        const bonusVal = Number(e.bonusPoints || (bonMatch && bonMatch.bonusPoints) || 0);
+        const metaTxt = typeof e.correctCount === 'number'
+          ? `${e.correctCount}/${e.totalQuestions || 0} to'g'ri · ${(Number(e.totalTimeMs || 0) / 1000).toFixed(1)}s`
+          : '';
+        col.innerHTML =
+          `<div class="dir-ped-rank">${escapeHtml(String(r))}</div>` +
+          `<div class="dir-ped-name">${escapeHtml(String(e.displayAlias || '—').slice(0, 24))}</div>` +
+          `<div class="dir-ped-score">${escapeHtml(String(e.scoreDisplay || '—'))}</div>` +
+          (metaTxt ? `<div class="dir-ped-meta">${escapeHtml(metaTxt)}</div>` : '') +
+          (bonusVal > 0 ? `<div class="dir-ped-bonus">+${bonusVal} bonus</div>` : '') +
+          `<div class="dir-ped-step">${escapeHtml(String(r))}-o‘rin</div>`;
+        pedWrap.appendChild(col);
+      });
+    } else if (pedWrap) {
+      pedWrap.innerHTML = '<div class="dir-shox-empty">Hali ball to‘plagan ishtirokchilar yo‘q</div>';
+    }
+
+    const rest = entries.slice(3, 10);
+    if (restWrap && rest.length) {
+      restWrap.hidden = false;
+      rest.forEach((e) => {
         const li = document.createElement('li');
-        li.className = 'dir-ended-row';
-        li.innerHTML = '<span class="dir-ended-rank">' + escapeHtml(String(e.rank)) + '</span>' +
-          '<span class="dir-ended-name">' + escapeHtml(String(e.displayAlias || '—').slice(0, 28)) + '</span>' +
-          '<span class="dir-ended-score">' + escapeHtml(String(e.scoreDisplay || '')) + '</span>';
-        rows.appendChild(li);
+        li.className = 'dir-rest-row';
+        li.innerHTML =
+          `<span class="dir-rest-rank">${escapeHtml(String(e.rank))}</span>` +
+          `<span class="dir-rest-name">${escapeHtml(String(e.displayAlias || '—'))}</span>` +
+          `<span class="dir-rest-score">${escapeHtml(String(e.scoreDisplay || ''))}</span>`;
+        restWrap.appendChild(li);
       });
     }
-    ov.hidden = false;
+  }
+
+  function renderResultsModalContent(game) {
+    const boardEl = $('dir-res-body-board');
+    const matrixEl = $('dir-res-body-matrix');
+    if (!boardEl || !matrixEl) return;
+    if (!game || !Array.isArray(game.players) || !game.players.length) {
+      boardEl.innerHTML = '<div class="dir-res-empty">Natijalar hali tayyor emas yoki hech kim javob bermagan.</div>';
+      matrixEl.innerHTML = '<div class="dir-res-empty">Savol ma’lumotlari yo‘q.</div>';
+      return;
+    }
+    const qTotal = game.questionCount || (Array.isArray(game.questions) ? game.questions.length : 0);
+    const boardRows = game.players.map((p) => {
+      const acc = qTotal > 0 ? Math.round((p.correctCount / qTotal) * 100) : 0;
+      const totSec = (Number(p.totalTimeMs || 0) / 1000).toFixed(1);
+      const avgSec = (Number(p.avgTimeMs || 0) / 1000).toFixed(1);
+      return `<tr>
+        <td><b>${escapeHtml(String(p.rank))}</b></td>
+        <td>${escapeHtml(p.displayAlias || '—')}</td>
+        <td><b>${escapeHtml(String(p.score))}</b></td>
+        <td>${p.correctCount}/${qTotal} (${acc}%)</td>
+        <td>${totSec}s (o‘rt. ${avgSec}s)</td>
+      </tr>`;
+    }).join('');
+    boardEl.innerHTML =
+      `<div class="dir-res-table-wrap"><table class="dir-res-table">` +
+      `<thead><tr><th>#</th><th>O‘yinchi</th><th>Ball</th><th>Aniqlik</th><th>Sarflangan vaqt</th></tr></thead>` +
+      `<tbody>${boardRows}</tbody></table></div>`;
+
+    const questions = Array.isArray(game.questions) ? game.questions : [];
+    if (!questions.length) {
+      matrixEl.innerHTML = '<div class="dir-res-empty">Savollar ro‘yxati topilmadi.</div>';
+      return;
+    }
+    const qHeaders = questions.map((q, idx) =>
+      `<th title="${escapeHtml(q.text || '')}">S${idx + 1}</th>`
+    ).join('');
+    const matrixRows = game.players.map((p) => {
+      const cells = questions.map((q) => {
+        const ans = Array.isArray(p.answers) ? p.answers.find((a) => a.questionId === q.id) : null;
+        if (!ans || !ans.answered) return `<td class="mx-cell mx-miss">—</td>`;
+        const cls = ans.isCorrect ? 'mx-ok' : 'mx-bad';
+        const sec = ans.timeMs !== null && ans.timeMs !== undefined ? (Number(ans.timeMs) / 1000).toFixed(1) + 's' : '—';
+        const mark = ans.isCorrect ? '✓' : '✕';
+        const pts = Number(ans.points) || 0;
+        const optTxt = (ans.selectedLetters || []).join(', ') || '—';
+        return `<td class="mx-cell ${cls}" title="${escapeHtml(optTxt)} · +${pts} ball">` +
+          `<span class="mx-mark">${mark} ${escapeHtml(optTxt)}</span>` +
+          `<span class="mx-time">${sec} · +${pts}</span>` +
+          `</td>`;
+      }).join('');
+      return `<tr><td><b>${escapeHtml(String(p.rank))}</b> ${escapeHtml(p.displayAlias || '—')}</td><td><b>${p.score}</b></td>${cells}</tr>`;
+    }).join('');
+    const legend = questions.map((q, idx) =>
+      `<li><b>S${idx + 1}:</b> ${escapeHtml((q.text || '').slice(0, 90))}</li>`
+    ).join('');
+    matrixEl.innerHTML =
+      `<div class="dir-res-table-wrap"><table class="dir-res-table dir-res-matrix">` +
+      `<thead><tr><th>O‘yinchi</th><th>Ball</th>${qHeaders}</tr></thead>` +
+      `<tbody>${matrixRows}</tbody></table></div>` +
+      `<ul class="dir-res-qlegend">${legend}</ul>`;
+  }
+
+  async function fetchFullResultsData() {
+    if (!BOOT || !BOOT.sessionId) return null;
+    try {
+      const res = await fetch(`/api/cast/sessions/${encodeURIComponent(BOOT.sessionId)}/full-results`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return null;
+      const body = await res.json();
+      if (body && body.ok && body.game) {
+        cachedFullGameData = body.game;
+        renderDirectorShoxsupa(lastFinalPodiumData);
+        renderResultsModalContent(cachedFullGameData);
+        return cachedFullGameData;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function showEndedOverlay(topN) {
+    if (topN) lastFinalPodiumData = { ...(lastFinalPodiumData || {}), final: true, topN };
+    renderDirectorShoxsupa(lastFinalPodiumData || { final: true, topN });
   }
 
   function renderTeamLeaderboard(data) {
@@ -2504,6 +2711,16 @@
       if (res.state) {
         phase = res.state.phase || phase;
         revision = res.revision;
+      }
+      if (phase === 'ENDED') {
+        document.body.classList.add('is-ended');
+        if (res.topN) lastFinalPodiumData = { final: true, topN: res.topN };
+        renderDirectorShoxsupa(lastFinalPodiumData);
+        fetchFullResultsData();
+      } else if (phase !== 'LOBBY_OPEN' && res.question) {
+        if ($('dir-lobby')) $('dir-lobby').hidden = true;
+        if ($('dir-question')) $('dir-question').hidden = false;
+        renderQuestion(res.question);
       }
       updateControls();
     }).catch(() => {});

@@ -1,0 +1,521 @@
+/* Deborah — "O'yinlar" (Cast tarixi, shoxsupa va batafsil natijalar) */
+.gh-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.gh-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.gh-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--deborah-semantic-color-action-primary, #c9a565);
+  margin-bottom: 4px;
+}
+
+.gh-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 800;
+  color: var(--deborah-semantic-color-text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gh-subtitle {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--deborah-semantic-color-text-secondary);
+  font-weight: 500;
+}
+
+.gh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.gh-btn-sm {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.84rem;
+}
+
+.gh-btn-primary {
+  background: var(--deborah-semantic-color-action-primary, #c9a565);
+  color: var(--deborah-semantic-color-action-on-action, #1a1305);
+}
+
+.gh-btn-primary:hover {
+  background: var(--deborah-semantic-color-action-primary-hover, #d8b572);
+  transform: translateY(-1px);
+}
+
+.gh-btn-outline {
+  background: var(--deborah-semantic-color-surface-nested);
+  border-color: var(--deborah-semantic-color-border-default);
+  color: var(--deborah-semantic-color-text-primary);
+}
+
+.gh-btn-outline:hover {
+  border-color: var(--deborah-semantic-color-action-primary, #c9a565);
+}
+
+.gh-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gh-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 1px solid var(--deborah-semantic-color-border-default);
+  background: var(--deborah-semantic-color-surface-raised);
+  color: var(--deborah-semantic-color-text-secondary);
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.gh-filter-pill.is-active {
+  background: var(--deborah-semantic-color-action-primary-soft, rgba(201, 165, 101, 0.16));
+  border-color: var(--deborah-semantic-color-action-primary, #c9a565);
+  color: var(--deborah-semantic-color-text-primary);
+}
+
+.gh-pill-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  background: var(--deborah-semantic-color-surface-nested);
+  color: var(--deborah-semantic-color-text-primary);
+}
+
+.gh-empty {
+  padding: 40px 24px;
+  border-radius: 18px;
+  border: 1px dashed var(--deborah-semantic-color-border-strong);
+  background: var(--deborah-semantic-color-surface-raised);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.gh-empty-ico {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--deborah-semantic-color-action-primary-soft, rgba(201, 165, 101, 0.14));
+  color: var(--deborah-semantic-color-action-primary, #c9a565);
+}
+
+.gh-empty h2 {
+  margin: 4px 0 0;
+  font-size: 1.18rem;
+  color: var(--deborah-semantic-color-text-primary);
+}
+
+.gh-empty p {
+  margin: 0 0 8px;
+  max-width: 500px;
+  font-size: 0.9rem;
+  color: var(--deborah-semantic-color-text-secondary);
+}
+
+.gh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.gh-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--deborah-semantic-color-border-subtle);
+  background: var(--deborah-semantic-color-surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+
+.gh-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gh-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gh-status {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.gh-status.is-active {
+  background: rgba(102, 168, 79, 0.16);
+  color: var(--deborah-semantic-color-status-success, #4e8f38);
+  border: 1px solid rgba(102, 168, 79, 0.35);
+}
+
+.gh-status.is-archived {
+  background: var(--deborah-semantic-color-action-primary-soft, rgba(201, 165, 101, 0.14));
+  color: var(--deborah-semantic-color-action-primary, #b88b3d);
+  border: 1px solid var(--deborah-semantic-color-border-default);
+}
+
+.gh-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--deborah-semantic-color-text-muted);
+}
+
+.gh-date {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--deborah-semantic-color-text-muted);
+}
+
+.gh-card-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--deborah-semantic-color-text-primary);
+}
+
+.gh-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--deborah-semantic-color-text-secondary);
+}
+
+.gh-card-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gh-mini-podium {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gh-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--deborah-semantic-color-surface-nested);
+  border: 1px solid var(--deborah-semantic-color-border-subtle);
+  font-size: 0.85rem;
+}
+
+.gh-mini-rank {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #2c1808;
+  flex-shrink: 0;
+}
+
+.gh-mini-row.r1 .gh-mini-rank { background: #d9b15f; }
+.gh-mini-row.r2 .gh-mini-rank { background: #c5baa4; }
+.gh-mini-row.r3 .gh-mini-rank { background: #c5855c; }
+
+.gh-mini-name {
+  flex: 1;
+  font-weight: 700;
+  color: var(--deborah-semantic-color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-mini-score {
+  font-weight: 800;
+  color: var(--deborah-semantic-color-action-primary, #c9a565);
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-no-players {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--deborah-semantic-color-surface-nested);
+  font-size: 0.82rem;
+  color: var(--deborah-semantic-color-text-muted);
+  text-align: center;
+}
+
+.gh-card-actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Modal */
+.gh-modal[hidden] { display: none !important; }
+.gh-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: var(--deborah-semantic-color-surface-scrim, rgba(12, 8, 4, 0.72));
+  backdrop-filter: blur(5px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.gh-modal-box {
+  width: 100%;
+  max-width: 980px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 18px;
+  background: var(--deborah-semantic-color-surface-raised);
+  border: 1px solid var(--deborah-semantic-color-border-strong);
+  box-shadow: var(--shadow-xl);
+}
+
+.gh-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gh-modal-head h2 {
+  margin: 2px 0 0;
+  font-size: 1.32rem;
+  color: var(--deborah-semantic-color-text-primary);
+}
+
+.gh-modal-sub {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--deborah-semantic-color-text-muted);
+}
+
+.gh-close-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--deborah-semantic-color-border-default);
+  background: var(--deborah-semantic-color-surface-nested);
+  color: var(--deborah-semantic-color-text-primary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.gh-modal-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-right: 4px;
+}
+
+.gh-sec-label {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--deborah-semantic-color-text-secondary);
+}
+
+.gh-podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 8px 0;
+}
+
+.gh-ped {
+  flex: 1 1 0;
+  max-width: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.gh-ped-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 1.2rem;
+  color: #2c1808;
+}
+
+.gh-ped.r1 .gh-ped-badge { background: linear-gradient(145deg, #f0d08a, #b88435); transform: scale(1.1); }
+.gh-ped.r2 .gh-ped-badge { background: linear-gradient(145deg, #dcd2bf, #9a8d75); }
+.gh-ped.r3 .gh-ped-badge { background: linear-gradient(145deg, #d89b72, #8f502e); }
+
+.gh-ped-name {
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--deborah-semantic-color-text-primary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-ped-score {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--deborah-semantic-color-action-primary, #c9a565);
+}
+
+.gh-ped-meta {
+  font-size: 0.76rem;
+  color: var(--deborah-semantic-color-text-muted);
+}
+
+.gh-ped-block {
+  width: 100%;
+  border-radius: 12px 12px 4px 4px;
+  border: 1px solid var(--deborah-semantic-color-border-default);
+  border-bottom: none;
+  background: linear-gradient(180deg, rgba(201, 165, 101, 0.24), rgba(201, 165, 101, 0.06));
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--deborah-semantic-color-text-secondary);
+}
+
+.gh-ped.r1 .gh-ped-block { height: 94px; border-color: var(--deborah-semantic-color-action-primary, #c9a565); }
+.gh-ped.r2 .gh-ped-block { height: 68px; }
+.gh-ped.r3 .gh-ped-block { height: 50px; }
+
+.gh-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--deborah-semantic-color-border-subtle);
+  border-radius: 12px;
+}
+
+.gh-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.gh-table th,
+.gh-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--deborah-semantic-color-border-subtle);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.gh-table th {
+  background: var(--deborah-semantic-color-surface-nested);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--deborah-semantic-color-text-secondary);
+}
+
+.gh-mx-ok { color: var(--deborah-semantic-color-status-success, #4e8f38); font-weight: 700; }
+.gh-mx-bad { color: var(--deborah-semantic-color-status-danger, #c05b44); font-weight: 700; }
+.gh-mx-miss { color: var(--deborah-semantic-color-text-muted); }
+
+.gh-mx-sub {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.gh-qlegend {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--deborah-semantic-color-surface-nested);
+  font-size: 0.82rem;
+  color: var(--deborah-semantic-color-text-secondary);
+  display: grid;
+  gap: 4px;
+}
+
+.gh-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--deborah-semantic-color-border-subtle);
+}
+
+@media (max-width: 640px) {
+  .gh-podium { gap: 8px; }
+  .gh-modal-box { padding: 16px; }
+}

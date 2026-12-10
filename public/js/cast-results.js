@@ -14,6 +14,7 @@
   const EXPORT_URL = `/api/cast/sessions/${SID}/results/export`;
   const AI_DRAFT_URL = `/api/cast/sessions/${SID}/results/ai-draft`;
 const LEADERBOARD_URL = `/api/cast/sessions/${SID}/results/leaderboard`;
+  const FULL_RESULTS_URL = `/api/cast/sessions/${SID}/full-results`;
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => {
@@ -279,9 +280,68 @@ const LEADERBOARD_URL = `/api/cast/sessions/${SID}/results/leaderboard`;
     }
   }
 
+  async function loadFullQuestionMatrix() {
+    const box = $('res-qmatrix-body');
+    try {
+      const r = await fetch(FULL_RESULTS_URL, { credentials: 'same-origin' });
+      const data = await r.json();
+      if (!data.ok || !data.game) {
+        if (box) box.innerHTML = '<p class="res-muted">Batafsil javoblar hali mavjud emas.</p>';
+        return;
+      }
+      const game = data.game;
+      const players = Array.isArray(game.players) ? game.players : [];
+      const questions = Array.isArray(game.questions) ? game.questions : [];
+
+      const lbTbody = document.getElementById('res-leaderboard-rows');
+      if (lbTbody && (!report || lbTbody.textContent.includes('Yuklanmoqda')) && players.length) {
+        lbTbody.innerHTML = players.map((p) => {
+          const acc = p.accuracyPercent ?? 0;
+          const level = acc >= 80 ? 'yuqori' : acc >= 50 ? 'orta' : 'past';
+          return `<tr>
+            <td>${p.rank}</td>
+            <td>${esc(p.displayAlias || p.participantId)}</td>
+            <td class="res-num">${p.score ?? 0}</td>
+            <td>${fmtPctInt(acc)}</td>
+            <td>${scoreLevelLabel(level)}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      if (!box) return;
+      if (!players.length || !questions.length) {
+        box.innerHTML = '<p class="res-muted">Savollar yoki javoblar qayd etilmagan.</p>';
+        return;
+      }
+      const headers = questions.map((q, idx) => `<th title="${esc(q.text || '')}">S${idx + 1}</th>`).join('');
+      const bodyRows = players.map((p) => {
+        const avgSec = p.avgTimeMs !== null && p.avgTimeMs !== undefined ? `${(Number(p.avgTimeMs) / 1000).toFixed(1)}s` : '—';
+        const cells = questions.map((q) => {
+          const ans = Array.isArray(p.answers) ? p.answers.find((a) => a.questionId === q.id) : null;
+          if (!ans || !ans.answered) return '<td>—</td>';
+          const sec = ans.timeMs !== null && ans.timeMs !== undefined ? `${(Number(ans.timeMs) / 1000).toFixed(1)}s` : '—';
+          const mark = ans.isCorrect ? '✓' : '✕';
+          const optTxt = (ans.selectedLetters || []).join(', ') || '—';
+          const pts = Number(ans.points) || 0;
+          const cls = ans.isCorrect ? 'res-pos' : 'res-neg';
+          return `<td class="${cls}">${mark} ${esc(optTxt)} · ${sec} (+${pts})</td>`;
+        }).join('');
+        return `<tr><td>${p.rank}</td><td>${esc(p.displayAlias || p.participantId)}</td><td class="res-num">${p.score ?? 0}</td><td>${avgSec}</td>${cells}</tr>`;
+      }).join('');
+      const legend = questions.map((q, idx) => `<li><b>S${idx + 1}:</b> ${esc(q.text || '')}</li>`).join('');
+      box.innerHTML =
+        `<div class="res-matrix-scroll"><table class="res-table">` +
+        `<thead><tr><th>#</th><th>Ishtirokchi</th><th>Jami ball</th><th>O'rt. vaqt</th>${headers}</tr></thead>` +
+        `<tbody>${bodyRows}</tbody></table></div>` +
+        `<ul class="res-list">${legend}</ul>`;
+    } catch (_) {
+      if (box) box.innerHTML = '<p class="res-muted">Yuklab bo\'lmadi.</p>';
+    }
+  }
+
   function bind() {
     const refresh = $('btn-refresh');
-    if (refresh) refresh.addEventListener('click', loadReport);
+    if (refresh) refresh.addEventListener('click', () => { loadReport(); loadFullQuestionMatrix(); });
 
     const csv = $('btn-export-csv');
     if (csv) csv.addEventListener('click', () => { window.location.href = `${EXPORT_URL}?format=csv`; });
@@ -319,5 +379,6 @@ const LEADERBOARD_URL = `/api/cast/sessions/${SID}/results/leaderboard`;
   document.addEventListener('DOMContentLoaded', () => {
     bind();
     loadReport();
+    loadFullQuestionMatrix();
   });
 })();

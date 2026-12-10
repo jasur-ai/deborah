@@ -89,6 +89,8 @@ import opendataRoutes from './routes/opendata.js';
 import castRoutes from './routes/cast.js';
 import midtermRoutes from './routes/midterm.js'; // Oraliq nazorat (geofence + guruh ro'yxati)
 import examBankRoutes from './routes/exam-banks.js'; // Talaba-only Subtestlar + Mock yakuniy (/user/yakuniy)
+import gamesHistoryRoutes from './routes/games-history.js'; // O'yinlar tarixi (1 oy faol → 1 yil arxiv → o'chirish)
+import { sweepCastGameHistory } from './services/cast/game-history.js';
 import feedbackRoutes from './routes/feedback.js'; // Yakuniy fikr-mulohaza (30 kun → arxiv → 1 yil)
 import devRoutes from './routes/dev.js';
 import academicRoutes from './routes/academic.js';
@@ -514,6 +516,7 @@ app.get('/health', (req, res) => {
   app.use('/', examBankRoutes);
   app.use('/', studentSetupRoutes);
   app.use('/', feedbackRoutes);
+  app.use('/', gamesHistoryRoutes);
   app.use('/user', userRoutes);
   // 09/2026: Taqdimotlar (Presentations) — user-scoped; /user/presentations
   // sahifalari + /user/api/presentations API (requireAuth o'zida).
@@ -747,5 +750,11 @@ if (isMainModule) {
         if (p && p.provisioned) log.info({ event: 'students:provision', ...p }, 'Talabalarga avto login-parol biriktirildi');
       })
       .catch(() => { /* fail-soft — server ishga tushishiga xalal bermaydi */ });
+
+    // O'yinlar tarixi retention sweep: 1 oy faol -> 1 yil arxiv -> auto-delete
+    sweepCastGameHistory().catch(() => {});
+    setInterval(() => {
+      sweepCastGameHistory().catch(() => {});
+    }, 6 * 60 * 60 * 1000).unref();
   });
 }

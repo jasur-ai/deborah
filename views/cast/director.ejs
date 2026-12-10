@@ -42,6 +42,7 @@
       <span class="dir-health" id="dir-health">Ulanish…</span>
       <a class="dir-status-chip" id="dir-projector-status" href="<%= '/cast/' + boot.sessionId + '/projector' %>" target="_blank" rel="noopener"><%- icon('monitor', 13) %> <span>Proyektor</span></a>
       <span class="dir-status-chip" id="dir-role-chip" data-role="<%= boot.actor.role %>"><%- icon('shieldCheck', 13) %> <span><%= boot.actor.role === 'owner' ? 'Owner' : boot.actor.role === 'co_host' ? 'Co-host' : 'Moderator' %></span></span>
+      <button type="button" class="cast-btn cast-btn-outline dir-end-top" id="btn-end-top"><%- icon('flag', 14) %> Tugatish</button>
       <!-- C5-01: sessiya tugagach natijalar sahifasi -->
       <a class="cast-btn cast-btn-outline" id="btn-results" href="<%= '/cast/' + boot.sessionId + '/results' %>"><%- icon('barChart', 16) %> Natijalar</a>
       <!-- C5-02: event replay + reflection (overflow menu'da) -->
@@ -100,6 +101,21 @@
           <div class="sc-foot"><span>cast</span><span>o‘qituvchi</span></div>
         </section>
       </div>
+
+      <!-- Yakuniy Shoxsupa (Podium) — o'yin tugaganda shu ekranda qoladi -->
+      <section id="dir-shoxsupa" class="dir-shoxsupa" aria-label="Yakuniy shoxsupa" hidden>
+        <div class="dir-shox-head">
+          <span class="dir-shox-kicker">Yakuniy natijalar</span>
+          <h2 class="dir-shox-title">Shoxsupa</h2>
+          <p class="dir-shox-sub" id="dir-shox-sub">O‘yin yakunlandi. Natijalar o‘yinlar tarixida saqlandi.</p>
+        </div>
+        <div class="dir-podium-pedestals" id="dir-podium-pedestals"></div>
+        <ol class="dir-podium-rest" id="dir-podium-rest" hidden></ol>
+        <div class="dir-shox-actions">
+          <button type="button" class="cast-btn cast-btn-primary cast-btn-lg" id="btn-shoxsupa-results"><%- icon('barChart', 16) %> Natijalar</button>
+          <a class="cast-btn cast-btn-outline" id="btn-shoxsupa-games" href="/user/games"><%- icon('award', 16) %> O‘yinlar</a>
+        </div>
+      </section>
 
       <!-- S29.03: teacher evidence + private panels (5 cols) -->
       <aside class="dir-pane" id="dir-pane" aria-label="O'qituvchi dalillari">
@@ -421,7 +437,7 @@
     </div>
   </div>
 
-  <!-- 12/2026: sessiya yakunlandi — caster ekranida "O‘yin tugadi" + yakuniy natijalar -->
+  <!-- 12/2026: sessiya yakunlandi — fallback overlay -->
   <div class="dir-ended" id="dir-ended" hidden role="dialog" aria-modal="true" aria-labelledby="dir-ended-title">
     <div class="dir-ended-card cast-surface">
       <div class="dir-ended-kicker">Sessiya yakunlandi</div>
@@ -429,6 +445,29 @@
       <ol class="dir-ended-rows" id="dir-ended-rows"></ol>
       <div class="dir-ended-note" id="dir-ended-note">Natijalar saqlandi.</div>
       <button type="button" class="cast-btn" id="dir-ended-close">Yopish</button>
+    </div>
+  </div>
+
+  <!-- Batafsil Natijalar modali (Shoxsupa'dagi "Natijalar" tugmasidan ochiladi) -->
+  <div class="dir-results-modal" id="dir-results-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dir-res-modal-title">
+    <div class="dir-results-box cast-surface">
+      <div class="dir-res-head">
+        <div>
+          <span class="dir-shox-kicker">To‘liq hisobot</span>
+          <h3 id="dir-res-modal-title">Barcha o‘yinchilar natijalari</h3>
+        </div>
+        <button type="button" class="cast-btn" id="dir-res-modal-close" aria-label="Yopish"><%- icon('x', 16) %></button>
+      </div>
+      <div class="dir-res-tabs" role="tablist">
+        <button type="button" class="cast-btn cast-btn-primary dir-res-tab" data-res-tab="board" aria-selected="true">Umumiy reyting</button>
+        <button type="button" class="cast-btn dir-res-tab" data-res-tab="matrix" aria-selected="false">Savollar va vaqt</button>
+      </div>
+      <div class="dir-res-body" id="dir-res-body-board"></div>
+      <div class="dir-res-body" id="dir-res-body-matrix" hidden></div>
+      <div class="dir-res-foot">
+        <a class="cast-btn cast-btn-outline" href="<%= '/cast/' + boot.sessionId + '/results' %>"><%- icon('arrowRight', 14) %> Natijalar sahifasi</a>
+        <a class="cast-btn cast-btn-outline" href="/user/games"><%- icon('award', 14) %> O‘yinlar tarixi</a>
+      </div>
     </div>
   </div>
 

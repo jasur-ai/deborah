@@ -251,6 +251,14 @@
         </span>
       </div>
 
+      <a class="ov-card" href="/user/games">
+        <span class="ov-card-ic"><%- icon('award', 18) %></span>
+        <span class="ov-card-body">
+          <span class="ov-num"><%= typeof gamesCount !== 'undefined' ? gamesCount : 0 %></span>
+          <span class="ov-lbl">O‘yinlar</span>
+        </span>
+      </a>
+
       <% /* 12/2026 (sodda rejim): Taqdimotlar muzlatilgan — karta umuman render qilinmaydi */ %>
       <% if (!(typeof simpleMode === 'undefined' || simpleMode)) { %>
       <details class="ov-card ov-xpand" id="ov-xpand-pres">

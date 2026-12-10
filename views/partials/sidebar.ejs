@@ -90,6 +90,7 @@ const _nT = (k, fb) => {
       <a href="/teacher?tab=students" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('users', 16) %></span><span>Talabalar</span></a>
       <a href="/teacher?tab=tests" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('fileText', 16) %></span><span>Testlarim</span></a>
       <a href="/teacher?tab=cast" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('play', 16) %></span><span>Cast boshqaruv</span></a>
+      <a href="/user/games" class="shell-nav-link<%= _active === 'games' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('award', 16) %></span><span>O‘yinlar</span></a>
       <a href="/user/midterm" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('target', 16) %></span><span>Oraliq nazorat</span></a>
     <% } else if (_role === 'student') { %>
       <% /* 09/2026: Portfolio bo'limi olib tashlandi (foydalanuvchi qarori).
@@ -99,6 +100,7 @@ const _nT = (k, fb) => {
       <a href="/user/yakuniy" class="shell-nav-link<%= _active === 'yakuniy' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('layers', 16) %></span><span>Subtest va Mock</span></a>
       <% /* C4-10: Testlar alohida bo'lim — Taqdimotlar kabi (panel = umumiy ko'rinish) */ %>
       <a href="/user/tests" class="shell-nav-link<%= _active === 'tests' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('fileText', 16) %></span><span><%= _st('myTests', 'Testlar') %></span></a>
+      <a href="/user/games" class="shell-nav-link<%= _active === 'games' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('award', 16) %></span><span>O‘yinlar</span></a>
     <% } else if (_role === 'proctor') { %>
       <div class="shell-nav-sec"><%= _st('roleProctor', 'Proktor') %></div>
       <a href="/proctor" class="shell-nav-link<%= _active === 'monitor' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('monitor', 16) %></span><span><%= _st('liveMonitor', 'Jonli monitoring') %></span></a>

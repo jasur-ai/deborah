@@ -170,6 +170,7 @@
     const row = document.createElement('div');
     // Kirish dashboard'dagi .opt (aynan o'zi); to'g'ri javob — .ok
     row.className = 'opt step' + (isCorrect ? ' ok' : '');
+    if (o && o.id) row.dataset.optionId = o.id;
     row.innerHTML =
       `<span class="k opt-letter" aria-hidden="true">${OPT_LETTERS[i % 6]}</span>` +
       `<span>${escapeHtml(o.text)}</span>` +
@@ -285,10 +286,136 @@
   // C4-09: shohsupa (auto-podium) — so'nggi public Top-N proyeksiya
   let podiumTopN = null;
   let podiumHideTimer = null;
+  let isSessionEnded = false;
   function hidePodium() {
+    if (isSessionEnded) return;
     const ov = $('proj-podium');
+    const st = $('proj-podium-stage');
     if (ov) ov.hidden = true;
+    if (st) { st.hidden = true; st.textContent = ''; }
     if (podiumHideTimer) { clearTimeout(podiumHideTimer); podiumHideTimer = null; }
+  }
+
+  function renderPodiumView(data) {
+    const ov = $('proj-podium');
+    const stage = $('proj-podium-stage');
+    const rows = $('proj-podium-rows');
+    if (!ov || !rows) return;
+    if (podiumHideTimer) { clearTimeout(podiumHideTimer); podiumHideTimer = null; }
+    const isFinal = Boolean(data && data.final) || isSessionEnded;
+    if (isFinal) {
+      isSessionEnded = true;
+      $('proj-lobby').hidden = true;
+      $('proj-question').hidden = true;
+      $('proj-reveal').hidden = true;
+      $('proj-code-chip').hidden = true;
+    }
+    const board = $('proj-leaderboard');
+    if (board) board.hidden = true;
+    const entries = (data && data.topN && data.topN.entries) || (podiumTopN && podiumTopN.entries) || [];
+    const kick = $('proj-podium-kicker');
+    if (kick) kick.textContent = isFinal ? 'Yakuniy shohsupa' : t('podium.title');
+
+    const bonList = Array.isArray(data && data.podiumBonuses) ? data.podiumBonuses : [];
+    const findBonus = (e) => {
+      const m = bonList.find((b) => b && (Number(b.rank) === Number(e.rank) || b.displayAlias === e.displayAlias));
+      return m && Number(m.bonusPoints) > 0 ? Number(m.bonusPoints) : 0;
+    };
+
+    rows.textContent = '';
+    if (stage) {
+      stage.textContent = '';
+      stage.hidden = true;
+    }
+
+    let listEntries = entries;
+    if (isFinal && entries.length > 0 && stage) {
+      const top3 = entries.slice(0, 3);
+      const order = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3;
+      order.forEach((e) => {
+        if (!e) return;
+        const r = Number(e.rank) || 1;
+        const col = document.createElement('div');
+        col.className = 'proj-pedestal r' + Math.min(3, r);
+        const badge = document.createElement('div');
+        badge.className = 'proj-ped-badge';
+        badge.textContent = String(r);
+        const nm = document.createElement('div');
+        nm.className = 'proj-ped-name';
+        nm.textContent = String(e.displayAlias || '—').slice(0, 24);
+        const sc = document.createElement('div');
+        sc.className = 'proj-ped-score';
+        sc.textContent = e.scoreDisplay ? String(e.scoreDisplay) : '—';
+        col.append(badge, nm, sc);
+        const bonusPts = findBonus(e);
+        if (bonusPts > 0) {
+          const bp = document.createElement('div');
+          bp.className = 'proj-ped-bonus';
+          bp.textContent = '+' + bonusPts + ' ball';
+          col.appendChild(bp);
+        }
+        const block = document.createElement('div');
+        block.className = 'proj-ped-block';
+        block.textContent = r + '-o‘rin';
+        col.appendChild(block);
+        stage.appendChild(col);
+      });
+      stage.hidden = false;
+      listEntries = entries.slice(3);
+    }
+
+    if (!entries.length) {
+      const li = document.createElement('li');
+      li.className = 'p-row';
+      const nm = document.createElement('span');
+      nm.className = 'p-name';
+      nm.textContent = t('podium.empty');
+      li.appendChild(nm);
+      rows.appendChild(li);
+      rows.hidden = false;
+    } else if (!listEntries.length) {
+      rows.hidden = true;
+    } else {
+      rows.hidden = false;
+      listEntries.forEach((e, i) => {
+        const li = document.createElement('li');
+        li.className = 'p-row' + (e.rank <= 3 ? ' r' + e.rank : '');
+        li.style.setProperty('--p-stagger', (i * 110) + 'ms');
+        const med = document.createElement('span');
+        med.className = 'p-med';
+        med.textContent = String(e.rank);
+        med.setAttribute('aria-label', t('podium.rankAria', { n: e.rank }));
+        const nm = document.createElement('span');
+        nm.className = 'p-name';
+        nm.textContent = String(e.displayAlias || '—').slice(0, 28);
+        li.append(med, nm);
+        if (e.scoreDisplay) {
+          const sc = document.createElement('span');
+          sc.className = 'p-score up';
+          sc.textContent = String(e.scoreDisplay);
+          li.appendChild(sc);
+        }
+        const bonusPts = isFinal ? findBonus(e) : 0;
+        if (bonusPts > 0) {
+          const bp = document.createElement('span');
+          bp.className = 'podium-bonus';
+          bp.textContent = '+' + bonusPts + ' ball';
+          li.appendChild(bp);
+        }
+        rows.appendChild(li);
+      });
+    }
+    ov.hidden = false;
+    const hold = isFinal ? 0 : Math.max(0, Number(data && data.autoHoldMs) || 0);
+    if (hold > 0) {
+      podiumHideTimer = setTimeout(() => {
+        if (!isSessionEnded) {
+          const e2 = $('proj-podium');
+          if (e2) e2.hidden = true;
+        }
+        podiumHideTimer = null;
+      }, hold);
+    }
   }
 
   function clearProjStageCountdown() { clearProjThinkBar(); /* legacy alias */ }
@@ -375,72 +502,31 @@
         $('proj-timer-num').textContent = '—';
         $('proj-timer-label').textContent = '';
         break;
-      case 'cast:podiumShow': {
-        // C4-09: projector'da katta shohsupa — TOP_N qatorlari
-        const ov = $('proj-podium');
-        const rows = $('proj-podium-rows');
-        if (!ov || !rows) break;
-        hidePodium();
-        const board = $('proj-leaderboard');
-        if (board) board.hidden = true;
-        // 12/2026: topN endi podiumShow payload'ida ham keladi (katta ekranda
-        // shohsupa har doim to'liq bo'lsin); eski oqim uchun fallback saqlanadi.
-        const entries = (data.topN && data.topN.entries) || (podiumTopN && podiumTopN.entries) || [];
-        // 12/2026: yakuniy natijalar sarlavhasi
-        const kick = $('proj-podium-kicker');
-        if (kick) kick.textContent = data.final ? 'Yakuniy natijalar' : t('podium.title');
-        rows.textContent = '';
-        if (!entries.length) {
-          const li = document.createElement('li');
-          li.className = 'p-row';
-          const nm = document.createElement('span');
-          nm.className = 'p-name';
-          nm.textContent = t('podium.empty');
-          li.appendChild(nm);
-          rows.appendChild(li);
-        } else {
-          const bonList = Array.isArray(data.podiumBonuses) ? data.podiumBonuses : [];
-          entries.forEach((e, i) => {
-            const li = document.createElement('li');
-            li.className = 'p-row' + (e.rank <= 3 ? ' r' + e.rank : '');
-            li.style.setProperty('--p-stagger', (i * 110) + 'ms');
-            const med = document.createElement('span');
-            med.className = 'p-med';
-            med.textContent = String(e.rank);
-            med.setAttribute('aria-label', t('podium.rankAria', { n: e.rank }));
-            const nm = document.createElement('span');
-            nm.className = 'p-name';
-            nm.textContent = String(e.displayAlias || '—').slice(0, 28);
-            li.append(med, nm);
-            if (e.scoreDisplay) {
-              const sc = document.createElement('span');
-              sc.className = 'p-score up';
-              sc.textContent = String(e.scoreDisplay);
-              li.appendChild(sc);
-            }
-            if (data.final && bonList.length) {
-              const bMatch = bonList.find((b) => b && (Number(b.rank) === Number(e.rank) || b.displayAlias === e.displayAlias));
-              if (bMatch && Number(bMatch.bonusPoints) > 0) {
-                const bp = document.createElement('span');
-                bp.className = 'podium-bonus';
-                bp.textContent = '+' + Number(bMatch.bonusPoints) + ' ball';
-                li.appendChild(bp);
-              }
-            }
-            rows.appendChild(li);
-          });
-        }
-        ov.hidden = false;
-        const hold = Math.max(0, Number(data.autoHoldMs) || 0);
-        if (hold > 0) {
-          podiumHideTimer = setTimeout(() => {
-            const e2 = $('proj-podium');
-            if (e2) e2.hidden = true;
-            podiumHideTimer = null;
-          }, hold);
-        }
+      case 'cast:roundSummary': {
+        const correct = new Set(Array.isArray(data.correctOptionIds) ? data.correctOptionIds : []);
+        const dist = Array.isArray(data.distribution) ? data.distribution : [];
+        const total = Math.max(1, Number(data.totalAnswered) || 0);
+        const byOpt = new Map(dist.map((d) => [d.optionId, d]));
+        document.querySelectorAll('#proj-options .opt').forEach((row) => {
+          const optId = row.dataset.optionId;
+          const isOk = optId && correct.has(optId);
+          row.classList.toggle('ok', Boolean(isOk));
+          row.classList.toggle('dim', correct.size > 0 && !isOk);
+          const item = byOpt.get(optId);
+          const cnt = item ? Number(item.count || 0) : 0;
+          const pct = item && typeof item.pct === 'number'
+            ? item.pct
+            : Math.round((cnt / total) * 100);
+          const pctEl = row.querySelector('.pct');
+          if (pctEl) pctEl.textContent = `${cnt} · ${pct}%${isOk ? ' ✓' : ''}`;
+          const barEl = row.querySelector('.track i');
+          if (barEl) barEl.style.width = `${Math.max(isOk ? 8 : 0, pct)}%`;
+        });
         break;
       }
+      case 'cast:podiumShow':
+        renderPodiumView(data);
+        break;
       case 'cast:questionRevealed':
         hidePodium();
         renderReveal(data);
@@ -656,15 +742,18 @@
         break;
       }
       case 'cast:sessionEnded':
+        isSessionEnded = true;
         stopTimer();
-        hidePodium();
         $('proj-question').hidden = true;
         $('proj-reveal').hidden = true;
-        $('proj-lobby').hidden = false;
+        $('proj-lobby').hidden = true;
+        $('proj-code-chip').hidden = true;
         $('proj-count').textContent = 'O‘yin tugadi';
+        if ($('proj-podium') && $('proj-podium').hidden) {
+          renderPodiumView({ final: true, topN: podiumTopN });
+        }
         // STYLE S32.09: session complete — max 1 expressive celebration (reduced-motion skip)
-        if (window.CastLeaderboard && $('proj-leaderboard')) {
-          $('proj-leaderboard').hidden = false;
+        if (window.CastLeaderboard) {
           window.CastLeaderboard.celebrate(document.body, { budget: 1, tone: 'complete' });
         }
         break;
@@ -705,6 +794,11 @@
       }
     }).catch(() => {});
     client.sendCommand('cast:getSnapshot', {}).then((res) => {
+      if (res && res.state && res.state.phase === 'ENDED') {
+        isSessionEnded = true;
+        renderPodiumView({ final: true, topN: res.topN || podiumTopN });
+        return;
+      }
       if (res.state && res.state.phase !== 'LOBBY_OPEN' && res.question) {
         renderQuestion(res.question, res.state.phase);
       }

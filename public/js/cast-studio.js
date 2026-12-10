@@ -15,8 +15,8 @@
   'use strict';
 
   const MODE_CARDS = [
-    { id: 'responsive_accuracy', icon: 'target', name: 'Responsive Accuracy', desc: 'Tavsiya etilgan — fikrlash, javob, tahlil', rec: true },
-    { id: 'classic_live', icon: 'zap', name: 'Classic Live', desc: 'Tezkor, ball + tezlik rejimi' },
+    { id: 'classic_live', icon: 'zap', name: 'Classic Live', desc: 'Tezkor jonli o‘yin — ball + tezlik bonusi', rec: true },
+    { id: 'responsive_accuracy', icon: 'target', name: 'Responsive Accuracy', desc: 'Fikrlash, javob va tahlilga yo‘naltirilgan' },
     { id: 'team_challenge', icon: 'users', name: 'Team Challenge', desc: 'Jamoalar bo‘lib bahs' },
     { id: 'formative_check', icon: 'checkCircle', name: 'Formative Check', desc: 'Ball yo‘q — tushunishni tekshirish' },
   ];
@@ -90,16 +90,21 @@
           presetId: 'classic_live',
           overrides: {
             playback: { advanceMode: 'fully_auto', thinkSeconds: 3 },
-            // C4-10 rev.2: classic_live scoring=speed — hybrid+speed preflight
-            // blokeri (bosish hech narsa qilmasdi) — balanced ga o'tkazildi.
-            scoring: { mode: 'balanced' },
-            // C4-10: oddiy rejimda Sinfda/Uzoqdan guruhlanishi ishlashi uchun
-            // hybrid delivery (join'da har ishtirokchi o'zini belgilaydi)
-            participation: { delivery: 'hybrid' },
+            scoring: { mode: 'speed', correctBase: 600, speedBonusMax: 400 },
+            leaderboard: { visibility: 'top_n', finalVisibility: 'top_n', frequency: 'every_question', showExactScore: true, topN: 10, anonymizeLowRanks: false },
+            feedback: { correctness: 'after_question', correctAnswer: 'after_question', explanation: 'after_question', responseDistribution: 'after_question' },
+            participation: { delivery: 'in_room' },
             accessibility: { showQuestionOnDevice: true },
           },
         }
-      : { presetId: 'responsive_accuracy', overrides: {} };
+      : {
+          presetId: 'classic_live',
+          overrides: {
+            scoring: { mode: 'balanced', correctBase: 700, speedBonusMax: 300 },
+            leaderboard: { visibility: 'top_n', finalVisibility: 'top_n', frequency: 'every_question', showExactScore: true, topN: 10, anonymizeLowRanks: false },
+            feedback: { correctness: 'after_question', correctAnswer: 'after_question', explanation: 'after_question', responseDistribution: 'after_question' },
+          },
+        };
 
     overlay.classList.add('open');
     overlay.classList.remove('is-dirty');
@@ -468,8 +473,16 @@
     renderChips('cs-think-chips', [0, 3, 5, 10], cur('playback.thinkSeconds', 5), (v) => setOverride('playback', { thinkSeconds: v }), pf);
     renderChips('cs-timer-chips', [[15, '15s'], [20, '20s'], [30, '30s'], [45, '45s'], [60, '1 daq'], [75, '1 daq 15s'], [90, '1 daq 30s'], [120, '2 daq']], cur('timer.defaultSeconds', 30), (v) => setOverride('timer', { defaultSeconds: v }), pf);
     renderChips('cs-timer-mode', [['soft', 'Yumshoq'], ['strict', 'Qattiq'], ['off', 'O‘chiq']], cur('timer.mode', 'soft'), (v) => setOverride('timer', { mode: v }), pf);
-    renderChips('cs-scoring', [['accuracy', 'Aniqlik'], ['balanced', 'Balans'], ['speed', 'Tezlik'], ['no_points', 'Ballsiz']], cur('scoring.mode', 'accuracy'), (v) => setOverride('scoring', { mode: v }), pf);
-    renderChips('cs-lb-chips', [['off_during_learning', 'Dars paytida yashirin'], ['personal_only', 'Faqat o‘zi'], ['top_n', 'Top-5']], cur('leaderboard.visibility', 'off_during_learning'), (v) => setOverride('leaderboard', { visibility: v }), pf);
+    renderChips('cs-scoring', [['accuracy', 'Aniqlik'], ['balanced', 'Balans'], ['speed', 'Tezlik'], ['no_points', 'Ballsiz']], cur('scoring.mode', 'accuracy'), (v) => {
+      if (v === 'speed') setOverride('scoring', { mode: 'speed', correctBase: 600, speedBonusMax: 400 });
+      else if (v === 'balanced') setOverride('scoring', { mode: 'balanced', correctBase: 700, speedBonusMax: 300 });
+      else if (v === 'accuracy') setOverride('scoring', { mode: 'accuracy', correctBase: 1000, speedBonusMax: 0 });
+      else setOverride('scoring', { mode: 'no_points', speedBonusMax: 0 });
+    }, pf);
+    renderChips('cs-lb-chips', [['off_during_learning', 'Dars paytida yashirin'], ['personal_only', 'Faqat o‘zi'], ['top_n', 'Top-10']], cur('leaderboard.visibility', 'off_during_learning'), (v) => {
+      if (v === 'top_n') setOverride('leaderboard', { visibility: 'top_n', finalVisibility: 'top_n', showExactScore: true, topN: 10, anonymizeLowRanks: false });
+      else setOverride('leaderboard', { visibility: v, finalVisibility: v === 'off_during_learning' ? 'top_n' : v, showExactScore: true });
+    }, pf);
     renderChips('cs-join-chips', [['true', 'Ruxsat berilgan'], ['false', 'Taqiqlangan']], String(cur('join.allowLateJoin', true)), (v) => setOverride('join', { allowLateJoin: v === 'true' }), pf);
     // Advanced
     renderChips('cs-partial-chips', [['true', 'Yoqilgan'], ['false', 'O‘chiq']], String(cur('scoring.partialCredit', false)), (v) => setOverride('scoring', { partialCredit: v === 'true' }), pf);
@@ -511,9 +524,9 @@
     renderChips('cs-s-lb-chips',
       [['top_every', 'Har savoldan keyin'], ['end', 'Faqat yakunda'], ['off', 'Yashirin']],
       lbSel, (v) => {
-        if (v === 'top_every') setOverride('leaderboard', { visibility: 'top_n', finalVisibility: 'top_n', frequency: 'every_question' });
-        else if (v === 'end') setOverride('leaderboard', { visibility: 'off_during_learning', finalVisibility: 'top_n', frequency: 'end_only' });
-        else setOverride('leaderboard', { visibility: 'off_during_learning', finalVisibility: 'off_during_learning', frequency: 'never' });
+        if (v === 'top_every') setOverride('leaderboard', { visibility: 'top_n', finalVisibility: 'top_n', frequency: 'every_question', showExactScore: true, topN: 10, anonymizeLowRanks: false });
+        else if (v === 'end') setOverride('leaderboard', { visibility: 'off_during_learning', finalVisibility: 'top_n', frequency: 'end_only', showExactScore: true, topN: 10, anonymizeLowRanks: false });
+        else setOverride('leaderboard', { visibility: 'off_during_learning', finalVisibility: 'top_n', frequency: 'end_only', showExactScore: true, topN: 10, anonymizeLowRanks: false });
       }, pf);
     renderChips('cs-s-sfx-chips',
       [['off', 'O‘chiq'], ['low', 'Past'], ['on', 'Yoniq']],
@@ -625,7 +638,9 @@
           overrides: {
             timer: { mode: 'strict', defaultSeconds: 20 },
             playback: { advanceMode: 'fully_auto', thinkSeconds: 3 },
-            participation: { delivery: 'hybrid' },
+            scoring: { mode: 'balanced', correctBase: 600, speedBonusMax: 400 },
+            leaderboard: { visibility: 'top_n', finalVisibility: 'top_n', frequency: 'every_question', showExactScore: true, topN: 10, anonymizeLowRanks: false },
+            participation: { delivery: 'in_room' },
             accessibility: { showQuestionOnDevice: true },
             presentation: { soundEffects: 'low' },
           },

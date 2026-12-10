@@ -73,6 +73,78 @@
   // C4-09: shohsupa (auto-podium) — eng so'nggi personal projection + overlay boshqaruvi
   let podiumPersonal = null;
   let podiumHideTimer = null;
+  let lastRoundFeedback = null;
+  let finalPodiumSnapshot = null;
+
+  function animatePointsCounter(el, target) {
+    if (!el) return;
+    const pts = Math.max(0, Math.round(Number(target) || 0));
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || pts === 0) {
+      el.textContent = (pts > 0 ? '+' : '') + pts + ' ball';
+      return;
+    }
+    const t0 = performance.now();
+    const dur = 520;
+    function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const cur = Math.round(pts * eased);
+      el.textContent = '+' + cur + ' ball';
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function clearRoundFeedback() {
+    const rf = $('part-round-feedback');
+    if (rf) {
+      rf.hidden = true;
+      rf.classList.remove('is-correct', 'is-wrong', 'is-timeout', 'rf-pop');
+    }
+  }
+
+  function renderFinalParticipantSummary(data) {
+    const box = $('part-final-summary');
+    if (!box) return;
+    const snap = data || finalPodiumSnapshot;
+    if (!snap) { box.hidden = true; return; }
+    const pers = snap.personal || podiumPersonal;
+    const top3 = Array.isArray(snap.podium) ? snap.podium.slice(0, 3) : [];
+    let html = '';
+    if (pers) {
+      const rankNum = pers.rank ? '#' + pers.rank : '—';
+      const totalPts = typeof pers.score === 'number' ? pers.score : 0;
+      const stats = [];
+      if (snap.correctCount != null && snap.totalQuestions) {
+        stats.push(`${snap.correctCount}/${snap.totalQuestions} to‘g‘ri (${snap.accuracyPercent ?? 0}%)`);
+      }
+      if (snap.avgTimeMs != null) {
+        stats.push(`o‘rtacha ${(snap.avgTimeMs / 1000).toFixed(1)}s`);
+      }
+      html += `<div class="part-final-mine">
+        <div class="part-final-rank">${escapeHtml(rankNum)} o‘rin</div>
+        <div class="part-final-score">${escapeHtml(String(totalPts))} ball</div>
+        ${stats.length ? `<div class="part-final-stats">${escapeHtml(stats.join(' · '))}</div>` : ''}
+      </div>`;
+    }
+    if (top3.length) {
+      html += '<div class="part-final-podium-title">Shohsupa (Top-3)</div><ol class="podium-rows part-final-rows">';
+      top3.forEach((e) => {
+        const rk = Number(e.rank) || 1;
+        html += `<li class="p-row${rk <= 3 ? ' r' + rk : ''}">
+          <span class="p-med">${escapeHtml(String(rk))}</span>
+          <span class="p-name">${escapeHtml(String(e.displayAlias || '—').slice(0, 28))}</span>
+          <span class="p-score">${escapeHtml(String(e.score ?? 0))} ball</span>
+        </li>`;
+      });
+      html += '</ol>';
+    }
+    if (!html) { box.hidden = true; return; }
+    box.innerHTML = html;
+    box.hidden = false;
+  }
+
   function hidePodium(keepPanel) {
     const ov = $('part-podium');
     if (ov) ov.hidden = true;
@@ -427,6 +499,7 @@
   function renderQuestion(q, phase, preserveIds = null) {
     currentQuestion = q;
     clearThinkBar();
+    clearRoundFeedback();
     show('part-question');
     selectedIds = new Set(preserveIds || []);
     $('part-q-meta').textContent = phase === 'REVOTE_OPEN' ? 'Qayta ovoz berish' : 'Savol';
@@ -890,6 +963,7 @@
     switch (eventName) {
       case 'cast:questionPreview': {
         hidePodium();
+        clearRoundFeedback();
         // 09/2026 (user qarori): staging'da ham SAVOL + VARIANTLAR ko'rinadi
         // ("3s" yozuv yo'q); variantlar ochilgunga qadar bosilmaydi.
         const think = Math.max(0, Math.round(Number(data.thinkSeconds) || 0));
@@ -985,11 +1059,78 @@
         
         transferActive = false; // C3-08: transfer flow yakunlandi
         break;
+      case 'cast:roundFeedback': {
+        lastRoundFeedback = data || null;
+        stopTimer();
+        const correctSet = new Set(data?.correctOptionIds || []);
+        const selectedSet = new Set(data?.selectedOptionIds || [...selectedIds]);
+        document.querySelectorAll('#part-options .cast-option').forEach((btn) => {
+          btn.disabled = true;
+          const oid = btn.dataset.id;
+          const isOk = correctSet.has(oid);
+          const isSel = selectedSet.has(oid);
+          btn.classList.toggle('ok', isOk);
+          btn.classList.toggle('wrong', isSel && !isOk);
+          const pctEl = btn.querySelector('.pct');
+          if (pctEl) pctEl.textContent = isOk ? '✓' : (isSel ? '✕' : '');
+        });
+
+        const rf = $('part-round-feedback');
+        if (rf) {
+          rf.classList.remove('is-correct', 'is-wrong', 'is-timeout', 'rf-pop');
+          const cls = !data?.answered ? 'is-timeout' : (data?.isCorrect ? 'is-correct' : 'is-wrong');
+          rf.classList.add(cls);
+          const verdict = $('part-rf-verdict');
+          if (verdict) {
+            verdict.textContent = !data?.answered
+              ? 'Vaqt tugadi — javob berilmadi'
+              : (data.isCorrect ? '✓ To‘g‘ri topdingiz!' : '✕ Noto‘g‘ri javob');
+          }
+          const ptsEl = $('part-rf-points');
+          if (ptsEl) {
+            if (data?.scoringEnabled === false) {
+              ptsEl.textContent = 'Ball hisoblanmaydi';
+            } else {
+              animatePointsCounter(ptsEl, data?.pointsEarned || 0);
+            }
+          }
+          const metaParts = [];
+          if (data?.elapsedMs != null && data?.answered) metaParts.push(`${(data.elapsedMs / 1000).toFixed(1)}s`);
+          if (data?.speedBonus > 0) metaParts.push(`tezlik bonusi +${data.speedBonus}`);
+          const metaEl = $('part-rf-meta');
+          if (metaEl) metaEl.textContent = metaParts.join(' · ');
+
+          const corrEl = $('part-rf-correct');
+          if (corrEl) {
+            if (!data?.isCorrect && Array.isArray(data?.correctLabels) && data.correctLabels.length) {
+              corrEl.textContent = 'To‘g‘ri javob: ' + data.correctLabels.join(', ');
+              corrEl.hidden = false;
+            } else {
+              corrEl.hidden = true;
+            }
+          }
+          const totEl = $('part-rf-total');
+          if (totEl) {
+            const rankStr = data?.rank ? ` · #${data.rank}/${data.totalParticipants || '?'} o‘rin` : '';
+            totEl.textContent = `Jami: ${Number(data?.totalScore || 0)} ball${rankStr}`;
+          }
+          rf.hidden = false;
+          void rf.offsetWidth;
+          rf.classList.add('rf-pop');
+        }
+        announce(data?.isCorrect ? `To‘g‘ri! +${data?.pointsEarned || 0} ball` : 'Noto‘g‘ri javob', false);
+        break;
+      }
       case 'cast:podiumShow': {
         // C4-09: savol yakunidan 3s o'tib — shaxsiy o'rin overlay.
         // Participant'ga shaxsiy payload keladi (data.personal); public broadcast
         // (personal'siz) participant'da e'tiborsiz qoldiriladi — projector/director uchun.
         if (!data || !data.personal) break;
+        podiumPersonal = data.personal;
+        if (data.final) {
+          finalPodiumSnapshot = data;
+          renderFinalParticipantSummary(data);
+        }
         hidePodium();
         const ov = $('part-podium');
         if (!ov) break;
@@ -998,8 +1139,8 @@
         const kickerEl = $('part-podium-kicker');
         const noteEl = $('part-podium-note');
         if (data.final) {
-          if (kickerEl) kickerEl.textContent = 'O‘yin tugadi';
-          if (noteEl) noteEl.textContent = 'Natijalar saqlandi';
+          if (kickerEl) kickerEl.textContent = 'O‘yin tugadi — Shohsupa';
+          if (noteEl) noteEl.textContent = 'Yakuniy natijangiz saqlandi';
         } else {
           if (kickerEl) kickerEl.textContent = t('podium.title');
           if (noteEl) noteEl.textContent = t('podium.note');
@@ -1014,6 +1155,18 @@
           scoreEl.hidden = false;
           scoreEl.textContent = t('podium.score', { s: pers.score });
         } else if (scoreEl) scoreEl.hidden = true;
+        const deltaEl = $('part-podium-delta');
+        if (deltaEl) {
+          if (!data.final && lastRoundFeedback && lastRoundFeedback.scoringEnabled !== false) {
+            deltaEl.hidden = false;
+            deltaEl.textContent = lastRoundFeedback.isCorrect
+              ? `✓ +${lastRoundFeedback.pointsEarned || 0} ball`
+              : (lastRoundFeedback.answered ? '✕ +0 ball' : 'Vaqt tugadi · +0 ball');
+            deltaEl.className = 'podium-delta ' + (lastRoundFeedback.isCorrect ? 'is-correct' : 'is-wrong');
+          } else {
+            deltaEl.hidden = true;
+          }
+        }
         ov.hidden = false;
         const hold = Math.max(0, Number(data.autoHoldMs) || 0);
         if (hold > 0) {
@@ -1272,14 +1425,16 @@
       }
       case 'cast:sessionEnded':
         stopTimer();
+        clearRoundFeedback();
         partOver = true;
         hidePodium(true);
         if (spSyncInterval) { clearInterval(spSyncInterval); spSyncInterval = null; }
         show('part-reveal');
-        $('part-reveal-emoji').textContent = '🏁';
+        $('part-reveal-emoji').textContent = '★';
         $('part-reveal-title').textContent = 'O‘yin tugadi';
-        $('part-reveal-explanation').textContent = 'Rahmat! Natijalar saqlandi.';
+        $('part-reveal-explanation').textContent = 'Yakuniy shohsupa va shaxsiy natijangiz:';
         $('part-continue').hidden = true;
+        renderFinalParticipantSummary(finalPodiumSnapshot);
         setState(STATE.ENDED);
         break;
     }

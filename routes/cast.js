@@ -37,6 +37,7 @@ import {
 import { initialState } from '../services/cast/state-machine.js';
 import { toCastError } from '../services/cast/errors.js';
 import { classifyScore } from '../services/cast/scoring.js';
+import { getCastGameDetail } from '../services/cast/game-history.js';
 import { CAST_ROLES, CAST_SCHEMA_VERSION, CAST_PRESETS } from '../utils/cast-constants.js';
 import { participantQuestionProjection, directorQuestionProjection } from '../services/cast/projections.js';
 // C4-06: child-safe governance — minor-safe preset server'da majburiy
@@ -426,6 +427,9 @@ router.post('/api/cast/sessions', requireAuth, async (req, res) => {
         status: 'lobby',
         lobbyLocked: false,
         ownerActorId: actorId,
+        ownerId: String(req.session?.user?.safeKey || ''),
+        ownerName: String(req.session?.user?.username || ''),
+        ownerRole: String(req.session?.user?.role || 'student'),
         // C4-10: oddiy (simple studio) sessiya — director'da ilg'or vositalar yashirinadi
         ui: req.body?.simple ? 'simple' : 'full',
         // C3-15: rehearsal session — simulation data production metriclarga kirmaydi
@@ -530,6 +534,9 @@ router.post('/api/cast/rehearsal', requireAuth, async (req, res) => {
         status: 'lobby',
         lobbyLocked: false,
         ownerActorId: actorId,
+        ownerId: String(req.session?.user?.safeKey || ''),
+        ownerName: String(req.session?.user?.username || ''),
+        ownerRole: String(req.session?.user?.role || 'student'),
         environment: 'simulation',
         rehearsal: true,
         createdFor: 'quality_lab',
@@ -1910,6 +1917,21 @@ router.post('/api/cast/sessions/:id/support-bundle', requireAuth, async (req, re
     res.json({ ok: true, bundleId: bundle.bundleId, sev: bundle.sev, expiresAt: bundle.expiresAt, eventCount: bundle.events.length });
   } catch (err) {
     res.status(400).json({ ok: false, error: toCastError(err) });
+  }
+});
+
+router.get('/api/cast/sessions/:id/full-results', requireAuth, async (req, res) => {
+  try {
+    const { status, game } = await getCastGameDetail(req.params.id, req.session.user);
+    if (status === 403) {
+      return res.status(403).json({ ok: false, error: { code: 'NOT_AUTHORIZED', message: "Ruxsat yo'q" } });
+    }
+    if (status === 404 || !game) {
+      return res.status(404).json({ ok: false, error: { code: 'SESSION_NOT_FOUND', message: "O'yin topilmadi" } });
+    }
+    return res.json({ ok: true, game });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: toCastError(err) });
   }
 });
 

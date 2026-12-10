@@ -42,6 +42,7 @@ import {
 } from '../services/cast/session-store.js';
 import { submitAnswer, getMyAnswerStatus } from '../services/cast/answer-service.js';
 import { awardDailyCastBonus, annotatePodiumBonuses } from '../src/modules/students/cast-bonus.js';
+import { saveCastGameHistory } from '../services/cast/game-history.js';
 // C3-16 Self-Paced Race
 import { isSelfPaced,
   initCursor,
@@ -1062,12 +1063,29 @@ export function setupCastHandlers(io, socket) {
     const state = await getCurrentState(sessionId);
     if (!state) return ackSend({ ok: false, error: { code: 'SESSION_NOT_FOUND' } });
     const q = await getPublicQuestion(sessionId, state.questionId);
+    let topN = null;
+    if (state.phase === CAST_PHASES.ENDED) {
+      try {
+        const [cfg, parts, scores] = await Promise.all([
+          getConfig(sessionId).catch(() => null),
+          listParticipants(sessionId).catch(() => ({})),
+          getScores(sessionId).catch(() => ({})),
+        ]);
+        const ranked = buildLeaderboardFromStore(parts || {}, scores || {});
+        const scoringOn = cfg?.scoring?.mode && cfg.scoring.mode !== 'no_points';
+        topN = publicTopN(ranked, {
+          topN: Math.max(5, Number(cfg?.leaderboard?.topN) || 10),
+          showExactScore: cfg?.leaderboard?.showExactScore !== undefined ? !!cfg.leaderboard.showExactScore : !!scoringOn,
+        });
+      } catch (_) { /* non-critical */ }
+    }
     ackSend({
       ok: true,
       commandId: cmd.commandId,
       revision: state.revision,
       state: publicStateProjection(state),
       question: q ? participantQuestionProjection(q, { phase: state.phase, openedAt: state.openedAt, closesAt: state.closesAt, revision: state.revision }) : null,
+      topN,
     });
   }
 
@@ -1363,7 +1381,8 @@ export function setupCastHandlers(io, socket) {
               const nx = applyEvent(st, ev);
               const r = await commitEvent({ sessionId: sid, expectedRevision: revision, event: ev, state: nx });
               io.to(rooms(sid)).emit(CAST_EVENTS.QUESTION_CLOSED, { revision: r.revision, softExpired: true, serverAt: r.event.serverAt });
-    scheduleAutoPodium(sid);
+              await emitQuestionRoundFeedback(sid, qid, 1);
+              scheduleAutoPodium(sid);
               await emitQuestionEvidence(sid, qid, 1);
             }
           },
@@ -1420,7 +1439,8 @@ export function setupCastHandlers(io, socket) {
           const nx = applyEvent(st, ev);
           const r = await commitEvent({ sessionId: sid, expectedRevision: revision, event: ev, state: nx });
           io.to(rooms(sid)).emit(CAST_EVENTS.QUESTION_CLOSED, { revision: r.revision, softExpired: true, serverAt: r.event.serverAt });
-    scheduleAutoPodium(sid);
+          await emitQuestionRoundFeedback(sid, qid, 1);
+          scheduleAutoPodium(sid);
           await emitQuestionEvidence(sid, qid, 1);
         },
       });
@@ -1460,7 +1480,8 @@ export function setupCastHandlers(io, socket) {
           const nx = applyEvent(st, ev);
           const r = await commitEvent({ sessionId: sid, expectedRevision: revision, event: ev, state: nx });
           io.to(rooms(sid)).emit(CAST_EVENTS.QUESTION_CLOSED, { revision: r.revision, softExpired: true, serverAt: r.event.serverAt });
-    scheduleAutoPodium(sid);
+          await emitQuestionRoundFeedback(sid, qid, 1);
+          scheduleAutoPodium(sid);
           await emitQuestionEvidence(sid, qid, 1);
         },
       });
@@ -1483,6 +1504,7 @@ export function setupCastHandlers(io, socket) {
     const next = applyEvent(state, event);
     const res = await commitEvent({ sessionId: cmd.sessionId, expectedRevision: cmd.expectedRevision, event, state: next });
     io.to(rooms(cmd.sessionId)).emit(CAST_EVENTS.QUESTION_CLOSED, { revision: res.revision, hostClosed: true, serverAt: res.event.serverAt });
+    await emitQuestionRoundFeedback(cmd.sessionId, state.questionId, state.voteRound === 2 ? 2 : 1);
     scheduleAutoPodium(cmd.sessionId);
     // Teacher-private evidence → director room only
     if (state.voteRound === 2) {
@@ -1587,6 +1609,91 @@ export function setupCastHandlers(io, socket) {
     ackSend({ ok: true, commandId: cmd.commandId, newRevision: res.revision, questionPosition: nextPos });
   }
 
+  // ── Har savol yakunida ishtirokchilarga shaxsiy ball/natija + xonaga taqsimot ──
+  async function emitQuestionRoundFeedback(sessionId, questionId, attemptNo = 1) {
+    try {
+      if (!questionId) return;
+      const [state, config, priv, pubQ, answers, participants, scores] = await Promise.all([
+        getState(sessionId).catch(() => null),
+        getConfig(sessionId).catch(() => null),
+        getPrivateQuestion(sessionId, questionId).catch(() => null),
+        getPublicQuestion(sessionId, questionId).catch(() => null),
+        listAnswersForQuestion(sessionId, questionId, attemptNo).catch(() => ({})),
+        listParticipants(sessionId).catch(() => ({})),
+        getScores(sessionId).catch(() => ({})),
+      ]);
+      const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const correctIds = Array.isArray(priv?.correctOptionIds) ? priv.correctOptionIds : [];
+      const correctSet = new Set(correctIds);
+      const opts = Array.isArray(pubQ?.options) ? pubQ.options : [];
+      const counts = new Map(opts.map((o) => [o.id, 0]));
+      let totalAnswered = 0;
+      for (const a of Object.values(answers || {})) {
+        if (!a || a.status !== 'ACCEPTED') continue;
+        totalAnswered += 1;
+        for (const oid of (a.selectedOptionIds || [])) {
+          counts.set(oid, (counts.get(oid) || 0) + 1);
+        }
+      }
+      const distribution = opts.map((o, i) => {
+        const count = counts.get(o.id) || 0;
+        const percent = totalAnswered > 0 ? Math.round((count / totalAnswered) * 100) : 0;
+        return {
+          optionId: o.id,
+          letter: LETTERS[i % 6],
+          count,
+          percent,
+          pct: percent,
+          isCorrect: correctSet.has(o.id),
+        };
+      });
+      const correctLabels = opts
+        .map((o, i) => ({ id: o.id, label: `${LETTERS[i % 6]}: ${o.text || ''}` }))
+        .filter((o) => correctSet.has(o.id))
+        .map((o) => o.label);
+
+      const ranked = buildLeaderboardFromStore(participants || {}, scores || {});
+      const rankMap = new Map(ranked.map((r) => [r.participantId, r]));
+      const scoringEnabled = config?.scoring?.mode !== 'no_points';
+
+      io.to(rooms(sessionId)).emit('cast:roundSummary', {
+        questionId,
+        correctOptionIds: correctIds,
+        distribution,
+        distributionTotal: totalAnswered,
+        totalAnswered,
+        totalParticipants: Object.keys(participants || {}).length,
+      });
+
+      for (const pid of Object.keys(participants || {})) {
+        const ans = answers?.[pid] || null;
+        const rk = rankMap.get(pid);
+        const elapsedMs = ans && typeof ans.elapsedMs === 'number' ? Math.max(0, Math.round(ans.elapsedMs)) : null;
+        io.to(participantRoom(sessionId, pid)).emit('cast:roundFeedback', {
+          questionId,
+          questionPosition: state?.questionPosition ?? 0,
+          totalQuestions: state?.totalQuestions ?? 0,
+          answered: !!ans,
+          isCorrect: !!(ans && ans.isCorrect),
+          selectedOptionIds: Array.isArray(ans?.selectedOptionIds) ? ans.selectedOptionIds : [],
+          correctOptionIds: correctIds,
+          correctLabels,
+          pointsEarned: ans ? (Number(ans.score) || 0) : 0,
+          basePoints: Number(ans?.breakdown?.base) || 0,
+          speedBonus: Number(ans?.breakdown?.speed) || 0,
+          elapsedMs,
+          timeMs: elapsedMs,
+          totalScore: Number(scores?.[pid]?.total) || 0,
+          rank: rk ? rk.rank : null,
+          totalParticipants: ranked.length,
+          scoringEnabled,
+        });
+      }
+    } catch (err) {
+      console.error('[Cast] emitQuestionRoundFeedback error:', err.message);
+    }
+  }
+
   // ── C4-09: AVTO-SHOHSUPA (podium) — savol yopilgach 3s dan keyin, avto-rejimda 5s ──
   // Faqat har-savol leaderboard ochiq bo'lgan modlarda (CLASSIC_LIVE: top_n + every_question).
   const podiumTimers = new Map();
@@ -1608,56 +1715,72 @@ export function setupCastHandlers(io, socket) {
         const state = await getState(sessionId);
         if (!state || !state.questionId || state.phase !== CAST_PHASES.QUESTION_LOCKED) return;
         const config = await getConfig(sessionId).catch(() => null);
-        if (!config || !autoPodiumEligible(config)) return;
-        const parts = await listParticipants(sessionId).catch(() => ({}));
-        if (!parts || Object.keys(parts).length === 0) return;
-        const vis = config.leaderboard.visibility;
-        await emitLeaderboardProjections(sessionId, { visibility: vis }).catch(() => {});
-        // Server state → LEADERBOARD (direktor next/session-end buyruqlari ochiladi;
-        // phase LOCKED'da question:next yo'q — manual leaderboard bilan bir xil yo'l)
-        if (state.phase === CAST_PHASES.QUESTION_LOCKED) {
-          const evLb = { type: 'cast:leaderboardShown', payload: { shownAt: Date.now(), autoPodium: true }, serverAt: Date.now() };
-          const nextLb = applyEvent(state, evLb);
-          await commitEvent({ sessionId, expectedRevision: state.revision, event: evLb, state: nextLb }).catch((e) => console.error('[Cast] podium phase commit error:', e.message));
-        }
+        if (!config) return;
         const adv = config.playback && config.playback.advanceMode;
-        const autoHoldMs = adv && adv !== CAST_ADVANCE_MODE.HOST_CONTROLLED ? 5000 : 0;
-        const serverAt = Date.now();
-        // Participant'larga shaxsiy podium (o'z o'rni + ball) — per-participant socket'ga
-        const scores = await getScores(sessionId).catch(() => ({}));
-        const ranked = buildLeaderboardFromStore(parts, scores);
-        // 12/2026: shohsupa ma'lumoti podiumShow bilan birga ham yuboriladi —
-        // katta ekran avvalgi leaderboard event'iga bog'liq bo'lib qolmaydi.
-        const lbCfg = config.leaderboard || {};
-        const publicPodium = publicTopN(ranked, {
-          topN: Math.max(1, Math.min(lbCfg.topN || 5, 5)),
-          showExactScore: !!lbCfg.showExactScore,
-        });
-        for (const entry of ranked) {
-          const personal = personalProjection(ranked, entry.participantId, 1);
-          if (!personal) continue;
-          io.to(trackedSocketsFor(entry.participantId)).emit('cast:podiumShow', {
+        const parts = await listParticipants(sessionId).catch(() => ({}));
+        const hasParticipants = !!(parts && Object.keys(parts).length > 0);
+        const showMidPodium = autoPodiumEligible(config) && hasParticipants;
+
+        if (!showMidPodium && adv !== CAST_ADVANCE_MODE.FULLY_AUTO) return;
+
+        let autoHoldMs = 0;
+        if (showMidPodium) {
+          const vis = config.leaderboard.visibility;
+          await emitLeaderboardProjections(sessionId, { visibility: vis }).catch(() => {});
+          if (state.phase === CAST_PHASES.QUESTION_LOCKED) {
+            const evLb = { type: 'cast:leaderboardShown', payload: { shownAt: Date.now(), autoPodium: true }, serverAt: Date.now() };
+            const nextLb = applyEvent(state, evLb);
+            await commitEvent({ sessionId, expectedRevision: state.revision, event: evLb, state: nextLb }).catch((e) => console.error('[Cast] podium phase commit error:', e.message));
+          }
+          autoHoldMs = adv && adv !== CAST_ADVANCE_MODE.HOST_CONTROLLED ? 5000 : 0;
+          const serverAt = Date.now();
+          const scores = await getScores(sessionId).catch(() => ({}));
+          const ranked = buildLeaderboardFromStore(parts, scores);
+          const lbCfg = config.leaderboard || {};
+          const showExact = typeof lbCfg.showExactScore === 'boolean'
+            ? lbCfg.showExactScore
+            : (config?.scoring?.mode !== 'no_points');
+          const publicPodium = publicTopN(ranked, {
+            topN: Math.max(1, Math.min(lbCfg.topN || 10, 10)),
+            showExactScore: showExact,
+          });
+          for (const entry of ranked) {
+            const personal = personalProjection(ranked, entry.participantId, 1);
+            if (!personal) continue;
+            io.to(participantRoom(sessionId, entry.participantId)).emit('cast:podiumShow', {
+              questionId: state.questionId,
+              personal,
+              totalParticipants: ranked.length,
+              autoHoldMs,
+              serverAt,
+            });
+          }
+          io.to(rooms(sessionId)).emit('cast:podiumShow', {
             questionId: state.questionId,
-            personal,
-            totalParticipants: ranked.length,
+            topN: publicPodium,
             autoHoldMs,
             serverAt,
           });
+        } else if (adv === CAST_ADVANCE_MODE.FULLY_AUTO) {
+          const priv = await getPrivateQuestion(sessionId, state.questionId).catch(() => null);
+          const evRev = { type: 'cast:questionRevealed', payload: { questionId: state.questionId, auto: true }, serverAt: Date.now() };
+          const nxRev = applyEvent(state, evRev);
+          const rRev = await commitEvent({ sessionId, expectedRevision: state.revision, event: evRev, state: nxRev }).catch(() => null);
+          io.to(rooms(sessionId)).emit(CAST_EVENTS.QUESTION_REVEALED, {
+            questionId: state.questionId,
+            correctOptionIds: priv?.correctOptionIds || [],
+            revision: (rRev && rRev.revision) || state.revision,
+          });
+          autoHoldMs = 2000;
         }
-        // Public/overlay (projector + director): umumiy ko'rinish
-        io.to(rooms(sessionId)).emit('cast:podiumShow', {
-          questionId: state.questionId,
-          topN: publicPodium,
-          autoHoldMs,
-          serverAt,
-        });
-        // FULLY_AUTO: 5s shohsupadan so'ng avto next/session-end (direktor bosishini kutmaydi)
+
+        // FULLY_AUTO: shohsupadan/revealdan so'ng avto next yoki oxirgi savolda avto session-end
         if (adv === CAST_ADVANCE_MODE.FULLY_AUTO && autoHoldMs > 0) {
           const t2 = setTimeout(async () => {
             podiumTimers.delete(sessionId);
             try {
               const st2 = await getState(sessionId).catch(() => null);
-              if (!st2) return;
+              if (!st2 || st2.phase === CAST_PHASES.ENDED) return;
               const noop = () => {};
               const auto = { actorId: 'auto-podium', role: 'system' };
               const cmd = { sessionId, expectedRevision: st2.revision };
@@ -1798,6 +1921,7 @@ export function setupCastHandlers(io, socket) {
       const nx = applyEvent(st, ev);
       const r = await commitEvent({ sessionId, expectedRevision: revision, event: ev, state: nx });
       io.to(rooms(sessionId)).emit(CAST_EVENTS.QUESTION_LOCKED, { revision: r.revision, questionId, serverAt: r.event.serverAt });
+      await emitQuestionRoundFeedback(sessionId, questionId, 1);
       scheduleAutoPodium(sessionId);
       await emitQuestionEvidence(sessionId, questionId, 1);
     } catch (err) {
@@ -4352,6 +4476,7 @@ export function setupCastHandlers(io, socket) {
       return ackSend({ ok: false, commandId: cmd.commandId, error: { code: 'SESSION_ENDED' } });
     }
     cancelSessionTimer(cmd.sessionId);
+    cancelAutoPodium(cmd.sessionId);
     // C3-16: self-paced race bo'lsa — barcha cursor'lar finalize (item 8)
     const endConfig = await getConfig(cmd.sessionId);
     if (isSelfPaced(endConfig)) {
@@ -4372,17 +4497,20 @@ export function setupCastHandlers(io, socket) {
       answerCountCoalescers.delete(cmd.sessionId);
     }
 
-    // Save final leaderboard snapshot (immutable) + kundalik Cast shohsupa (+7..+1) bonusi
+    // Save final leaderboard snapshot (immutable) + o'qituvchi sessiyalarida kundalik Shohsupa (+7..+1) bonusi
     const participants = await listParticipants(cmd.sessionId);
     const scores = await getScores(cmd.sessionId);
     const rankedFinalAll = buildLeaderboardFromStore(participants, scores);
     const endMeta = await getSessionMeta(cmd.sessionId).catch(() => null);
-    const podiumBonuses = await awardDailyCastBonus({
-      sessionId: cmd.sessionId,
-      hostSafeKey: endMeta?.ownerId || endMeta?.hostId || '',
-      hostUsername: endMeta?.ownerName || endMeta?.host || '',
-      ranked: rankedFinalAll,
-    }).catch(() => annotatePodiumBonuses(rankedFinalAll));
+    const isTeacherHost = endMeta?.ownerRole === 'teacher';
+    const podiumBonuses = isTeacherHost
+      ? await awardDailyCastBonus({
+          sessionId: cmd.sessionId,
+          hostSafeKey: endMeta?.ownerId || endMeta?.hostId || '',
+          hostUsername: endMeta?.ownerName || endMeta?.host || '',
+          ranked: rankedFinalAll,
+        }).catch(() => annotatePodiumBonuses(rankedFinalAll))
+      : annotatePodiumBonuses(rankedFinalAll);
     const bonusByPid = new Map(podiumBonuses.filter((b) => b.participantId).map((b) => [b.participantId, b]));
     const rows = Object.entries(participants).map(([pid, p]) => {
       const accuracyPct = p.accuracyPercent ?? 0;
@@ -4400,6 +4528,12 @@ export function setupCastHandlers(io, socket) {
     });
     rows.sort((a, b) => b.score - a.score);
     await fb.set(`cast_sessions/${cmd.sessionId}/action_pack/final_leaderboard`, { rows, podiumBonuses, endedAt: Date.now() });
+
+    // O'yinlar tarixi: 30 kun faol → 1 yil arxiv → avto-o'chirish (har ishtirokchining savol+vaqt tahlili bilan)
+    const savedHistory = await saveCastGameHistory(cmd.sessionId, { bonusByPid }).catch((err) => {
+      console.error('[Cast] game history save error:', err.message);
+      return null;
+    });
 
     // C5-01 (item 1): async action-pack job — report raw public leaderboard'ga
     // bog'liq emas (immutable snapshot). Non-blocking: socket ACK tezda qaytadi.
@@ -4438,8 +4572,6 @@ export function setupCastHandlers(io, socket) {
     await writeAudit(cmd.sessionId, { action: 'session:end', actorId: actor?.actorId, safe: true });
 
     // STYLE S32: final leaderboard — END_ONLY frequency'da ham shu yerda ko'rsatiladi
-    // (ENDED phase'da leaderboard:show command whitelist'da yo'q — shuning uchun
-    // handleSessionEnd o'zi emit qiladi, celebrate budget max 1 — S32.09).
     try {
       const cfg = (await getConfig(cmd.sessionId).catch(() => null)) || {};
       const lbCfg = cfg.leaderboard || {};
@@ -4449,49 +4581,74 @@ export function setupCastHandlers(io, socket) {
       }
     } catch (_) { /* non-critical */ }
 
-    io.to(rooms(cmd.sessionId)).emit(CAST_EVENTS.SESSION_ENDED, { revision: res.revision, serverAt: res.event.serverAt });
+    const resultsUrl = `/user/games?game=${encodeURIComponent(cmd.sessionId)}`;
+    io.to(rooms(cmd.sessionId)).emit(CAST_EVENTS.SESSION_ENDED, {
+      sessionId: cmd.sessionId,
+      revision: res.revision,
+      serverAt: res.event.serverAt,
+      resultsUrl,
+    });
 
-    // 12/2026 (user so'rovi): yakuniy shohsupa — o'yinchilar, katta ekran va
-    // caster ekrani bir xil natijani ko'radi. Har bir ishtirokchiga shaxsiy
-    // o'rin/ball, xonaga umumiy Top-N yuboriladi.
+    // Yakuniy Shoxsupa (har doim ko'rsatiladi va shu yerda qoladi)
     try {
       const finalCfg = (await getConfig(cmd.sessionId).catch(() => null)) || {};
       const finalLb = finalCfg.leaderboard || {};
-      const finalFreq = finalLb.frequency || CAST_LB_FREQUENCY.END_ONLY;
-      if (finalFreq !== CAST_LB_FREQUENCY.NEVER) {
-        const rankedFinal = rankedFinalAll;
-        const finalTopN = publicTopN(rankedFinal, {
-          topN: Math.max(1, Math.min(finalLb.topN || 5, 5)),
-          showExactScore: !!finalLb.showExactScore,
-        });
-        const finalAt = Date.now();
-        for (const entry of rankedFinal) {
-          const personal = personalProjection(rankedFinal, entry.participantId, 1);
-          if (!personal) continue;
-          const bon = bonusByPid.get(entry.participantId);
-          io.to(trackedSocketsFor(entry.participantId)).emit('cast:podiumShow', {
-            questionId: state.questionId,
-            personal,
-            bonusPoints: bon ? bon.bonusPoints : 0,
-            totalParticipants: rankedFinal.length,
-            final: true,
-            autoHoldMs: 0,
-            serverAt: finalAt,
-          });
-        }
-        io.to(rooms(cmd.sessionId)).emit('cast:podiumShow', {
+      const rankedFinal = rankedFinalAll;
+      const showExactFinal = finalCfg?.scoring?.mode !== 'no_points';
+      const finalTopN = publicTopN(rankedFinal, {
+        topN: Math.max(5, Math.min(finalLb.topN || 10, 10)),
+        showExactScore: showExactFinal,
+      });
+      const playerByPid = new Map(
+        ((savedHistory && Array.isArray(savedHistory.players)) ? savedHistory.players : [])
+          .map((pl) => [pl.participantId, pl])
+      );
+      const top3Podium = (savedHistory && Array.isArray(savedHistory.podium) && savedHistory.podium.length)
+        ? savedHistory.podium
+        : rankedFinal.slice(0, 3).map((r) => ({
+            rank: r.rank,
+            participantId: r.participantId,
+            displayAlias: r.displayAlias,
+            score: r.score,
+          }));
+      const finalAt = Date.now();
+      for (const entry of rankedFinal) {
+        const personal = personalProjection(rankedFinal, entry.participantId, 1);
+        if (!personal) continue;
+        const bon = bonusByPid.get(entry.participantId);
+        const det = playerByPid.get(entry.participantId);
+        io.to(participantRoom(cmd.sessionId, entry.participantId)).emit('cast:podiumShow', {
           questionId: state.questionId,
-          topN: finalTopN,
-          podiumBonuses,
+          personal,
+          bonusPoints: bon ? bon.bonusPoints : 0,
+          accuracyPercent: det ? det.accuracyPercent : null,
+          correctCount: det ? det.correctCount : null,
+          totalQuestions: det ? det.totalQuestions : (state.totalQuestions || 0),
+          avgTimeMs: det ? det.avgTimeMs : null,
+          podium: top3Podium.slice(0, 3),
+          totalParticipants: rankedFinal.length,
           final: true,
           autoHoldMs: 0,
           serverAt: finalAt,
         });
       }
+      io.to(rooms(cmd.sessionId)).emit('cast:podiumShow', {
+        questionId: state.questionId,
+        topN: finalTopN,
+        podium: top3Podium,
+        podiumBonuses,
+        totalParticipants: rankedFinal.length,
+        totalQuestions: savedHistory?.questionCount ?? state.totalQuestions ?? 0,
+        resultsUrl,
+        fullResultsApiUrl: `/api/cast/sessions/${encodeURIComponent(cmd.sessionId)}/full-results`,
+        final: true,
+        autoHoldMs: 0,
+        serverAt: finalAt,
+      });
     } catch (err) {
       console.error('[Cast] final podium error:', err.message);
     }
-    ackSend({ ok: true, commandId: cmd.commandId, newRevision: res.revision });
+    ackSend({ ok: true, commandId: cmd.commandId, newRevision: res.revision, resultsUrl });
   }
 
   // ── Disconnect ──

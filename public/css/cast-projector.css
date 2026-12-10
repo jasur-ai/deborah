@@ -864,6 +864,85 @@ body.cast-page[data-proj-mode] .proj-code-chip {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+.proj-podium-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 24px;
+  margin: 18px auto 26px;
+  width: 100%;
+  max-width: 980px;
+}
+.proj-podium-stage[hidden],
+.podium-rows[hidden] { display: none !important; }
+.proj-pedestal {
+  flex: 1 1 0;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.proj-ped-badge {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 32px;
+  color: #2c1808;
+  border: 3px solid rgba(255, 245, 224, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.proj-pedestal.r1 .proj-ped-badge { background: linear-gradient(145deg, #f0d08a, #b88435); transform: scale(1.1); }
+.proj-pedestal.r2 .proj-ped-badge { background: linear-gradient(145deg, #dcd2bf, #9a8d75); }
+.proj-pedestal.r3 .proj-ped-badge { background: linear-gradient(145deg, #d89b72, #8f502e); }
+.proj-ped-name {
+  font-size: 30px;
+  font-weight: 800;
+  color: #f7eedc;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proj-ped-score {
+  font-size: 26px;
+  font-weight: 800;
+  color: #e4c17a;
+  font-variant-numeric: tabular-nums;
+}
+.proj-ped-bonus {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(201, 165, 101, 0.22);
+  border: 1px solid rgba(201, 165, 101, 0.5);
+  color: #f3dfb5;
+  font-size: 18px;
+  font-weight: 800;
+}
+.proj-ped-block {
+  width: 100%;
+  border-radius: 18px 18px 8px 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 18px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(247, 238, 220, 0.85);
+  border: 1px solid rgba(201, 165, 101, 0.38);
+  border-bottom: none;
+  background: linear-gradient(180deg, rgba(169, 120, 48, 0.42), rgba(51, 32, 14, 0.78));
+}
+.proj-pedestal.r1 .proj-ped-block { height: 156px; border-color: rgba(228, 193, 122, 0.72); background: linear-gradient(180deg, rgba(201, 165, 101, 0.52), rgba(62, 37, 14, 0.85)); }
+.proj-pedestal.r2 .proj-ped-block { height: 112px; }
+.proj-pedestal.r3 .proj-ped-block { height: 84px; }
+.proj-options .opt.dim { opacity: 0.52; }
 @keyframes podiumPop {
   0% { transform: scale(0.6); opacity: 0.2; }
   60% { transform: scale(1.18); }

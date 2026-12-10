@@ -22,6 +22,7 @@ import { mergeDuplicateGroups } from '../src/modules/groups/dedupe.js';
 import { provisionStudentAccounts, compareStudentsInGroup } from '../src/modules/students/credentials.js';
 import { getTeacherStudentBonuses } from '../src/modules/students/cast-bonus.js';
 import { listAccessiblePublicTests } from '../src/modules/tests/visibility.js';
+import { listUserCastGames } from '../services/cast/game-history.js';
 
 const router = Router();
 
@@ -199,6 +200,25 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
         .slice(0, 30);
     }
+    try {
+      const castHist = await listUserCastGames(req.session.user);
+      const seenCast = new Set(mySessions.map((s) => s.sessionId).filter(Boolean));
+      const castSessions = (castHist.games || [])
+        .filter((g) => g && g.sessionId && !seenCast.has(g.sessionId))
+        .map((g) => ({
+          sessionId: g.sessionId,
+          isCastGame: true,
+          code: g.joinCode || 'CAST',
+          testName: g.title || 'Cast o‘yini',
+          players: g.playerCount || 0,
+          topScore: g.topScore || 0,
+          status: g.lifecycle?.isArchived ? 'archived' : 'ended',
+          createdAt: g.endedAt || g.createdAt || 0,
+        }));
+      mySessions = [...castSessions, ...mySessions]
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .slice(0, 40);
+    } catch (_) {}
     if (histSnap.exists()) practiceCount = Object.keys(histSnap.val() || {}).length;
   } catch (_) { /* fb yo'q — bo'sh ko'rsatamiz */ }
 
