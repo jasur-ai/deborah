@@ -39,8 +39,8 @@ function csrfFrom(html) {
 describe('AUTH D-11 — locale persist (§09)', () => {
   it('?lang=uz-cyrl → Set-Cookie lang; keyingi tashrif cookie bilan ochiladi', async () => {
     const agent = supertest.agent(app);
-    // Switcher orqali uz-cyrl tanlash
-    const r1 = await agent.get('/user/login?lang=uz-cyrl');
+    // Switcher orqali uz-cyrl tanlash (/user/register — 4 til to'liq)
+    const r1 = await agent.get('/user/register?lang=uz-cyrl');
     expect(r1.status).toBe(200);
     const setCookie = r1.headers['set-cookie'] || [];
     const langCookie = setCookie.find((c) => c.startsWith('lang='));
@@ -48,10 +48,10 @@ describe('AUTH D-11 — locale persist (§09)', () => {
     expect(langCookie).toContain('uz-cyrl');
 
     // Keyingi tashrif — query'siz, cookie yetarli (server resolveAuthLang(req.cookies.lang))
-    const r2 = await agent.get('/user/login');
+    const r2 = await agent.get('/user/register');
     expect(r2.status).toBe(200);
     expect(r2.text).toContain('lang="uz-Cyrl"');
-    // Kirish sahifasi copy uz-cyrl variantida
+    // Sahifa copy uz-cyrl variantida
     expect(r2.text).toContain('Ўзбекча');
   });
 
@@ -85,8 +85,8 @@ describe('AUTH D-11 — BCP-47 lang attr (§13)', () => {
 });
 
 describe('AUTH D-11 — switcher native nomlar (§14)', () => {
-  it('login: O\'zbekcha / Ўзбекча / Русский / English (native, flag emas)', async () => {
-    const res = await fetch(`http://localhost:${httpServer.address().port}/user/login`);
+  it('register: O\'zbekcha / Ўзбекча / Русский / English (native, flag emas)', async () => {
+    const res = await fetch(`http://localhost:${httpServer.address().port}/user/register`);
     const html = await res.text();
     // EJS `<%=` apostrofni &#39; qilib escape qiladi (browser dekodlaydi)
     expect(html).toContain('O&#39;zbekcha');

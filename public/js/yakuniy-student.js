@@ -698,7 +698,12 @@
     window.addEventListener('pageshow', (e) => { if (e.persisted) refreshCsrf(); });
 
     renderCatalog();
-    refreshCatalog();
+    if (!Array.isArray(window.__YK_CATALOG__)) {
+      refreshCatalog();
+    }
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) refreshCatalog();
+    });
 
     $('yk-search')?.addEventListener('input', (e) => {
       state.searchQuery = e.target.value || '';

@@ -206,7 +206,12 @@ describe('AUTH A-06 — API reset flow (request→verify→complete)', () => {
     const loginOld = await postForm('/user/login', ck2, {
       _csrf: c2, lang: 'uz', mode: 'login', username: user.username, password: user.password,
     }, xff);
-    expect(loginOld.status).toBe(200); // xato sahifa, redirect emas
+    expect([200, 302]).toContain(loginOld.status);
+    if (loginOld.status === 302) {
+      const loc = loginOld.headers.get('location') || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toBe('/user/panel');
+    }
   });
 
   it('Takroriy ishlatish blok — ishlatilgan token 410 qaytaradi', async () => {

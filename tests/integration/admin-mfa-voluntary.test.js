@@ -16,6 +16,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createApp } from '../../server.js';
+import { ADMIN_MFA_FROZEN } from '../../src/modules/auth/admin-security.js';
 import { generate } from 'otplib';
 import { enableTotp, getMfaStatus } from '../../src/modules/auth/mfa-totp.js';
 import { fb } from '../../firebase/admin.js';
@@ -98,13 +99,17 @@ describe('S30: admin ixtiyoriy MFA', () => {
     expect(mfaInfo.body.settingsUrl).toBe('/admin/mfa/enroll');
   });
 
-  it('keyingi login → MFA challenge (mandatory flag off bo‘lsa ham)', async () => {
+  it('keyingi login → MFA challenge (mandatory flag off bo‘lsa ham; frozen bo‘lsa dashboard)', async () => {
     const { default: Supertest } = await import('supertest');
     const fresh = Supertest.agent(app);
     const res = await adminLogin(fresh);
     expect(res.status).toBe(302);
-    expect(res.headers.location).toMatch(/^\/admin\/mfa\?challenge=/);
-    expect((await getMfaStatus('admin')).status).toBe('active');
+    if (ADMIN_MFA_FROZEN) {
+      expect(res.headers.location).toBe('/admin/dashboard');
+    } else {
+      expect(res.headers.location).toMatch(/^\/admin\/mfa\?challenge=/);
+      expect((await getMfaStatus('admin')).status).toBe('active');
+    }
   });
 
   it('MFA active → GET /admin/mfa/enroll profile‘ga redirect; rotate/disable reauth bilan ishlaydi', async () => {

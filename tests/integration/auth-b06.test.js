@@ -36,7 +36,7 @@ afterAll(async () => {
 const PW = 'parol-2026-x-uzun';
 
 async function getCsrf(agent, path = '/user/login') {
-  const res = await agent.get(path);
+  const res = await agent.get(path).redirects(1);
   const html = res.text;
   const m = html.match(/name="_csrf"\s+value="([^"]+)"/);
   return { csrf: m ? m[1] : '', cookie: res.headers['set-cookie'] || [] };

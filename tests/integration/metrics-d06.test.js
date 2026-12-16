@@ -97,7 +97,11 @@ describe('AUTH D-06 — login → metric / /metrics', () => {
       .set('x-forwarded-for', '203.0.113.202')
       .type('form')
       .send({ username: 'd06user', password: 'WrongPass99!', _csrf: csrf });
-    expect(res.status).toBe(200); // login sahifasi qaytadi
+    expect([200, 302]).toContain(res.status);
+    if (res.status === 302) {
+      expect(res.headers.location || '').toContain('error=');
+      expect(res.headers.location || '').not.toBe('/user/panel');
+    }
 
     const snap = snapshotMetrics();
     const fail = snap.counters.find((c) => c.name === 'auth_login_total' && c.labels?.outcome === 'failed');

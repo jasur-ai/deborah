@@ -31,13 +31,13 @@ const base = () => `http://localhost:${httpServer.address().port}`;
 
 describe('AUTH D-13 — autofill/keboard kontrakti (§07/§08)', () => {
   it('login: username autocapitalize=off + autocomplete="username webauthn"; password current-password', async () => {
-    const res = await fetch(`${base()}/user/login`);
+    const res = await fetch(`${base()}/`);
     const html = await res.text();
     // Username — mobil klaviatura katta harf yozmaydi (D-13 §08)
-    expect(html).toMatch(/id="login-username"[^>]*autocapitalize="off"/);
-    expect(html).toMatch(/id="login-username"[^>]*autocomplete="username webauthn"/);
+    expect(html).toMatch(/id="lEmail"[^>]*autocapitalize="off"/);
+    expect(html).toMatch(/id="lEmail"[^>]*autocomplete="username webauthn"/);
     // Parol — native autofill (D-13 §07)
-    expect(html).toMatch(/id="login-password"[^>]*autocomplete="current-password"/);
+    expect(html).toMatch(/id="lPass"[^>]*autocomplete="current-password"/);
   });
 
   it('register: email inputmode=email, password new-password, username autocapitalize=off', async () => {
@@ -59,7 +59,7 @@ describe('AUTH D-13 — autofill/keboard kontrakti (§07/§08)', () => {
 
 describe('AUTH D-13 — PWA ulanish (§14)', () => {
   it('manifest link + service-worker registratsiya + pwa-install.js', async () => {
-    const res = await fetch(`${base()}/user/login`);
+    const res = await fetch(`${base()}/user/register`);
     const html = await res.text();
     expect(html).toContain('rel="manifest" href="/manifest.json"');
     expect(html).toContain("serviceWorker.register('/service-worker.js'");

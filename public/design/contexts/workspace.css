@@ -98,7 +98,7 @@
 /* ── Actionable metrics (S25.04) ── */
 .ws-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: var(--deborah-spacing-4, 16px);
   margin-bottom: var(--deborah-spacing-5, 20px);
 }
@@ -158,6 +158,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--deborah-spacing-3, 12px);
+  flex-wrap: wrap;
   margin-bottom: var(--deborah-spacing-3, 12px);
 }
 .ws-sec-title {
@@ -345,7 +346,7 @@ body[data-ws-density="compact"] .ws-metric { padding: var(--deborah-spacing-3, 1
   flex-wrap: wrap; margin-bottom: var(--deborah-spacing-4, 16px);
 }
 .ws-lib-filter {
-  display: flex; flex-direction: column; gap: 4px;
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
 }
 .ws-lib-filter-label {
   font-size: 0.875rem; font-weight: 700;
@@ -355,7 +356,7 @@ body[data-ws-density="compact"] .ws-metric { padding: var(--deborah-spacing-3, 1
   min-width: 150px;
 }
 .ws-lib-search {
-  flex: 1 1 240px; min-width: 200px;
+  flex: 1 1 240px; min-width: 0;
 }
 .ws-lib-count {
   font-size: 0.875rem; font-weight: 600;
@@ -478,6 +479,7 @@ body[data-ws-density="compact"] .ws-metric { padding: var(--deborah-spacing-3, 1
 .ws-lib-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
   min-width: 220px;
+  max-width: min(240px, calc(100vw - 32px));
   padding: 6px;
   background: var(--deborah-semantic-color-surface-raised);
   border: 1px solid var(--deborah-semantic-color-border-default);
@@ -510,7 +512,7 @@ body[data-ws-density="compact"] .ws-metric { padding: var(--deborah-spacing-3, 1
 /* ── Ready sets grid (S26.01 — media-rich variant) ── */
 .ws-ready-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: var(--deborah-spacing-4, 16px);
 }
 .ws-ready-card {
@@ -600,20 +602,17 @@ body[data-ws-density="compact"] .ws-metric { padding: var(--deborah-spacing-3, 1
   .ws-lib-row {
     grid-template-columns: 44px minmax(0, 1fr);
     gap: var(--deborah-spacing-3, 12px);
+    row-gap: 12px;
   }
   .ws-lib-actions {
     grid-column: 1 / -1;
     justify-content: flex-start;
     flex-wrap: wrap;
-    padding-left: 56px;
+    row-gap: 8px;
   }
-  .ws-lib-actions .btn { flex: 1; max-width: 180px; }
+  .ws-lib-actions .btn { flex: 1 1 auto; white-space: nowrap; }
   .ws-lib-filters { flex-direction: column; align-items: stretch; }
   .ws-lib-filter select { min-width: 100%; }
   .ws-upgrade { flex-direction: column; }
   .ws-tax-hd { flex-direction: column; gap: 2px; }
-  /* Kutubxona qatori (mobil): amallar to'liq en bilan pastga tushadi */
-  .ws-lib-row { grid-template-columns: 44px minmax(0, 1fr); row-gap: 12px; }
-  .ws-lib-actions { grid-column: 1 / -1; flex-wrap: wrap; row-gap: 8px; }
-  .ws-lib-actions .btn { flex: 1 1 auto; white-space: nowrap; }
 }

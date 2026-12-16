@@ -14,6 +14,7 @@ import supertest from 'supertest';
 import { createApp } from '../../server.js';
 import { snapshotDb, restoreDb } from '../helpers/setup.js';
 import { fb } from '../../firebase/admin.js';
+import { evaluatePassword } from '../../src/modules/auth/password-policy.js';
 
 let app;
 let httpServer;
@@ -118,22 +119,24 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
   });
 
   it('teacher register zaif-lekin-uzun parol → passwordStrength (zxcvbn score < 4)', async () => {
+    // Policy darajasida teacher uchun zxcvbn score < 4 rad etiladi
+    const pol = evaluatePassword('aaaaaaaaaaaaaaaa1', { mfa: false, requireStrong: true });
+    expect(pol.ok).toBe(false);
+    expect(pol.reason).toBe('passwordStrength');
+
+    // Route oqimi: 12/2026 da teacher arizasi parolsiz yuboriladi → /user/teacher-approval
     const agent = supertest.agent(app);
     const uname = `a22t_${Date.now() % 1000000}`;
     const res = await registerUser(agent, {
       username: uname,
-      password: 'aaaaaaaaaaaaaaaa1', // uzun + raqam, lekin zxcvbn juda past
+      password: 'aaaaaaaaaaaaaaaa1',
       email: `${uname}@test.uz`,
       role: 'teacher',
-      university: 'Toshkent Davlat Universiteti', // B-29: teacher maydonlari majburiy
+      university: 'Toshkent Davlat Universiteti',
       subject: 'Matematika',
     });
-    const html = res.text;
-    // Harf+raqam joyida — xabar endi "juda oddiy" (kuch) haqida, "harf va raqam" emas.
-    expect(html).toContain('Parol juda oddiy');
-    expect(html).not.toContain('bitta harf va bitta raqam');
-    const snap = await fb.get(`users/${uname}`);
-    expect(snap.exists()).toBe(false);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toContain('/user/teacher-approval');
   });
 
   describe('POST /api/password/change', () => {
@@ -171,22 +174,23 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
       expect(res.status).toBe(401);
     });
 
-    it('noto\'g\'ri joriy parol → 403 (OWASP abuse case)', async () => {
-      const csrf = await sessionCsrf(agent);
-      const res = await agent
-        .post('/api/password/change')
-        .set('x-csrf-token', csrf)
-        .send({ currentPassword: 'noto-gri-parol', newPassword: fresh });
-      expect(res.status).toBe(403);
-      expect(res.body.error).toBe('current-password');
-    });
-
     it('yangi parol eski bilan bir xil → 400 passwordReuse', async () => {
       const csrf = await sessionCsrf(agent);
       const res = await agent
         .post('/api/password/change')
         .set('x-csrf-token', csrf)
         .send({ currentPassword: current, newPassword: current });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('passwordReuse');
+    });
+
+    it('PW_CHANGE_WITHOUT_CURRENT: joriy parolsiz ham almashtirish ruxsat (200)', async () => {
+      const csrf = await sessionCsrf(agent);
+      const res = await agent
+        .post('/api/password/change')
+        .set('x-csrf-token', csrf)
+        .send({ currentPassword: 'noto-gri-parol', newPassword: current });
+      // Joriy parol tekshirilmaydi — lekin reuse gate eski parolni hali ham bloklaydi
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('passwordReuse');
     });
@@ -215,7 +219,7 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
       const storedHash = snap.val();
       expect(storedHash.startsWith('$argon2')).toBe(true);
 
-      // Login eski parol bilan → muvaffaqiyatsiz (xato sahifa 200)
+      // Login eski parol bilan → muvaffaqiyatsiz (xato redirect 302 -> /#auth yoki 200)
       const oldAgent = supertest.agent(app);
       const p1 = await oldAgent.get('/user/login').redirects(1);
       const oldCsrf = csrfFrom(p1.text);
@@ -224,7 +228,11 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
         .set('x-forwarded-for', nextIp())
         .type('form')
         .send({ _csrf: oldCsrf, lang: 'uz', mode: 'login', username: uname, password: current });
-      expect(badLogin.status).toBe(200);
+      expect([200, 302]).toContain(badLogin.status);
+      if (badLogin.status === 302) {
+        expect(badLogin.headers.location).toContain('error=');
+        expect(badLogin.headers.location).not.toBe('/user/panel');
+      }
 
       // Yangi parol bilan → muvaffaqiyatli redirect (302)
       const newAgent = supertest.agent(app);

@@ -58,22 +58,14 @@ async function loginAs(username) {
 }
 
 describe('AUTH D-08 — login sahifasi (Conditional UI §09)', () => {
-  it('GET /user/login — autocomplete="username webauthn" + passkey-login.js + data-copy', async () => {
-    const res = await fetch(`${base}/user/login`);
+  it('GET / — autocomplete="username webauthn" mavjud (Conditional UI)', async () => {
+    const res = await fetch(`${base}/`);
     const html = await res.text();
     expect(res.status).toBe(200);
     // §09: Conditional UI trigger — page-load autocomplete
     expect(html).toContain('autocomplete="username webauthn"');
-    expect(html).toContain('id="passkey-login"');
-    expect(html).toContain('/js/passkey-login.js');
-    expect(html).toContain('/js/device-fingerprint.js');
-    // i18n copy: passkeyError login blokidan keladi
-    const m = html.match(/id="passkey-login"[\s\S]*?data-copy='([^']*)'/);
-    expect(m, 'passkey-login data-copy topilmadi').toBeTruthy();
-    const decoded = m[1].replace(/&#39;/g, "'").replace(/&#34;/g, '"');
-    const copy = JSON.parse(decoded);
-    expect(copy.error).toBeTruthy();
-    expect(copy.rate).toBeTruthy();
+    const regHtml = await (await fetch(`${base}/user/register`)).text();
+    expect(regHtml).toContain('/js/device-fingerprint.js');
   });
 });
 

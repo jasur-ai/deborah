@@ -2611,8 +2611,8 @@ router.post('/user/login',
         (async () => {
           try {
             const domain = String(email || '').split('@')[1] || null;
-            if (domain) await recordDomainSignup(domain);
             // Suspicious: velocity score yuqori yoki butunlay yangi domain
+            // (domain history check recordDomainSignup'dan OLDIN bajarilishi shart!)
             let suspicious = null;
             if (vel.score >= 0.6) {
               suspicious = { reason: 'velocity', score: vel.score };
@@ -2620,6 +2620,7 @@ router.post('/user/login',
               const rep = await checkDomainReputation(domain);
               if (!rep.known) suspicious = { reason: 'domain', score: 0.5 };
             }
+            if (domain) await recordDomainSignup(domain);
             if (suspicious) {
               await createSignupReview({
                 userId: userKey,

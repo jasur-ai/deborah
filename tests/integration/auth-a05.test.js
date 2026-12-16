@@ -290,7 +290,14 @@ describe('AUTH A-05 — yangi qurilmadan login (P1 A-09)', () => {
       _csrf: csrf, lang: 'uz', mode: 'login', username: uname, password: 'noto-gri-parol',
     });
     expect([200, 302]).toContain(res.status);
-    const html = await res.text();
-    expect(html).toContain('Parol noto');
+    if (res.status === 302) {
+      const loc = res.headers.get('location') || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toContain('/user/panel');
+      expect(decodeURIComponent(loc.replace(/\+/g, ' '))).toContain('Parol noto');
+    } else {
+      const html = await res.text();
+      expect(html).toContain('Parol noto');
+    }
   });
 });

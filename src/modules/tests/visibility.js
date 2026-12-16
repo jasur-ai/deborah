@@ -73,19 +73,48 @@ export async function canViewerSeePublicTest(viewerRole, meta, usersCache = new 
  * @returns {Promise<Array<object>>}
  */
 export async function listAccessiblePublicTests(viewer, { excludeSelf = false } = {}) {
+  if (!viewer || viewer.role === 'teacher_pending' || viewer.role === 'teacher_rejected') {
+    return [];
+  }
+  const viewerScope = publicScopeForRole(viewer.role);
+  if (!viewerScope) return [];
+
   const pubSnap = await fb.get('public_tests');
   if (!pubSnap.exists()) return [];
   const raw = pubSnap.val() || {};
-  const viewerRole = viewer?.role || 'student';
-  const viewerUid = viewer?.safeKey || '';
-  const usersCache = new Map();
-  const list = [];
+  const viewerUid = viewer.safeKey || '';
+  const entries = Object.entries(raw).filter(([, meta]) => {
+    if (!meta || typeof meta !== 'object') return false;
+    if (excludeSelf && viewerUid && meta.authorUid === viewerUid) return false;
+    return true;
+  });
 
-  for (const [globalKey, meta] of Object.entries(raw)) {
-    if (!meta || typeof meta !== 'object') continue;
-    if (excludeSelf && viewerUid && meta.authorUid === viewerUid) continue;
-    if (!(await canViewerSeePublicTest(viewerRole, meta, usersCache))) continue;
+  // Eski yozuvlarda `publicScope` / `authorRole` bo'lmasa muallif rolini parallel yuklaymiz
+  const usersCache = new Map();
+  const missingUids = [...new Set(
+    entries
+      .map(([, meta]) => {
+        if (meta.publicScope === 'teacher' || meta.publicScope === 'student' || meta.authorRole) return '';
+        const uid = String(meta.authorUid || '').trim();
+        return uid && /^[A-Za-z0-9_.-]{1,128}$/.test(uid) && !uid.includes('..') ? uid : '';
+      })
+      .filter(Boolean)
+  )];
+  if (missingUids.length) {
+    await Promise.all(missingUids.map(async (uid) => {
+      let role = 'student';
+      try {
+        const rSnap = await fb.get(`users/${uid}/role`);
+        if (rSnap.exists() && rSnap.val()) role = String(rSnap.val());
+      } catch (_) {}
+      usersCache.set(uid, role);
+    }));
+  }
+
+  const list = [];
+  for (const [globalKey, meta] of entries) {
     const scope = await resolvePublicScope(meta, usersCache);
+    if (scope !== viewerScope) continue;
     list.push({
       globalKey,
       ...meta,

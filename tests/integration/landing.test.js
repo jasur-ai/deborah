@@ -205,10 +205,13 @@ describe('Landing — HTTP routing (CAST demo 1:1 — tasdiqlangan cast.html por
     expect(html).not.toContain('ld-hero-h1');
   });
 
-  it('app route lar buzilmagan — /user/login hali login sahifasi', async () => {
+  it('app route lar buzilmagan — /user/login landingga yo\'naltiradi (/user/register aktiv)', async () => {
     const res = await fetch(`${serverUrl}/user/login`, { redirect: 'manual' });
-    expect(res.status).toBeLessThan(400);
-    const html = await res.text();
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/#auth');
+    const reg = await fetch(`${serverUrl}/user/register`);
+    expect(reg.status).toBe(200);
+    const html = await reg.text();
     expect(html).not.toContain('ld-hero-h1');
     expect(html).toMatch(/name="password"/);
   });

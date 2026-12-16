@@ -25,6 +25,21 @@ export const EXAM_RESULTS_PERSONAL_PATH = 'exam_bank_results/personal';
 export const SUBTEST_SIZE = 25;
 export const MOCK_SIZE = 25;
 
+// Prod muhitda exam_banks uchun yengil 30 soniyalik in-memory kesh (testda o'chiriladi).
+const EXAM_BANK_CACHE_TTL_MS = 30_000;
+let _summaryCache = null; // { at: number, items: Array }
+const _bankCache = new Map(); // bankId -> { at: number, bank: object }
+
+function isCacheEnabled() {
+  return process.env.NODE_ENV !== 'test';
+}
+
+export function invalidateExamBanksCache(bankId = null) {
+  _summaryCache = null;
+  if (bankId) _bankCache.delete(bankId);
+  else _bankCache.clear();
+}
+
 export function isValidBankId(id) {
   return typeof id === 'string' && /^eb_[a-z0-9_-]{3,80}$/.test(id);
 }
@@ -97,22 +112,37 @@ function summarizeBank(id, bank) {
 
 /** Admin & internal listing (without duplicating full question payloads). */
 export async function listExamBanksSummary() {
+  const now = Date.now();
+  if (isCacheEnabled() && _summaryCache && (now - _summaryCache.at) < EXAM_BANK_CACHE_TTL_MS) {
+    return _summaryCache.items;
+  }
   const snap = await fb.get(EXAM_BANKS_PATH);
   const raw = snap.val() || {};
-  return Object.entries(raw)
+  const items = Object.entries(raw)
     .map(([id, bank]) => summarizeBank(id, bank))
     .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+  if (isCacheEnabled()) {
+    _summaryCache = { at: now, items };
+  }
+  return items;
 }
 
 export async function getExamBank(bankId) {
   if (!isValidBankId(bankId)) return null;
+  const now = Date.now();
+  if (isCacheEnabled()) {
+    const cached = _bankCache.get(bankId);
+    if (cached && (now - cached.at) < EXAM_BANK_CACHE_TTL_MS) {
+      return cached.bank;
+    }
+  }
   const snap = await fb.get(`${EXAM_BANKS_PATH}/${bankId}`);
   if (!snap.exists()) return null;
   const raw = snap.val() || {};
   const name = String(raw.name || bankId).trim();
   const slug = toBankSlug(raw.slug || name);
   const questions = normalizeBankQuestions(raw.questions);
-  return {
+  const bank = {
     id: bankId,
     name,
     slug,
@@ -125,6 +155,10 @@ export async function getExamBank(bankId) {
     updatedAt: raw.updatedAt || raw.createdAt || 0,
     updatedBy: raw.updatedBy || null,
   };
+  if (isCacheEnabled()) {
+    _bankCache.set(bankId, { at: now, bank });
+  }
+  return bank;
 }
 
 export async function saveExamBank({ id = null, name, questions, actor = 'admin' }) {
@@ -161,6 +195,7 @@ export async function saveExamBank({ id = null, name, questions, actor = 'admin'
   };
 
   await fb.set(`${EXAM_BANKS_PATH}/${bankId}`, record);
+  invalidateExamBanksCache(bankId);
   return {
     ok: true,
     bank: summarizeBank(bankId, record),
@@ -173,6 +208,7 @@ export async function deleteExamBank(bankId) {
   if (!snap.exists()) return { ok: false, error: 'Baza topilmadi' };
 
   await fb.remove(`${EXAM_BANKS_PATH}/${bankId}`);
+  invalidateExamBanksCache(bankId);
 
   // Clean up only public leaderboard branches belonging strictly to this bankId
   try {
@@ -206,7 +242,12 @@ export async function getTargetLeaderboardAndHistory(targetKey, userSafeKey) {
     return { top10: [], totalParticipants: 0, myPublicEntry: null, myHistory: [] };
   }
 
-  const pubSnap = await fb.get(`${EXAM_RESULTS_PUBLIC_PATH}/${targetKey}`);
+  const [pubSnap, persSnap] = await Promise.all([
+    fb.get(`${EXAM_RESULTS_PUBLIC_PATH}/${targetKey}`),
+    isValidDbSafeKey(userSafeKey)
+      ? fb.get(`${EXAM_RESULTS_PERSONAL_PATH}/${userSafeKey}/${targetKey}`)
+      : Promise.resolve(null),
+  ]);
   const pubMap = pubSnap.val() || {};
   const allPublic = Object.entries(pubMap)
     .map(([uKey, v]) => ({
@@ -245,8 +286,7 @@ export async function getTargetLeaderboardAndHistory(targetKey, userSafeKey) {
     : null;
 
   let myHistory = [];
-  if (isValidDbSafeKey(userSafeKey)) {
-    const persSnap = await fb.get(`${EXAM_RESULTS_PERSONAL_PATH}/${userSafeKey}/${targetKey}`);
+  if (persSnap && persSnap.exists()) {
     const persMap = persSnap.val() || {};
     myHistory = toArr(persMap)
       .filter((h) => h && typeof h === 'object' && Number(h.total || 0) > 0)
@@ -322,12 +362,13 @@ async function recordTargetResult({
 
 /** Student catalog with personal completion summaries (1 DB read per section). */
 export async function getStudentCatalog(userSafeKey) {
-  const banks = await listExamBanksSummary();
-  let personalAll = {};
-  if (isValidDbSafeKey(userSafeKey)) {
-    const persSnap = await fb.get(`${EXAM_RESULTS_PERSONAL_PATH}/${userSafeKey}`);
-    personalAll = persSnap.val() || {};
-  }
+  const [banks, persSnap] = await Promise.all([
+    listExamBanksSummary(),
+    isValidDbSafeKey(userSafeKey)
+      ? fb.get(`${EXAM_RESULTS_PERSONAL_PATH}/${userSafeKey}`)
+      : Promise.resolve(null),
+  ]);
+  const personalAll = (persSnap && persSnap.exists()) ? (persSnap.val() || {}) : {};
 
   const summarizeTarget = (tKey) => {
     const list = toArr(personalAll[tKey]).filter((x) => x && Number(x.total || 0) > 0);

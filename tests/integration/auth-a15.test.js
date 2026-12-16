@@ -94,7 +94,7 @@ const csrfFrom = (html) => {
  */
 async function registerAndLogin(username, pw, xff) {
   const a = supertest.agent(httpServer);
-  const page = await a.get('/user/login').set('X-Forwarded-For', xff);
+  const page = await a.get('/user/login').redirects(1).set('X-Forwarded-For', xff);
   await a
     .post('/user/login')
     .set('X-Forwarded-For', xff)

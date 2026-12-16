@@ -618,6 +618,7 @@ body.shell-open .shell-overlay { display: block; }
 body.shell-open .shell-sidebar { transform: translateX(0); }
 .main, .shell-main {
 margin-left: 240px; min-height: 100vh; min-height: 100svh;
+min-width: 0; max-width: 100%; box-sizing: border-box;
 padding: 20px 24px 60px; position: relative; z-index: 1;
 transition: margin-left .3s ease;
 }

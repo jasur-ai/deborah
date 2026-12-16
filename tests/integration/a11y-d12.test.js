@@ -35,7 +35,7 @@ function csrfFrom(html) {
 }
 
 function assertSkip(html, page) {
-  expect(html, `${page}: skip-link`).toMatch(/<a href="#main" class="skip-link">/);
+  expect(html, `${page}: skip-link`).toMatch(/<a href="#main" class="skip-link"(?: [^>]*)?>/);
   expect(html, `${page}: #main target`).toContain('id="main"');
 }
 

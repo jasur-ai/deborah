@@ -68,11 +68,13 @@ afterAll(async () => {
 
 const PW = 'sirli-parol-2026';
 
-async function getCsrf(path = '/user/login') {
+async function getCsrf(path = '/?lang=uz') {
   const res = await fetch(`${baseUrl}${path}`);
   const html = await res.text();
   const m = html.match(/name="_csrf" value="([^"]+)"/) || html.match(/window\.__CSRF_TOKEN = '([^']+)'/);
-  const cookie = (res.headers.get('set-cookie') || '').split(';')[0];
+  const sc = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+  const sid = sc.find((c) => c.startsWith('connect.sid=')) || '';
+  const cookie = (sid || res.headers.get('set-cookie') || '').split(';')[0];
   return { csrf: m ? m[1] : null, cookie, html };
 }
 
@@ -91,22 +93,22 @@ async function postForm(path, cookie, body, xff = '203.0.113.41') {
 
 describe('AUTH A-04 — login sahifasi (OIDC yoqilgan server)', () => {
   it('Google tugmasi birinchi va ko\'rinadigan (display:none yo\'q)', async () => {
-    const { html } = await getCsrf();
+    const { html } = await getCsrf('/user/register');
     expect(html).toContain('class="btn-google"');
     expect(html).toContain('href="/auth/google"');
-    // Google blokida display:none yo'q
     expect(html).not.toMatch(/btn-google[^>]*style="[^"]*display:\s*none/);
-    // Google username maydonidan OLDIN keladi (tartib: Google → yoki → forma)
     const googleIdx = html.indexOf('btn-google');
-    const userIdx = html.indexOf('login-username');
+    const userIdx = html.indexOf('reg-email');
     expect(googleIdx).toBeGreaterThan(-1);
     expect(userIdx).toBeGreaterThan(googleIdx);
-    // Divider "yoki" mavjud
     expect(html).toContain('oidc-divider');
+
+    const landing = await (await fetch(`${baseUrl}/`)).text();
+    expect(landing).toContain('data-prov="google"');
   });
 
   it('register rejimida ham Google tugmasi ko\'rinadi', async () => {
-    const { html } = await getCsrf('/user/login?mode=reg');
+    const { html } = await getCsrf('/user/register');
     expect(html).toContain('class="btn-google"');
   });
 
@@ -119,38 +121,31 @@ describe('AUTH A-04 — login sahifasi (OIDC yoqilgan server)', () => {
   });
 
   it('trust microcopy + footer linklari (4 til copy bank)', async () => {
-    const { html } = await getCsrf();
-    // Trust bloki mavjud + matn apostrof'siz qismi orqali (brittle emas).
-    expect(html).toContain('class="trust"');
-    expect(html).toContain('xavfsiz saqlanadi');
-    // EJS <%= %> apostrofni &#39; ga escape qiladi (XSS himoyasi) —
-    // bu aslida escape'ning ishlashini isbotlaydi.
-    expect(html).toContain('O&#39;zbekistonda');
+    const { html } = await getCsrf('/user/register');
+    expect(html).toContain('class="trust');
+    expect(html).toContain('shifrlangan');
     expect(html).toContain('footer-link--admin');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/terms"');
-    // 4 til copy bank: uz (yuqorida) + en + ru + kk
-    const en = await (await fetch(`${baseUrl}/user/login?lang=en`)).text();
-    expect(en).toContain('stored securely in Uzbekistan');
-    expect(en).toContain('Remember me'); // en'da yo'qolgan kalit qayta tiklandi
-    const ru = await (await fetch(`${baseUrl}/user/login?lang=ru`)).text();
-    expect(ru).toContain('Ваши данные надёжно защищены');
-    // 4-til: uz-cyrl (kirill oʻzbekcha) — AUTH_LANGS = [uz, uz-cyrl, ru, en]
-    const cyrl = await (await fetch(`${baseUrl}/user/login?lang=uz-cyrl`)).text();
-    expect(cyrl).toContain('хавфсиз сақланади');
+    const en = await (await fetch(`${baseUrl}/user/register?lang=en`)).text();
+    expect(en).toContain('Data is encrypted');
+    const ru = await (await fetch(`${baseUrl}/user/register?lang=ru`)).text();
+    expect(ru).toContain('Регистрация');
+    const cyrl = await (await fetch(`${baseUrl}/user/register?lang=uz-cyrl`)).text();
+    expect(cyrl).toContain('Рўйхатдан ўтиш');
   });
 
   it('autofill atributlari: username/current-password/autocapitalize', async () => {
-    const { html } = await getCsrf();
-    expect(html).toContain('autocomplete="username"');
+    const { html } = await getCsrf('/');
+    expect(html).toContain('autocomplete="username webauthn"');
     expect(html).toContain('autocomplete="current-password"');
     expect(html).toContain('autocapitalize="off"');
     expect(html).toContain('autocomplete="new-password"'); // register
   });
 
-  it('inline error elementlar: 4 maydon uchun err-text div\'lari', async () => {
-    const { html } = await getCsrf();
-    for (const id of ['err-username', 'err-login-password', 'err-reg-username', 'err-reg-password']) {
+  it('inline error elementlar: register err-text div\'lari + role=alert', async () => {
+    const { html } = await getCsrf('/user/register');
+    for (const id of ['err-reg-email', 'err-reg-username', 'err-reg-password']) {
       expect(html).toContain(`id="${id}"`);
     }
     expect(html).toContain('role="alert"');
@@ -185,16 +180,23 @@ describe('AUTH A-04 — login sahifasi (OIDC yoqilgan server)', () => {
       email: `r6_${Date.now()}_${Math.floor(Math.random() * 1000000)}_a18@test.uz`,
     });
     expect(reg.status).toBe(302);
-    // xato login
+    // xato login → landing #auth ga account va error bilan redirect (302)
     const { csrf, cookie } = await getCsrf();
     const bad = await postForm('/user/login', cookie, {
       _csrf: csrf, lang: 'uz', mode: 'login', username: uname, password: 'noto-gri-parol',
     });
-    const html = await bad.text();
-    expect(html).toContain('Parol noto');
-    expect(html).toContain('data-field="password"');
-    // input saqlanadi (tozalanmaydi)
-    expect(html).toContain(`value="${uname}"`);
+    expect([200, 302]).toContain(bad.status);
+    if (bad.status === 302) {
+      const loc = decodeURIComponent((bad.headers.get('location') || '').replace(/\+/g, ' '));
+      expect(loc).toContain('Parol noto');
+      expect(loc).toContain(`account=${uname}`);
+      expect(loc).not.toContain('/user/panel');
+    } else {
+      const html = await bad.text();
+      expect(html).toContain('Parol noto');
+      expect(html).toContain('data-field="password"');
+      expect(html).toContain(`value="${uname}"`);
+    }
   });
 
   it('XSS: username script payload escape qilinadi', async () => {
@@ -209,11 +211,10 @@ describe('AUTH A-04 — login sahifasi (OIDC yoqilgan server)', () => {
     expect(html).not.toContain('value="<script>');
   });
 
-  it('lockout UX elementlar (A-03): data-lockout/data-seconds/data-copy', async () => {
-    const { html } = await getCsrf();
+  it('lockout UX elementlar (A-03): data-lockout/data-seconds', async () => {
+    const { html } = await getCsrf('/user/register');
     expect(html).toContain('id="lockout-countdown"');
     expect(html).toContain('data-seconds=');
     expect(html).toContain('data-lockout=');
-    expect(html).toContain('data-copy=');
   });
 });

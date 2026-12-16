@@ -156,12 +156,19 @@ describe('AUTH B-34 — review queue (suspicious signup → admin approve/reject
     expect(r.status).toBe(302);
 
     const admin = await adminAgent();
-    const q = await admin.get('/admin/api/signup-reviews?status=pending');
-    expect(q.status).toBe(200);
-    const review = (q.body.reviews || []).find((x) => x.userId === uname);
+    let review = null;
+    for (let i = 0; i < 15; i += 1) {
+      const q = await admin.get('/admin/api/signup-reviews?status=pending');
+      expect(q.status).toBe(200);
+      review = (q.body.reviews || []).find((x) => x.userId === uname);
+      if (review) {
+        expect(review.reason).toBe('domain');
+        expect(q.body.pendingDepth).toBeGreaterThan(0);
+        break;
+      }
+      await new Promise((res) => setTimeout(res, 100));
+    }
     expect(review).toBeTruthy();
-    expect(review.reason).toBe('domain');
-    expect(q.body.pendingDepth).toBeGreaterThan(0);
 
     // Admin approve → resolved
     const appr = await admin.post(`/admin/api/signup-reviews/${review.id}/approve`).set('x-csrf-token', admin.__csrfToken);
@@ -185,13 +192,18 @@ describe('AUTH B-34 — review queue (suspicious signup → admin approve/reject
     expect(r.status).toBe(302);
 
     const admin = await adminAgent();
-    const q = await admin.get('/admin/api/signup-reviews?status=pending');
-    const review = (q.body.reviews || []).find((x) => x.userId === uname);
+    let review = null;
+    for (let i = 0; i < 15; i += 1) {
+      const q = await admin.get('/admin/api/signup-reviews?status=pending');
+      review = (q.body.reviews || []).find((x) => x.userId === uname);
+      if (review) break;
+      await new Promise((res) => setTimeout(res, 100));
+    }
     expect(review).toBeTruthy();
     const rej = await admin.post(`/admin/api/signup-reviews/${review.id}/reject`).set('x-csrf-token', admin.__csrfToken);
     expect(rej.status).toBe(200);
 
-    // Login — bloklangan (302 emas; 200 + riskBlocked xabar)
+    // Login — bloklangan (landingga error redirect yoki 200 + riskBlocked xabar)
     const agent = supertest.agent(app);
     const csrf = await getCsrf(agent);
     const login = await agent
@@ -199,8 +211,15 @@ describe('AUTH B-34 — review queue (suspicious signup → admin approve/reject
       .type('form')
       .set('x-forwarded-for', ipFor(67))
       .send({ _csrf: csrf, lang: 'uz', mode: 'login', username: uname, password: PW });
-    expect(login.status).toBe(200);
-    expect(login.text).toContain('blokladi'); // riskBlocked (uz)
+    expect([200, 302]).toContain(login.status);
+    if (login.status === 302) {
+      const loc = login.headers.location || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toContain('/user/panel');
+      expect(decodeURIComponent(loc.replace(/\+/g, ' '))).toContain('blokladi');
+    } else {
+      expect(login.text).toContain('blokladi'); // riskBlocked (uz)
+    }
   });
 
   it('anonim admin API\'ga kira olmaydi (requireAdmin)', async () => {

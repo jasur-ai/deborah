@@ -119,8 +119,11 @@ describe('AUTH C-08 — user management', () => {
       .set('x-forwarded-for', '203.0.113.91')
       .type('form')
       .send({ _csrf: ucsrf, lang: 'uz', username: uname, password: PW });
-    expect(login.status).toBe(200); // login sahifasi (session berilmaydi)
-    expect(login.headers.location).toBeUndefined();
+    expect([200, 302]).toContain(login.status); // login xato — kirdirmaydi
+    if (login.status === 302) {
+      expect(login.headers.location || '').toContain('error=');
+      expect(login.headers.location || '').not.toContain('/user/panel');
+    }
 
     // Audit (ACCOUNT_BLOCKED = 'auth.account.blocked') — logAuthEvent fire-and-forget
     await new Promise((r) => setTimeout(r, 150));

@@ -272,7 +272,7 @@ Noto'g'ri A
     expect(stuPage.text).toContain('elektronika_01');
     expect(stuPage.text).toContain('elektronika_13');
     expect(stuPage.text).toContain('data-yk-tab="subtest"');
-    expect(stuPage.text).toContain('<span>Subtest</span>');
+    expect(stuPage.text).toContain('<span>Subtestlar</span>');
     expect(stuPage.text).toContain('data-yk-tab="mock"');
     expect(stuPage.text).toContain('<span>Mock yakuniy</span>');
     expect(stuPage.text).toContain('data-yk-mtab="top10"');

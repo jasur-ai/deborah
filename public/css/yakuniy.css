@@ -7,6 +7,8 @@
 .yk-shell {
   max-width: 960px;
   margin: 0 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .yk-page-head {
@@ -247,6 +249,7 @@
   border-radius: var(--deborah-radius-md, 16px);
   padding: 18px;
   margin-bottom: 16px;
+  min-width: 0;
 }
 
 .yk-group-head {
@@ -263,6 +266,8 @@
   font-size: 1.06rem;
   font-weight: 800;
   color: var(--deborah-semantic-color-text-primary);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .yk-group-meta {
@@ -273,7 +278,7 @@
 
 .yk-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -288,6 +293,8 @@
   flex-direction: column;
   gap: 10px;
   min-height: 44px;
+  min-width: 0;
+  width: 100%;
   transition: border-color 140ms ease, transform 140ms ease, background-color 140ms ease;
 }
 
@@ -302,7 +309,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   width: 100%;
+  min-width: 0;
 }
 
 .yk-item-bottom {
@@ -310,7 +319,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   width: 100%;
+  min-width: 0;
 }
 
 .yk-item-code {
@@ -318,6 +329,9 @@
   font-size: .95rem;
   font-weight: 800;
   color: var(--deborah-semantic-color-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .yk-item-meta {
@@ -369,6 +383,8 @@
   font-size: 1rem;
   font-weight: 800;
   color: var(--deborah-semantic-color-text-primary);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .yk-runner-stats {
@@ -418,6 +434,8 @@
   line-height: 1.55;
   color: var(--deborah-semantic-color-text-primary);
   margin: 0 0 18px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .yk-opts {
@@ -462,6 +480,9 @@
 
 .yk-opt-txt {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .yk-opt.is-selected {
@@ -769,6 +790,9 @@
   border-radius: 12px;
   padding: 14px;
   margin-bottom: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .yk-rev-card.is-bad {
@@ -826,4 +850,33 @@
 
 .yk-hidden {
   display: none;
+}
+
+@media (max-width: 640px) {
+  .yk-q-box {
+    padding: 16px;
+  }
+  .yk-nav-bar,
+  .yk-nav-right,
+  .yk-actions-row {
+    width: 100%;
+  }
+  .yk-nav-bar .yk-btn,
+  .yk-actions-row .yk-btn {
+    flex: 1 1 auto;
+  }
+  .yk-modal {
+    padding: 10px;
+  }
+  .yk-modal-box {
+    padding: 16px;
+    max-height: 90dvh;
+  }
+  .yk-table {
+    font-size: .8rem;
+  }
+  .yk-table th,
+  .yk-table td {
+    padding: 7px 4px;
+  }
 }

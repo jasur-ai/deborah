@@ -63,7 +63,10 @@ async function getPage(path, cookie) {
   });
   const html = await res.text();
   const m = html.match(/name="_csrf" value="([^"]+)"/) || html.match(/window\.__CSRF_TOKEN = '([^']+)'/) || html.match(/window\.__CSRF_TOKEN = "([^"]+)"/);
-  return { status: res.status, html, csrf: m ? m[1] : null, cookie: (res.headers.get('set-cookie') || '').split(';')[0] };
+  const sc = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+  const sid = sc.find((c) => c.startsWith('connect.sid=')) || '';
+  const cookieOut = (sid || res.headers.get('set-cookie') || '').split(';')[0];
+  return { status: res.status, html, csrf: m ? m[1] : null, cookie: cookieOut };
 }
 
 async function postJson(path, cookie, body, xff = XFF) {

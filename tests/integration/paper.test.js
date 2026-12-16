@@ -140,9 +140,8 @@ describe('Paper — HTTP contract', () => {
     if (r.status === 302) {
       expect(r.headers.location).toBe('/admin/login');
     } else {
-      // Shared app may already be logged in via agent (200 render) or a
-      // global /admin guard may return 401.
-      expect([200, 401]).toContain(r.status);
+      // Simple mode'da 410, global /admin guard 401, yoki shared session 200
+      expect([200, 401, 410]).toContain(r.status);
     }
   });
 

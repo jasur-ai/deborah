@@ -165,9 +165,16 @@ describe('AUTH A-28 — Risk-based auth + device fingerprint', () => {
       'x-risk-vpn': '1',
       'x-risk-bot': '1',
     });
-    // Error sahifasi (200) — login o'tmagan
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('blokladi'); // uz copy riskBlocked
+    // Error sahifasi (200) yoki error-redirect (302 -> /#auth), /user/panel emas
+    expect([200, 302]).toContain(res.status);
+    if (res.status === 302) {
+      const loc = res.headers['location'] || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toContain('/user/panel');
+      expect(decodeURIComponent(loc.replace(/\+/g, ' '))).toContain('blokladi');
+    } else {
+      expect(res.text).toContain('blokladi'); // uz copy riskBlocked
+    }
 
     // Session berilmagan — panel'ga kirish rad etiladi (401 yoki redirect)
     const panel = await blocked.get('/user/panel');

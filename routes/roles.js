@@ -94,27 +94,43 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
   const canPublish = can(role, 'test:publish');
   const username = req.session?.user?.username || '';
   const safeKey = req.session?.user?.safeKey || '';
-  const ctx = await langCtx(req);
 
   // Real ma'lumotlar: o'z testlari + o'zi host qilgan Cast sessiyalari + mashq tarixi
   // + o'ziga biriktirilgan guruhlar va ularning talabalari ("Talabalar" tabi).
+  let ctx;
   let myTests = [];
   let sharedTeacherTests = [];
   let mySessions = [];
   let practiceCount = 0;
   let teacherGroups = [];
   let studentCount = 0;
+  let mfaActive = false;
   try {
-    await mergeDuplicateGroups(username || 'teacher').catch(() => ({}));
-    await provisionStudentAccounts({ actor: username || 'teacher' }).catch(() => ({}));
-    const [testsSnap, sessionsSnap, histSnap, groupsSnap, studentsSnap, castBonusSnap] = await Promise.all([
+    const [
+      ctxRes,
+      testsSnap,
+      sessionsSnap,
+      histSnap,
+      groupsSnap,
+      studentsSnap,
+      castBonusSnap,
+      pubList,
+      castHist,
+      mfaRes,
+    ] = await Promise.all([
+      langCtx(req),
       fb.get(`users/${safeKey}/tests`),
       fb.get('game_sessions'),
       fb.get(`users/${safeKey}/practice_history`),
       fb.get('groups'),
       fb.get('students'),
       fb.get('cast_bonus'),
+      listAccessiblePublicTests({ safeKey, role }, { excludeSelf: true }).catch(() => []),
+      listUserCastGames(req.session.user, { filter: 'all' }).catch(() => ({ games: [] })),
+      safeKey ? hasActiveMfa(safeKey).catch(() => false) : Promise.resolve(false),
     ]);
+    ctx = ctxRes;
+    mfaActive = !!mfaRes;
 
     const groupsObj = groupsSnap.exists() ? groupsSnap.val() || {} : {};
     const studentsObj = studentsSnap.exists() ? studentsSnap.val() || {} : {};
@@ -167,24 +183,26 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
         .slice(0, 200);
     }
-    sharedTeacherTests = [];
     try {
-      const pubList = await listAccessiblePublicTests({ safeKey, role }, { excludeSelf: true });
-      for (const p of pubList) {
-        if (!p || !p.authorUid || !p.testKey) continue;
-        const tSnap = await fb.get(`users/${p.authorUid}/tests/${p.testKey}`);
-        if (!tSnap.exists()) continue;
-        const tv = tSnap.val() || {};
-        if (tv.isPublic !== true) continue;
-        sharedTeacherTests.push({
-          key: p.testKey,
-          ownerId: p.authorUid,
-          authorName: p.authorName || p.authorUid,
-          name: tv.name || p.name || p.testKey,
-          count: Array.isArray(tv.questions) ? tv.questions.length : (p.count || 0),
-          pubValue: `pub:${p.authorUid}__${p.testKey}`,
-        });
-      }
+      sharedTeacherTests = (await Promise.all((pubList || []).map(async (p) => {
+        if (!p || !p.authorUid || !p.testKey) return null;
+        try {
+          const tSnap = await fb.get(`users/${p.authorUid}/tests/${p.testKey}`);
+          if (!tSnap.exists()) return null;
+          const tv = tSnap.val() || {};
+          if (tv.isPublic !== true) return null;
+          return {
+            key: p.testKey,
+            ownerId: p.authorUid,
+            authorName: p.authorName || p.authorUid,
+            name: tv.name || p.name || p.testKey,
+            count: Array.isArray(tv.questions) ? tv.questions.length : (p.count || 0),
+            pubValue: `pub:${p.authorUid}__${p.testKey}`,
+          };
+        } catch (_) {
+          return null;
+        }
+      }))).filter(Boolean);
       sharedTeacherTests.sort((a, b) => String(a.name).localeCompare(String(b.name), 'uz'));
     } catch (_) {}
     if (sessionsSnap.exists()) {
@@ -201,7 +219,6 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         .slice(0, 30);
     }
     try {
-      const castHist = await listUserCastGames(req.session.user);
       const seenCast = new Set(mySessions.map((s) => s.sessionId).filter(Boolean));
       const castSessions = (castHist.games || [])
         .filter((g) => g && g.sessionId && !seenCast.has(g.sessionId))
@@ -220,9 +237,10 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
         .slice(0, 40);
     } catch (_) {}
     if (histSnap.exists()) practiceCount = Object.keys(histSnap.val() || {}).length;
-  } catch (_) { /* fb yo'q — bo'sh ko'rsatamiz */ }
-
-  const mfaActive = safeKey ? await hasActiveMfa(safeKey).catch(() => false) : false;
+  } catch (_) {
+    /* fb yo'q — bo'sh ko'rsatamiz */
+    if (!ctx) ctx = await langCtx(req);
+  }
 
   res.render('role/teacher', roleLocals(role, '/teacher', {
     title: "O'qituvchi ish maydoni",

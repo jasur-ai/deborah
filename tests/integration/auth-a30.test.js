@@ -16,6 +16,7 @@ import { fb } from '../../firebase/admin.js';
 import { decryptSecret, setupTotp, enableTotp } from '../../src/modules/auth/mfa-totp.js';
 import { generate } from 'otplib';
 import CONFIG from '../../src/config/env.js';
+import { ADMIN_MFA_FROZEN } from '../../src/modules/auth/admin-security.js';
 import { safeKey, hashPassword } from '../../utils/helpers.js';
 
 let ipCounter = 100;
@@ -74,10 +75,16 @@ describe('AUTH A-30 — Admin/Teacher privilege hardening', () => {
     await restoreDb();
   });
 
-  it('A-30 §06: admin login MFA\'siz → forced enroll sahifasiga', async () => {
+  it('A-30 §06: admin login MFA\'siz → forced enroll sahifasiga (frozen bo\'lsa dashboard)', async () => {
     const agent = supertest.agent(app);
     const res = await adminPasswordLogin(agent, nextIp());
     expect(res.status).toBe(302);
+    if (ADMIN_MFA_FROZEN) {
+      expect(res.headers.location).toBe('/admin/dashboard');
+      const dash = await agent.get('/admin/dashboard');
+      expect(dash.status).toBe(200);
+      return;
+    }
     expect(res.headers.location).toBe('/admin/mfa/enroll');
     // Dashboard'ga kira olmaydi (session hali yo'q). Supertest 'Accept: json'
     // yuborgani uchun requireAdmin 401 JSON qaytaradi (brauzerda 302 bo'lardi).
@@ -118,6 +125,10 @@ describe('AUTH A-30 — Admin/Teacher privilege hardening', () => {
     const agent = supertest.agent(app);
     const login = await adminPasswordLogin(agent, nextIp());
     expect(login.status).toBe(302);
+    if (ADMIN_MFA_FROZEN) {
+      expect(login.headers.location).toBe('/admin/dashboard');
+      return;
+    }
     expect(login.headers.location).toMatch(/^\/admin\/mfa\?challenge=/);
 
     const challengeId = login.headers.location.split('challenge=')[1];
@@ -150,17 +161,22 @@ describe('AUTH A-30 — Admin/Teacher privilege hardening', () => {
 
   it('A-30 §07: admin session — Strict cookie, remember yo\'q, absolute timeout', async () => {
     const agent = supertest.agent(app);
-    await adminPasswordLogin(agent, nextIp());
-    const page = await agent.get('/admin/mfa');
-    const challengeId = page.text.match(/var challengeId = '([^']+)'/);
-    const rec = await fb.get('mfa_totp/admin');
-    const secret = decryptSecret(rec.val().secretEnc);
-    const csrf = csrfFromMfa(page.text);
-    const res = await agent.post('/api/admin/mfa/verify')
-      .set('x-forwarded-for', nextIp())
-      .set('x-csrf-token', csrf)
-      .send({ code: await generate({ secret }), challengeId: challengeId[1] });
-    expect(res.status).toBe(200);
+    const loginRes = await adminPasswordLogin(agent, nextIp());
+    let res = loginRes;
+    if (!ADMIN_MFA_FROZEN) {
+      const page = await agent.get('/admin/mfa');
+      const challengeId = page.text.match(/var challengeId = '([^']+)'/);
+      const rec = await fb.get('mfa_totp/admin');
+      const secret = decryptSecret(rec.val().secretEnc);
+      const csrf = csrfFromMfa(page.text);
+      res = await agent.post('/api/admin/mfa/verify')
+        .set('x-forwarded-for', nextIp())
+        .set('x-csrf-token', csrf)
+        .send({ code: await generate({ secret }), challengeId: challengeId[1] });
+      expect(res.status).toBe(200);
+    } else {
+      expect(loginRes.status).toBe(302);
+    }
 
     // Cookie qoidalari: sameSite=Strict session cookie'da
     const cookieHeader = res.headers['set-cookie'] ? res.headers['set-cookie'].join(';') : '';
@@ -247,8 +263,14 @@ describe('AUTH A-30 — Admin/Teacher privilege hardening', () => {
     const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: csrf, username: uname, password: 'parol-2026-x-uzun', lang: 'uz',
     });
-    // MFA'siz teacher → forced setup sahifasiga (302 redirect)
     expect(res.status).toBe(302);
+    if (ADMIN_MFA_FROZEN) {
+      expect(res.headers.location).toBe('/teacher');
+      const panel = await agent.get('/teacher');
+      expect([200, 302]).toContain(panel.status);
+      return;
+    }
+    // MFA'siz teacher → forced setup sahifasiga (302 redirect)
     expect(res.headers.location).toBe('/user/mfa/setup');
 
     const setupPage = await agent.get('/user/mfa/setup');
@@ -285,19 +307,21 @@ describe('AUTH A-30 — Admin/Teacher privilege hardening', () => {
       expect(en.ok).toBe(true);
     }
 
-    // Admin session'ni MFA orqali olamiz (adminMfaAt fresh)
+    // Admin session'ni olamiz
     const agent = supertest.agent(app);
     await adminPasswordLogin(agent, nextIp());
-    const page = await agent.get('/admin/mfa');
-    const challengeId = page.text.match(/var challengeId = '([^']+)'/);
-    const rec = await fb.get('mfa_totp/admin');
-    const secret = decryptSecret(rec.val().secretEnc);
-    const csrf = csrfFromMfa(page.text);
-    const res = await agent.post('/api/admin/mfa/verify')
-      .set('x-forwarded-for', nextIp())
-      .set('x-csrf-token', csrf)
-      .send({ code: await generate({ secret }), challengeId: challengeId[1] });
-    expect(res.status).toBe(200);
+    if (!ADMIN_MFA_FROZEN) {
+      const page = await agent.get('/admin/mfa');
+      const challengeId = page.text.match(/var challengeId = '([^']+)'/);
+      const rec = await fb.get('mfa_totp/admin');
+      const secret = decryptSecret(rec.val().secretEnc);
+      const csrf = csrfFromMfa(page.text);
+      const res = await agent.post('/api/admin/mfa/verify')
+        .set('x-forwarded-for', nextIp())
+        .set('x-csrf-token', csrf)
+        .send({ code: await generate({ secret }), challengeId: challengeId[1] });
+      expect(res.status).toBe(200);
+    }
 
     // Fresh MFA → sensitive amal (user delete) o'tadi (status != 403 mfa_stepup)
     const dashCsrf = csrfFromPanel((await agent.get('/admin/dashboard')).text);

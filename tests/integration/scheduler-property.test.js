@@ -291,7 +291,8 @@ describe('Scheduler HTTP — ACL (admin only)', () => {
     // requireAdmin returns 401 JSON when the client accepts JSON (supertest
     // sends Accept: */*) and 302 for plain browser navigation — both block
     // unauthenticated access to the admin-only page.
-    expect([401, 403, 302]).toContain(res.status);
+    // Simple mode'da muzlatilgan bo'lsa 410, aks holda 401/403/302.
+    expect([401, 403, 302, 410]).toContain(res.status);
     if (res.status === 302) {
       expect(res.headers.location).toContain('/admin/login');
     }

@@ -135,7 +135,7 @@ describe('Session Fixation Prevention', () => {
 // ═══════════════════════════════════════════════════════════════
 describe('CSRF Protection', () => {
   it('should include CSRF token in login page', async () => {
-    const res = await request.get('/user/login');
+    const res = await request.get('/user/login').redirects(1);
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/name="_csrf"\s+value="[^"]+"/);
   });

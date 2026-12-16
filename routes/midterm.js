@@ -124,11 +124,13 @@ function nameMatches(provided, student) {
 
 function teacherCanManage(u, midterm) {
   if (!u || !midterm) return false;
+  if (!['teacher', 'admin'].includes(u.role)) return false;
   return u.role === 'admin' || midterm.ownerId === u.safeKey;
 }
 
 function teacherOwnsGroup(u, g) {
   if (!u || !g) return false;
+  if (!['teacher', 'admin'].includes(u.role)) return false;
   if (u.role === 'admin') return true;
   return !!g.teacherId && (g.teacherId === u.safeKey || g.teacherId === u.username);
 }
@@ -254,7 +256,6 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
     return res.status(403).render('error', { title: '403', message: 'Bu bo\'lim faqat o\'qituvchilar uchun', status: 403 });
   }
   try {
-    await mergeDuplicateGroups(user.username || 'teacher').catch(() => ({}));
     const [testsSnap, groupsSnap, studentsSnap, midSnap, attemptsSnap, pubList] = await Promise.all([
       fb.get(`users/${user.safeKey}/tests`),
       fb.get('groups'),
@@ -275,26 +276,27 @@ router.get('/user/midterm', requireAuth, async (req, res) => {
       .sort((a, b) => String(a.name).localeCompare(String(b.name), 'uz'));
 
     // Boshqa ustozlar ommaviy qilgan testlar (talaba ommaviy testlari BU YERGA TUSHMAYDI)
-    const sharedTests = [];
-    for (const p of pubList || []) {
-      if (!p || !p.authorUid || !p.testKey) continue;
+    const sharedTests = (await Promise.all((pubList || []).map(async (p) => {
+      if (!p || !p.authorUid || !p.testKey) return null;
       try {
         const tSnap = await fb.get(`users/${p.authorUid}/tests/${p.testKey}`);
-        if (!tSnap.exists()) continue;
+        if (!tSnap.exists()) return null;
         const tVal = tSnap.val() || {};
-        if (tVal.isPublic !== true) continue;
+        if (tVal.isPublic !== true) return null;
         const cnt = Array.isArray(tVal.questions) ? tVal.questions.length : 0;
-        if (!cnt) continue;
-        sharedTests.push({
+        if (!cnt) return null;
+        return {
           value: `pub:${p.authorUid}__${p.testKey}`,
           key: p.testKey,
           ownerId: p.authorUid,
           authorName: p.authorName || p.authorUid,
           name: tVal.name || p.name || p.testKey,
           count: cnt,
-        });
-      } catch (_) {}
-    }
+        };
+      } catch (_) {
+        return null;
+      }
+    }))).filter(Boolean);
     sharedTests.sort((a, b) => String(a.name).localeCompare(String(b.name), 'uz'));
 
     const students = studentsSnap.exists() ? studentsSnap.val() || {} : {};

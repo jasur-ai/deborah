@@ -40,7 +40,7 @@ describe('AUTH B-21 — Notification preferences (integration)', () => {
     agent = (await import('supertest')).default.agent(app);
 
     // Register user
-    const regPage = await agent.get('/user/login?mode=reg').redirects(0);
+    const regPage = await agent.get('/user/login?mode=reg').redirects(1);
     const csrf = await extractCsrf(regPage.text);
     expect(csrf).toBeTruthy();
     await agent.post('/user/login').type('form').send({

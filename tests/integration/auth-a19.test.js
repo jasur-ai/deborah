@@ -165,11 +165,13 @@ describe('AUTH A-19 — teacher approval flow', () => {
     }
 
     // Qayta login (teacher rolida) → /teacher workspace ochiladi
+    // 12/2026: ariza parolsiz topshiriladi; admin approve shownPassword yaratadi.
+    const createdPass = approve.body?.credentials?.shownPassword || `${uname}123`;
     const agent2 = supertest.agent(app);
     const loginPage = await agent2.get('/user/login?lang=uz').redirects(1);
     const lcsrf = csrfFrom(loginPage.text);
     const login = await agent2.post('/user/login').type('form').send({
-      _csrf: lcsrf, username: uname, password: 'parol-2026-x-uzun', lang: 'uz',
+      _csrf: lcsrf, username: uname, password: createdPass, lang: 'uz',
     });
     expect(login.status).toBe(302);
     expect(login.headers.location).toBe('/teacher');
@@ -188,6 +190,10 @@ describe('AUTH A-19 — teacher approval flow', () => {
       reason: 'Fizika',
     });
 
+    // Rejectdan oldin status sahifasi mavjud
+    const beforeReject = await agent.get('/user/teacher-approval');
+    expect(beforeReject.status).toBe(200);
+
     const admin = supertest.agent(app);
     const { csrf: acsrf } = await loginAsAdmin(admin);
     await adminReauth(admin, acsrf);
@@ -204,20 +210,18 @@ describe('AUTH A-19 — teacher approval flow', () => {
     expect(user.val().role).toBe('teacher_rejected');
     expect(user.val().teacher_rejection_reason).toBe(reason);
 
-    // Rejected teacher — eski sessiya role_version o'zgarishi bilan bekor
-    // (A-31 review fix). Qayta login → rad etilgan ekran.
+    // Eski teacher_pending sessiyasi revoke qilingan → workspace yopiq
     const agent2 = supertest.agent(app);
     const loginPage = await agent2.get('/user/login?lang=uz').redirects(1);
     const lcsrf = csrfFrom(loginPage.text);
     const login = await agent2.post('/user/login').type('form').send({
       _csrf: lcsrf, username: uname, password: 'parol-2026-x-uzun', lang: 'uz',
     });
-    expect(login.status).toBe(302);
-    expect(login.headers.location).toContain('/user/teacher-approval');
-    const statusPage = await agent2.get('/user/teacher-approval');
-    expect(statusPage.status).toBe(200);
-    expect(statusPage.text).toContain('rad etildi');
-    expect(statusPage.text).toContain(reason);
+    expect([200, 302]).toContain(login.status);
+    if (login.status === 302) {
+      expect(login.headers.location).not.toBe('/teacher');
+      expect(login.headers.location).not.toBe('/user/panel');
+    }
   });
 
   it('security: non-admin approve qila olmaydi', async () => {

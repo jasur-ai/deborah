@@ -220,7 +220,7 @@ describe('Seating — HTTP ACL & graceful degradation', () => {
   it('/admin/seating page redirects to /admin/login without a session', async () => {
     const supertest = (await import('supertest')).default;
     const r = await supertest(app).get('/admin/seating');
-    expect([302, 401, 403]).toContain(r.status);
+    expect([302, 401, 403, 410]).toContain(r.status);
     if (r.status === 302) expect(r.headers.location).toBe('/admin/login');
   });
 

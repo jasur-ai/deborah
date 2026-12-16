@@ -97,7 +97,8 @@ describe('AUTH A-21 — checkpoint: honeypot bot protection', () => {
   });
 
   it('honeypot field register formada mavjud (aria-hidden)', async () => {
-    const page = await supertest.agent(app).get('/user/login?mode=reg');
+    const page = await supertest.agent(app).get('/user/register');
+    expect(page.status).toBe(200);
     expect(page.text).toContain('name="website"');
     expect(page.text).toContain('aria-hidden="true"');
   });

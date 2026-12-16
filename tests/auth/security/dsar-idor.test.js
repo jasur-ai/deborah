@@ -53,11 +53,13 @@ afterAll(async () => {
   if (dbSnapshot !== null) writeFileSync('data/db.json', dbSnapshot, 'utf8');
 });
 
-async function getCsrf(path = '/user/login') {
+async function getCsrf(path = '/?lang=uz') {
   const res = await fetch(`${BASE}${path}`);
   const html = await res.text();
   const m = html.match(/name="_csrf" value="([^"]+)"/) || html.match(/window\.__CSRF_TOKEN = '([^']+)'/);
-  const cookie = (res.headers.get('set-cookie') || '').split(';')[0];
+  const sc = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+  const sid = sc.find((c) => c.startsWith('connect.sid=')) || '';
+  const cookie = (sid || res.headers.get('set-cookie') || '').split(';')[0];
   return { csrf: m ? m[1] : null, cookie, html };
 }
 

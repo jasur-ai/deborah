@@ -65,6 +65,7 @@ export async function stopServer() {
   return new Promise((resolve) => {
     if (_httpServer && _httpServer.listening) {
       _httpServer.close(() => resolve());
+      if (typeof _httpServer.closeIdleConnections === 'function') _httpServer.closeIdleConnections();
     } else {
       resolve();
     }

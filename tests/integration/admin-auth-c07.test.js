@@ -10,6 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { snapshotDb, restoreDb } from '../helpers/setup.js';
 import { createApp } from '../../server.js';
+import { ADMIN_MFA_FROZEN } from '../../src/modules/auth/admin-security.js';
 import supertest from 'supertest';
 
 let app;
@@ -66,7 +67,11 @@ describe('AUTH C-07 — admin auth', () => {
     // A-30 da to'liq flow testlangan — bu yerda session berilmasligi assert
     expect(res.status).toBe(302);
     const loc = res.headers.location || '';
-    expect(loc.includes('/admin/mfa')).toBe(true); // enroll yoki challenge
+    if (ADMIN_MFA_FROZEN) {
+      expect(loc).toBe('/admin/dashboard');
+    } else {
+      expect(loc.includes('/admin/mfa')).toBe(true); // enroll yoki challenge
+    }
   });
 
   it('MFA flag off → legacy admin session: cookie SameSite=Strict + maxAge 8 soat', async () => {

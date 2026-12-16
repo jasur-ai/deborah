@@ -34,9 +34,9 @@ describe('Play page', () => {
 });
 
 describe('Login pages', () => {
-  it('GET /user/login should return 200', async () => {
+  it('GET /user/login redirects cleanly to landing #auth and renders Kirish', async () => {
     const supertest = await import('supertest');
-    const res = await supertest.default(app).get('/user/login');
+    const res = await supertest.default(app).get('/user/login').redirects(1);
     expect(res.status).toBe(200);
     expect(res.text).toContain('Kirish');
   });

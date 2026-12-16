@@ -37,7 +37,7 @@ describe('AUTH B-25 — Session invalidation (integration)', () => {
 
     // Register (agent1)
     agent1 = st.agent(app);
-    const regPage = await agent1.get('/user/login?mode=reg').redirects(0);
+    const regPage = await agent1.get('/user/login?mode=reg').redirects(1);
     const csrf = await extractCsrf(regPage.text);
     const reg = await agent1.post('/user/login').type('form').send({
       _csrf: csrf, mode: 'reg', consent: 'on', username: USERNAME,
@@ -47,7 +47,7 @@ describe('AUTH B-25 — Session invalidation (integration)', () => {
 
     // 2-brauzer — login
     agent2 = st.agent(app);
-    const loginPage = await agent2.get('/user/login').redirects(0);
+    const loginPage = await agent2.get('/user/login').redirects(1);
     const csrf2 = await extractCsrf(loginPage.text);
     const login = await agent2.post('/user/login').type('form').send({
       _csrf: csrf2, username: USERNAME, password: PASSWORD, lang: 'uz',

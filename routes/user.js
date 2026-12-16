@@ -22,6 +22,9 @@ import { practiceCopyFor } from '../data/practice-i18n.js';
 import { getTeacherStudentBonuses } from '../src/modules/students/cast-bonus.js';
 import { publicScopeForRole, listAccessiblePublicTests, findAccessiblePublicTest } from '../src/modules/tests/visibility.js';
 import { listUserCastGames } from '../services/cast/game-history.js';
+import { resolveAuthLang, AUTH_COPY } from '../data/auth-i18n.js';
+import { getBreachFlag } from '../src/modules/auth/account-events.js';
+import { hasCurrentConsent, listConsents, CONSENT_VERSION } from '../src/modules/legal/consent.js';
 
 const router = Router();
 
@@ -144,39 +147,33 @@ router.use((req, res, next) => {
 async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
   const user = req.session.user;
   try {
-    // VIP stealth (user qarori 09/2026): panel'da VIP izlari YO'Q — mock/pre
-    // to'plamlar bloki butunlay olib tashlangan (ko'rinmaydi, yuklanmaydi).
-    const isVip = await isCurrentUserVip(req);
-    const testsSnap = await fb.get(`users/${user.safeKey}/tests`);
+    // VIP stealth (user qarori 09/2026): parallel Firebase RTDB o'qish — tez yuklanish uchun.
+    const [
+      isVip,
+      testsSnap,
+      langSnap,
+      breachFlagged,
+      consentCurrent,
+      presentationsSnap,
+      gamesSummary,
+    ] = await Promise.all([
+      isCurrentUserVip(req),
+      fb.get(`users/${user.safeKey}/tests`),
+      fb.get(`users/${user.safeKey}/settings/lang`).catch(() => null),
+      getBreachFlag(user.safeKey).catch(() => null),
+      hasCurrentConsent(user.safeKey).catch(() => true),
+      res.locals.simpleMode ? Promise.resolve(null) : fb.get(`users/${user.safeKey}/presentations`).catch(() => null),
+      listUserCastGames(user).catch(() => ({ counts: { all: 0 } })),
+    ]);
+
     const tests = testsSnap.val() || {};
-
-    // AUTH A-28: risk banner copy — user settings'dagi lang (default uz)
-    const { resolveAuthLang, AUTH_COPY } = await import('../data/auth-i18n.js');
-    let plang = 'uz';
-    try {
-      const langSnap = await fb.get(`users/${user.safeKey}/settings/lang`);
-      if (langSnap.exists() && langSnap.val()) plang = langSnap.val();
-    } catch (_) {}
-    const riskCopy = AUTH_COPY[resolveAuthLang(plang)]?.risk || {};
-    const accountCopy = AUTH_COPY[resolveAuthLang(plang)]?.account || {};
-    // AUTH B-06: verify modal/banner copy (4 til)
-    const verifyCopy = AUTH_COPY[resolveAuthLang(plang)]?.verify || {};
-
-    // AUTH A-29: breach flag — panel banneri "Parolingiz breach'da"
-    let breachFlagged = null;
-    try {
-      const { getBreachFlag } = await import('../src/modules/auth/account-events.js');
-      breachFlagged = await getBreachFlag(user.safeKey);
-    } catch (_) {}
-
-    // AUTH D-25 §12: re-consent banner — privacy policy yangilansa/berilmagan bo'lsa
-    let consentStale = false;
-    try {
-      const { hasCurrentConsent } = await import('../src/modules/legal/consent.js');
-      consentStale = !(await hasCurrentConsent(user.safeKey));
-    } catch (_) { /* fail-soft — banner ko'rsatilmaydi */ }
-
-    const _panelCopy = AUTH_COPY[resolveAuthLang(plang)];
+    const plang = (langSnap && langSnap.exists() && langSnap.val()) ? langSnap.val() : 'uz';
+    const resolvedAuth = resolveAuthLang(plang);
+    const _panelCopy = AUTH_COPY[resolvedAuth] || AUTH_COPY.uz;
+    const riskCopy = _panelCopy?.risk || {};
+    const accountCopy = _panelCopy?.account || {};
+    const verifyCopy = _panelCopy?.verify || {};
+    const consentStale = !consentCurrent;
 
     // Panel i18n: 4 til (uz / uz-cyrl / ru / en) — resolve qilingan kod server
     // tomonidan EJS'ga va client dict (window.__PANEL_COPY) sifatida beriladi.
@@ -184,11 +181,7 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
     const panelCopy = PANEL_COPY[plangResolved] || PANEL_COPY.uz;
 
     // Umumiy ma'lumot uchun statistika (C4-10: panel → overview, testlar alohida bo'lim)
-    let presentations = {};
-    try {
-      const ps = await fb.get(`users/${user.safeKey}/presentations`);
-      presentations = ps.val() || {};
-    } catch (_) { /* fail-soft */ }
+    const presentations = (presentationsSnap && presentationsSnap.exists()) ? (presentationsSnap.val() || {}) : {};
 
     // Testlar ro'yxati (yagona manba — testsList)
     const testsList = Object.entries(tests)
@@ -205,8 +198,6 @@ async function renderWorkspace(req, res, activeKey, viewName, fallbackTitle) {
         type: t.type || (Array.isArray(t.questions) && t.questions.length && t.questions.every(q => Array.isArray(q.options)) ? 'variant' : null),
         lastUse: t.lastUsedAt || t.last_used_at || 0,
       }));
-
-    const gamesSummary = await listUserCastGames(user).catch(() => ({ counts: { all: 0 } }));
 
     res.render(viewName, {
       title: fallbackTitle + ' — Deborah',
@@ -659,52 +650,49 @@ router.get('/api/tests/search', async (req, res) => {
     const results = [];
     const seenKeys = new Set();
 
-    // 1️⃣ Role-scoped public_tests: ustoz → faqat ustozlar, talaba → faqat talabalar
-    try {
-      const pubList = await listAccessiblePublicTests(req.session.user);
-      for (const pub of pubList) {
-        const testName = canon(pub.name);
-        if (!testName.includes(query)) continue;
+    // 1️⃣ Role-scoped public_tests + current user's own tests parallel o'qiladi
+    const [pubList, mySnap] = await Promise.all([
+      listAccessiblePublicTests(req.session.user).catch(() => []),
+      currentUser ? fb.get(`users/${currentUser}/tests`).catch(() => null) : Promise.resolve(null),
+    ]);
 
-        results.push({
-          userName: pub.authorName || pub.authorUid || 'Noma\'lum',
-          authorUid: pub.authorUid || '',
-          publicScope: pub.publicScope,
-          isOwn: pub.authorUid === currentUser,
-          testName: pub.name || 'Test',
-          testKey: pub.testKey,
-          count: pub.count || 0,
-        });
-        seenKeys.add(pub.globalKey);
-      }
-    } catch (_) {}
+    for (const pub of pubList) {
+      const testName = canon(pub.name);
+      if (!testName.includes(query)) continue;
+
+      results.push({
+        userName: pub.authorName || pub.authorUid || 'Noma\'lum',
+        authorUid: pub.authorUid || '',
+        publicScope: pub.publicScope,
+        isOwn: pub.authorUid === currentUser,
+        testName: pub.name || 'Test',
+        testKey: pub.testKey,
+        count: pub.count || 0,
+      });
+      seenKeys.add(pub.globalKey);
+    }
 
     // 2️⃣ Also search current user's own tests (in case not public)
-    if (currentUser) {
-      try {
-        const mySnap = await fb.get(`users/${currentUser}/tests`);
-        if (mySnap.exists()) {
-          const myTests = mySnap.val();
-          for (const [testKey, test] of Object.entries(myTests)) {
-            const testName = canon(test.name);
-            if (!testName.includes(query)) continue;
-            
-            const globalKey = `${currentUser}__${testKey}`;
-            // Skip if already in results from public_tests
-            if (seenKeys.has(globalKey)) continue;
-            
-            results.push({
-              userName: req.session.user.username || currentUser,
-              authorUid: currentUser,
-              publicScope: test.isPublic ? publicScopeForRole(req.session.user.role) : null,
-              isOwn: true,
-              testName: test.name || 'Test',
-              testKey,
-              count: test.questions?.length || test.count || 0,
-            });
-          }
-        }
-      } catch (_) {}
+    if (mySnap && mySnap.exists()) {
+      const myTests = mySnap.val();
+      for (const [testKey, test] of Object.entries(myTests)) {
+        const testName = canon(test.name);
+        if (!testName.includes(query)) continue;
+
+        const globalKey = `${currentUser}__${testKey}`;
+        // Skip if already in results from public_tests
+        if (seenKeys.has(globalKey)) continue;
+
+        results.push({
+          userName: req.session.user.username || currentUser,
+          authorUid: currentUser,
+          publicScope: test.isPublic ? publicScopeForRole(req.session.user.role) : null,
+          isOwn: true,
+          testName: test.name || 'Test',
+          testKey,
+          count: test.questions?.length || test.count || 0,
+        });
+      }
     }
 
     res.json({ results: results.slice(0, 30) });
@@ -733,29 +721,16 @@ function normalizeMockQuestions(questions) {
 router.get('/settings', async (req, res) => {
   const user = req.session.user;
   try {
-    const { resolveAuthLang, AUTH_COPY } = await import('../data/auth-i18n.js');
-    let lang = 'uz';
-    const langSnap = await fb.get(`users/${user.safeKey}/settings/lang`);
-    if (langSnap.exists() && langSnap.val()) lang = langSnap.val();
-    const resolvedLang = resolveAuthLang(lang);
-
-    // Profil uchun joriy qiymatlar (PII minimal — faqat o'z profili)
-    const [nameSnap, themeSnap] = await Promise.all([
+    const [langSnap, nameSnap, themeSnap, consents, consentCurrent] = await Promise.all([
+      fb.get(`users/${user.safeKey}/settings/lang`).catch(() => null),
       fb.get(`users/${user.safeKey}/name`),
       fb.get(`users/${user.safeKey}/settings/theme`),
+      listConsents(user.safeKey).catch(() => null),
+      hasCurrentConsent(user.safeKey).catch(() => false),
     ]);
-
-    // AUTH D-25 §10: consent listesi (settings UI) + joriy versiya roziligi
-    let consents = null;
-    let consentCurrent = false;
-    try {
-      const { listConsents, hasCurrentConsent, CONSENT_VERSION } = await import('../src/modules/legal/consent.js');
-      [consents, consentCurrent] = await Promise.all([
-        listConsents(user.safeKey),
-        hasCurrentConsent(user.safeKey),
-      ]);
-      res.locals.consentVersion = CONSENT_VERSION;
-    } catch (_) { /* fail-soft — UI konsent holda render bo'ladi */ }
+    const lang = (langSnap && langSnap.exists() && langSnap.val()) ? langSnap.val() : 'uz';
+    const resolvedLang = resolveAuthLang(lang);
+    res.locals.consentVersion = CONSENT_VERSION;
 
     res.render('user/settings', {
       title: AUTH_COPY[resolvedLang]?.settings?.title || 'Sozlamalar',
@@ -1048,18 +1023,18 @@ router.get('/practice', async (req, res) => {
 // ommaviy testda ham o'ziga barcha urinish; «rasmiy» — birinchi to'liq urinish balli)
 router.get('/practice-history', async (req, res) => {
   const user = req.session.user;
-  let pRaw = 'uz';
-  try {
-    const pSnap = await fb.get(`users/${user.safeKey}/settings/lang`);
-    if (pSnap.exists() && pSnap.val()) pRaw = pSnap.val();
-  } catch (_) {}
+  const [pSnap, snap] = await Promise.all([
+    fb.get(`users/${user.safeKey}/settings/lang`).catch(() => null),
+    fb.get(`users/${user.safeKey}/practice_history`).catch(() => null),
+  ]);
+  const pRaw = (pSnap && pSnap.exists() && pSnap.val()) ? pSnap.val() : 'uz';
   const pLang = resolvePanelLang(pRaw);
   const pCopy = practiceCopyFor(pLang);
   let entries = [];
   try {
-    const snap = await fb.get(`users/${user.safeKey}/practice_history`);
-    const all = Object.entries(snap.val() || {});
-    for (const [id, v] of all.sort((a, b) => ((b[1] && b[1].at) || 0) - ((a[1] && a[1].at) || 0)).slice(0, 10)) {
+    const all = Object.entries((snap && snap.exists() ? snap.val() : null) || {});
+    const top10 = all.sort((a, b) => ((b[1] && b[1].at) || 0) - ((a[1] && a[1].at) || 0)).slice(0, 10);
+    entries = await Promise.all(top10.map(async ([id, v]) => {
       const r = v || {};
       let official = null;
       if (r.source === 'public' && r.testOwner && r.key) {
@@ -1068,7 +1043,7 @@ router.get('/practice-history', async (req, res) => {
           if (o.exists()) official = o.val();
         } catch (_) {}
       }
-      entries.push({
+      return {
         id,
         key: r.key || '',
         title: r.title || 'Test',
@@ -1079,8 +1054,8 @@ router.get('/practice-history', async (req, res) => {
         kind: r.kind === 'retry' ? 'retry' : 'full',
         source: r.source === 'public' ? 'public' : 'own',
         officialPercent: official ? official.percent : null,
-      });
-    }
+      };
+    }));
   } catch (_) {}
   res.render('user/practice-history', {
     title: pCopy.histTitle + ' — Deborah',

@@ -72,8 +72,8 @@ describe('AUTH B-09 — duplicate register UX', () => {
     expect(r2.status).toBe(200);
     // i18n duplicate matni (uz): "Bu akkaunt allaqachon mavjud — ..."
     expect(r2.text).toContain('allaqachon mavjud');
-    // [Kirish] havola — account prefilled
-    expect(r2.text).toContain(`/user/login?lang=uz&account=${encodeURIComponent(`b09u_${stamp}_x@test.uz`)}`);
+    // [Kirish] havola — account prefilled (landing #auth)
+    expect(r2.text).toContain(`/?account=${encodeURIComponent(`b09u_${stamp}_x@test.uz`)}#auth`);
     // [Parolni unutdingizmi?]
     expect(r2.text).toContain('/user/forgot?lang=uz&account=');
   });
@@ -93,7 +93,7 @@ describe('AUTH B-09 — duplicate register UX', () => {
     expect(r2.status).toBe(200);
     // BIR XIL duplicate matn (username bilan bir xil — enumeration)
     expect(r2.text).toContain('allaqachon mavjud');
-    expect(r2.text).toContain(`/user/login?lang=uz&account=${encodeURIComponent(email)}`);
+    expect(r2.text).toContain(`/?account=${encodeURIComponent(email)}#auth`);
   });
 
   it('duplicate havola orqali login ishlaydi (account prefilled)', async () => {
@@ -102,11 +102,11 @@ describe('AUTH B-09 — duplicate register UX', () => {
     const email = `b09l_${stamp}@test.uz`;
     await postRegister(supertest.agent(app), { username: uname, email, ip: ipFor(5) });
 
-    // Login sahifasi ?account= bilan — maydon prefilled
+    // Login sahifasi ?account= bilan → landingga yo'naltiradi
     const agent = supertest.agent(app);
-    const page = await agent.get(`/user/login?lang=uz&account=${encodeURIComponent(email)}`);
+    const page = await agent.get(`/user/login?lang=uz&account=${encodeURIComponent(email)}`).redirects(1);
     expect(page.status).toBe(200);
-    expect(page.text).toContain(`value="${email}"`);
+    expect(page.text).toContain('id="lEmail"');
 
     // Prefilled account bilan login POST
     const csrf = await getCsrf(agent);

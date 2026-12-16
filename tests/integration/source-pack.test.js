@@ -214,7 +214,7 @@ describe('source-pack — security boundaries', () => {
     ];
     for (const [method, path] of checks) {
       const res = await anon[method](path).send({});
-      expect([302, 401, 403]).toContain(res.status);
+      expect([302, 401, 403, 410]).toContain(res.status);
     }
   });
 

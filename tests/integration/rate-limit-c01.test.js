@@ -36,7 +36,7 @@ afterAll(async () => {
 
 /** GET → _csrf + sessiya cookie (agent orqali). */
 async function csrfSession(agent, path = '/user/login') {
-  const res = await agent.get(path);
+  const res = await agent.get(path).redirects(1);
   const m = res.text.match(/name="_csrf"\s+value="([^"]+)"/) || res.text.match(/window\.__CSRF_TOKEN = '([^']+)'/);
   return m ? m[1] : '';
 }

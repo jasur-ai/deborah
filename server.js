@@ -174,8 +174,9 @@ export async function createApp() {
   const httpServer = createServer(app);
   // Render reverse-proxy keep-alive race (502) oldini olish:
   // Node default keepAliveTimeout (5s) Render proxy keep-alive'dan qisqa.
-  httpServer.keepAliveTimeout = 120_000;
-  httpServer.headersTimeout = 125_000;
+  // Test muhitida keep-alive qisqa qoladi, aks holda fetch() socketlari server.close() ni 120s ushlaydi.
+  httpServer.keepAliveTimeout = CONFIG.NODE_ENV === 'test' ? 2_000 : 120_000;
+  httpServer.headersTimeout = CONFIG.NODE_ENV === 'test' ? 5_000 : 125_000;
 
   const io = new Server(httpServer, {
     cors: { origin: '*', methods: ['GET', 'POST'] },
@@ -272,8 +273,27 @@ export async function createApp() {
   app.use(express.static(join(__dirname, 'public'), {
     maxAge: CONFIG.NODE_ENV === 'production' ? '1d' : 0,
     setHeaders: (res2, filePath) => {
-      if (/\.(?:css|js|mjs)$/i.test(filePath) || /(?:og-image|poster|logo-vintage|logo-icon)/i.test(filePath)) {
+      if (CONFIG.NODE_ENV !== 'production') {
+        if (/\.(?:css|js|mjs)$/i.test(filePath) || /(?:og-image|poster|logo-vintage|logo-icon)/i.test(filePath)) {
+          res2.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        }
+        return;
+      }
+      if (/(?:og-image|poster|logo-vintage|logo-icon|sw\.js|manifest\.json)/i.test(filePath)) {
         res2.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        return;
+      }
+      if (/\.(?:css|js|mjs)$/i.test(filePath)) {
+        const reqUrl = String(res2.req?.url || '');
+        if (/[?&]v=/.test(reqUrl)) {
+          res2.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        } else {
+          res2.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+        }
+        return;
+      }
+      if (/\.(?:webp|png|jpe?g|svg|woff2?|ico)$/i.test(filePath)) {
+        res2.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
       }
     },
   }));
@@ -807,6 +827,7 @@ if (isMainModule) {
       try { io.close(); } catch (_) {}
       if (server && server.listening) {
         server.close(() => process.exit(0));
+        if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
       } else {
         process.exit(0);
       }

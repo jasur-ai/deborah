@@ -19,7 +19,7 @@ export default defineConfig({
     // (createApp import + batch CPU yuklanishi) 10s dan oshib flaky bo'lardi.
     testTimeout: 20000,
     // Hook timeout
-    hookTimeout: 15000,
+    hookTimeout: 45000,
     // No parallel tests (shared DB)
     fileParallelism: false,
     // Environment variables

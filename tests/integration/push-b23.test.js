@@ -29,7 +29,7 @@ function freshAgent() {
 }
 
 async function getCsrf(agent, path = '/user/login') {
-  const res = await agent.get(path);
+  const res = await agent.get(path).redirects(1);
   const m = res.text.match(/name="_csrf" value="([^"]+)"/);
   return m ? m[1] : null;
 }

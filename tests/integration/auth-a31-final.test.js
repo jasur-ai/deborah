@@ -18,6 +18,7 @@ import supertest from 'supertest';
 import { createApp } from '../../server.js';
 import { snapshotDb, restoreDb } from '../helpers/setup.js';
 import { fb } from '../../firebase/admin.js';
+import { ADMIN_MFA_FROZEN } from '../../src/modules/auth/admin-security.js';
 import { safeKey, hashPassword } from '../../utils/helpers.js';
 import { generate } from 'otplib';
 
@@ -170,7 +171,6 @@ describe('AUTH A-31 — Massive Final Checkpoint', () => {
     const userKey = safeKey(uname);
     const agent = supertest.agent(app);
     await registerUser(agent, uname, 'parol-2026-x-uzun', null, nextIp());
-    await loginUser(agent, uname);
     // Roli student bo'lishi kerak
     const u = await fb.get(`users/${userKey}`);
     expect(u.val().role).toBe('student');
@@ -179,8 +179,8 @@ describe('AUTH A-31 — Massive Final Checkpoint', () => {
     await fb.set(`users/${userKey}/role`, 'teacher');
     await fb.set(`users/${userKey}/role_version`, 2);
     const panel = await agent.get('/user/panel');
-    // Eski sessiya BEKOR qilinishi kerak (A-31 review fix — roleVersion har
-    // 60s tekshiriladi). 401 JSON (supertest Accept:json) yoki 302 → /user/login.
+    // Eski sessiya BEKOR qilinishi kerak (A-31 review fix).
+    // 401 JSON (supertest Accept:json) yoki 302 → /user/login.
     if (panel.status === 401) {
       expect(panel.body.error).toBeTruthy();
     } else {
@@ -249,13 +249,17 @@ describe('AUTH A-31 — Massive Final Checkpoint', () => {
         _csrf: csrf, username: process.env.ADMIN_USER || 'admin',
         password: process.env.ADMIN_PASS || 'admin',
       });
-      // MFA'siz → forced enroll sahifasiga (dashboard emas)
       expect(res.status).toBe(302);
-      expect(res.headers.location).toBe('/admin/mfa/enroll');
-      // Dashboard'ga kira olmaydi
-      const dash = await agent.get('/admin/dashboard');
-      expect([302, 401]).toContain(dash.status);
-      expect(dash.status).not.toBe(200);
+      if (ADMIN_MFA_FROZEN) {
+        expect(res.headers.location).toBe('/admin/dashboard');
+      } else {
+        // MFA'siz → forced enroll sahifasiga (dashboard emas)
+        expect(res.headers.location).toBe('/admin/mfa/enroll');
+        // Dashboard'ga kira olmaydi
+        const dash = await agent.get('/admin/dashboard');
+        expect([302, 401]).toContain(dash.status);
+        expect(dash.status).not.toBe(200);
+      }
     } finally {
       if (prev === undefined) delete process.env.ADMIN_MFA_MANDATORY;
       else process.env.ADMIN_MFA_MANDATORY = prev;

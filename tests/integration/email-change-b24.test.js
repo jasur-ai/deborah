@@ -25,7 +25,7 @@ async function extractCsrf(html) {
 }
 
 async function registerUser(agent, username, email = EMAIL) {
-  const regPage = await agent.get('/user/login?mode=reg').redirects(0);
+  const regPage = await agent.get('/user/login?mode=reg').redirects(1);
   const csrf = await extractCsrf(regPage.text);
   const res = await agent.post('/user/login').type('form').send({
     _csrf: csrf,

@@ -49,7 +49,7 @@ describe('AUTH D-03 — Redis service wiring (integration)', () => {
 
   it('login page + session ishlaydi (Redis/MemoryStore) ', async () => {
     const agent = supertest.agent(app);
-    const res = await agent.get('/user/login');
+    const res = await agent.get('/');
     expect(res.status).toBe(200);
     // Session cookie set bo'ldi
     expect(res.headers['set-cookie']).toBeTruthy();
