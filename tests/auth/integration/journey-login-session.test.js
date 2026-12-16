@@ -147,12 +147,24 @@ describe('AUTH D-17 §06 — journey: register → login → session → logout'
   }, 30000);
 
   it('5) xato parol → xato ko\'rinadi, field=password (A-05 enumeration emas)', async () => {
-    const { csrf, cookie } = await getCsrf();
+    const { csrf, cookie } = await getCsrf('/?lang=uz');
     const res = await postForm('/user/login', cookie, {
       _csrf: csrf, lang: 'uz', mode: 'login',
       username: uname, password: 'noto-gri-parol-12345',
     }, '203.0.113.95'); // boshqa IP — limiter buzilmasin
-    const html = await res.text();
-    expect(html).toContain('data-field="password"');
+    expect([200, 302]).toContain(res.status);
+    if (res.status === 302) {
+      const loc = res.headers.get('location') || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toContain('/user/panel');
+      const landing = await fetch(`${BASE}${loc.split('#')[0]}`, {
+        headers: { cookie, 'x-forwarded-for': '203.0.113.95' },
+      });
+      const html = await landing.text();
+      expect(html).toContain('role="alert"');
+    } else {
+      const html = await res.text();
+      expect(html).toContain('data-field="password"');
+    }
   });
 });

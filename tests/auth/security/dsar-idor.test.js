@@ -243,17 +243,25 @@ describe('AUTH D-23 §21 — DSAR IDOR va himoya', () => {
 
   it('6) delete\'dan keyin login blok (soft-deleted user kirish olmaydi)', async () => {
     // A user delete qilingan — qayta login blok (D-23 §09)
-    const { csrf, cookie } = await getCsrf();
+    const { csrf, cookie } = await getCsrf('/?lang=uz');
     const res = await postForm('/user/login', cookie, {
       _csrf: csrf, lang: 'uz', mode: 'login',
       username: unameA, password: PW,
     }, XFF);
-    // Generic blok xabari (enumeration yo'q) — login muvaffaqiyatsiz,
-    // login sahifasi qaytadi (302 redirect EMAS)
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    // deleted user: status='blocked' → checkUserLockout permanent blok →
-    // login sahifasi xato bilan qaytadi (riskBlocked/locked — generic)
-    expect(html).toContain('_csrf');
+    // Generic blok xabari (enumeration yo'q) — login muvaffaqiyatsiz:
+    // landing /#auth ga error bilan redirect (yoki 200), /user/panel ga EMAS.
+    expect([200, 302]).toContain(res.status);
+    if (res.status === 302) {
+      const loc = res.headers.get('location') || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toContain('/user/panel');
+      const follow = await fetch(`${BASE}${loc.split('#')[0]}`, {
+        headers: { cookie, 'x-forwarded-for': XFF },
+      });
+      expect(await follow.text()).toContain('_csrf');
+    } else {
+      const html = await res.text();
+      expect(html).toContain('_csrf');
+    }
   });
 });

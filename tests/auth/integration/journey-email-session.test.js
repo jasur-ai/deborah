@@ -108,7 +108,7 @@ describe('AUTH D-17 §11 — session revoke journey', () => {
 
     // 2-brauzer login
     const agent2 = supertest.agent(app);
-    const loginPage = await agent2.get('/user/login?lang=uz');
+    const loginPage = await agent2.get('/user/login?lang=uz').redirects(1);
     const lcsrf = loginPage.text.match(/name="_csrf" value="([^"]+)"/);
     const login = await agent2.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: lcsrf ? lcsrf[1] : '', username: uname, password: 'sirli-parol-2026-x', lang: 'uz',
@@ -148,7 +148,7 @@ describe('AUTH D-17 §11 — session revoke journey', () => {
 
     // 2-brauzer
     const agent2 = supertest.agent(app);
-    const loginPage = await agent2.get('/user/login?lang=uz');
+    const loginPage = await agent2.get('/user/login?lang=uz').redirects(1);
     const lcsrf = loginPage.text.match(/name="_csrf" value="([^"]+)"/);
     await agent2.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: lcsrf ? lcsrf[1] : '', username: uname, password: 'sirli-parol-2026-x', lang: 'uz',

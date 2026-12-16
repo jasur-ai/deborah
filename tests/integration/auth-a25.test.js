@@ -47,7 +47,7 @@ async function adminReauth(agent, csrf) {
 }
 
 async function registerUser(agent, username, opts = {}) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const body = {
     mode: 'reg', consent: 'on', _csrf: csrf, username,
@@ -82,7 +82,7 @@ describe('AUTH A-25 — session hardening + teacher approval (Entra PIM)', () =>
 
     // Yangi brauzer (sessiya yo'q): login remember=on
     const loginAgent = supertest.agent(app);
-    const page = await loginAgent.get('/user/login?lang=uz');
+    const page = await loginAgent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const loginIp = nextIp(); // device-bound: login va restore BIR XIL IP bo'lishi shart
     const login = await loginAgent
@@ -236,7 +236,7 @@ describe('AUTH A-25 — session hardening + teacher approval (Entra PIM)', () =>
     await registerUser(agent, uname);
     // login (session olish)
     const loginAgent = supertest.agent(app);
-    const page = await loginAgent.get('/user/login?lang=uz');
+    const page = await loginAgent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const ip = nextIp();
     const login = await loginAgent

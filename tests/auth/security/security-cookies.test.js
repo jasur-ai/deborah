@@ -17,7 +17,7 @@ describe('AUTH D-18 §07 — session cookie flags (A-02)', () => {
 
   it('login sahifasi session cookie: httpOnly + SameSite=Lax + Path=/', async () => {
     const req = await createRequest();
-    const res = await req.get('/user/login').expect(200);
+    const res = await req.get('/user/login').redirects(1).expect(200);
     const setCookie = (res.headers['set-cookie'] || []).join(';');
     expect(setCookie).toContain('connect.sid=');
     expect(setCookie.toLowerCase()).toContain('httponly');

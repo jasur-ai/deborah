@@ -35,7 +35,7 @@ function csrfFrom(html) {
 }
 
 async function registerUser(agent, uname, xff) {
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login')
     .set('x-forwarded-for', xff)
@@ -87,7 +87,7 @@ describe('AUTH C-06 — credential stuffing + OTP bombing', () => {
     // 10 ta turli (mavjud bo'lmagan) username'da fail — bir IP'dan
     for (let i = 0; i < 10; i++) {
       const agent = supertest.agent(app);
-      const page = await agent.get('/user/login');
+      const page = await agent.get('/user/login').redirects(1);
       const csrf = csrfFrom(page.text);
       await agent.post('/user/login')
         .set('x-forwarded-for', xff)
@@ -96,7 +96,7 @@ describe('AUTH C-06 — credential stuffing + OTP bombing', () => {
     }
     // 11-chisi — stuffing block qaytishi kerak (Redis bo'lsa)
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login');
+    const page = await agent.get('/user/login').redirects(1);
     const csrf = csrfFrom(page.text);
     const res = await agent.post('/user/login')
       .set('x-forwarded-for', xff)

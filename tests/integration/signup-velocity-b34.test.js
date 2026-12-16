@@ -40,7 +40,7 @@ function csrfFrom(html) {
 }
 
 async function getCsrf(agent) {
-  const res = await agent.get('/user/login');
+  const res = await agent.get('/user/login').redirects(1);
   return csrfFrom(res.text);
 }
 

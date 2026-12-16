@@ -96,7 +96,7 @@ describe('AUTH D-17 §08 — MFA journey', () => {
 
     // Logout → login → MFA challenge
     await agent.get('/user/logout');
-    const loginPage = await agent.get('/user/login');
+    const loginPage = await agent.get('/user/login').redirects(1);
     const loginCsrf = loginPage.text.match(/name="_csrf" value="([^"]+)"/);
     const login = await agent
       .post('/user/login').set('x-forwarded-for', nextIp()).type('form')
@@ -138,7 +138,7 @@ describe('AUTH D-17 §08 — MFA journey', () => {
     await agent.post('/api/mfa/totp/enable').set('x-csrf-token', csrf).send({ token: code }).set('x-forwarded-for', nextIp());
 
     await agent.get('/user/logout');
-    const lp = await agent.get('/user/login');
+    const lp = await agent.get('/user/login').redirects(1);
     const lcs = lp.text.match(/name="_csrf" value="([^"]+)"/);
     const login = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form')
       .send({ _csrf: lcs ? lcs[1] : '', lang: 'uz', mode: 'login', username: uname, password: 'sirli-parol-2026-x' });

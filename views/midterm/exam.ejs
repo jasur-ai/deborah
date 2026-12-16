@@ -287,6 +287,7 @@
           keepalive: !!keepalive
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) {
+            if (j && typeof j === 'object') j._httpStatus = r.status;
             if (r.status === 403 && !_retried && (!j || /csrf/i.test(String(j.error || '')))) {
               return fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' })
                 .then(function (cr) { return cr.json().catch(function () { return {}; }); })
@@ -308,6 +309,34 @@
         if (progTxt) progTxt.textContent = (index + 1) + ' / ' + total;
         if (progBar) progBar.style.width = Math.round(((index + 1) / Math.max(1, total)) * 100) + '%';
         if (qnumEl) qnumEl.textContent = 'Savol ' + (index + 1) + ' / ' + total;
+        if (nextBtn) {
+          nextBtn.textContent = (total > 0 && index + 1 >= total) ? 'Yakunlash va topshirish ✓' : 'Keyingi savol →';
+        }
+      }
+
+      var advanceRetryTimer = null;
+      function showRetryAction(labelText, fn) {
+        if (!statusEl) return;
+        say('err', labelText + ' ');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mt-btn';
+        btn.style.cssText = 'min-height:36px;margin-left:8px;padding:4px 12px;font-size:.82rem';
+        btn.textContent = 'Qayta urinish';
+        btn.addEventListener('click', fn);
+        statusEl.appendChild(btn);
+      }
+      function syncQuestionFallback() {
+        return fetch('/api/midterm/question?id=' + encodeURIComponent(MT.id) + '&token=' + encodeURIComponent(MT.token), { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) {
+            if (r.status === 410 || r.status === 409) { showResult({}); return null; }
+            return r.json().catch(function () { return null; });
+          })
+          .then(function (j) {
+            if (j) handlePayload(j);
+            return j;
+          })
+          .catch(function () { return null; });
       }
 
       function toggleStage(isBreak) {
@@ -441,24 +470,52 @@
         return j;
       }
 
-      function resumeBreak() {
+      function resumeBreak(retryAttempt) {
         if (state.busy || state.done) return;
+        var attempt = Number(retryAttempt) || 0;
+        clearTimeout(advanceRetryTimer);
         state.busy = true;
         if (breakResumeBtn) breakResumeBtn.disabled = true;
         postJson('/api/midterm/resume-break', { id: MT.id, token: MT.token }).then(function (j) {
           state.busy = false;
           if (breakResumeBtn) breakResumeBtn.disabled = false;
-          if (!j || (!j.ok && !j.done)) { say('err', (j && j.message) || 'Xatolik'); return; }
+          if (j && (j.done || j._httpStatus === 410 || j._httpStatus === 409 || j.error === 'closed' || j.error === 'finished')) {
+            showResult(j);
+            return;
+          }
+          if (!j || (!j.ok && !j.done)) {
+            if (attempt < 3) {
+              var delays = [1500, 3000, 5000];
+              say('info', 'Davom etilmoqda — qayta ulanilmoqda…');
+              advanceRetryTimer = setTimeout(function () { resumeBreak(attempt + 1); }, delays[attempt] || 3000);
+            } else {
+              syncQuestionFallback().then(function (synced) {
+                if (!synced || (!synced.ok && !synced.done)) {
+                  showRetryAction((j && j.message) || 'Tarmoq xatosi — davom etish uchun bosing.', function () { resumeBreak(0); });
+                }
+              });
+            }
+            return;
+          }
+          say('', '');
           handlePayload(j);
         }).catch(function () {
           state.busy = false;
           if (breakResumeBtn) breakResumeBtn.disabled = false;
+          if (attempt < 3) {
+            var delays = [1500, 3000, 5000];
+            advanceRetryTimer = setTimeout(function () { resumeBreak(attempt + 1); }, delays[attempt] || 3000);
+          } else {
+            showRetryAction('Tarmoq uzildi.', function () { resumeBreak(0); });
+          }
         });
       }
 
-      function advance(withAnswer) {
-        if (state.busy) return;
+      function advance(withAnswer, retryAttempt) {
+        if (state.busy || state.done) return;
+        var attempt = Number(retryAttempt) || 0;
         clearTimeout(saveT);
+        clearTimeout(advanceRetryTimer);
         state.busy = true;
         if (nextBtn) nextBtn.disabled = true;
         say('info', 'Keyingi savol…');
@@ -468,13 +525,36 @@
         }).then(function (j) {
           state.busy = false;
           if (nextBtn) nextBtn.disabled = false;
-          if (!j || (!j.ok && !j.done)) { say('err', (j && j.message) || 'Xatolik'); return; }
+          if (j && (j.done || j._httpStatus === 410 || j._httpStatus === 409 || j.error === 'closed' || j.error === 'finished')) {
+            showResult(j);
+            return;
+          }
+          if (!j || (!j.ok && !j.done)) {
+            if (attempt < 3 && (!j || !j._httpStatus || j._httpStatus >= 500 || j._httpStatus === 403)) {
+              var delays = [1500, 3000, 5000];
+              say('info', 'Qayta yuborilmoqda…');
+              advanceRetryTimer = setTimeout(function () { advance(withAnswer, attempt + 1); }, delays[attempt] || 3000);
+            } else {
+              syncQuestionFallback().then(function (synced) {
+                if (!synced || (!synced.ok && !synced.done)) {
+                  showRetryAction((j && j.message) || 'Xatolik yuz berdi.', function () { advance(withAnswer, 0); });
+                }
+              });
+            }
+            return;
+          }
           say('', '');
           handlePayload(j);
         }).catch(function (e) {
           state.busy = false;
           if (nextBtn) nextBtn.disabled = false;
-          say('err', 'Tarmoq xatosi: ' + e.message);
+          if (attempt < 3) {
+            var delays = [1500, 3000, 5000];
+            say('info', 'Aloqa sekin — qayta urinilmoqda…');
+            advanceRetryTimer = setTimeout(function () { advance(withAnswer, attempt + 1); }, delays[attempt] || 3000);
+          } else {
+            showRetryAction('Tarmoq xatosi: ' + (e && e.message ? e.message : ''), function () { advance(withAnswer, 0); });
+          }
         });
       }
 
@@ -532,11 +612,14 @@
         }
       }
 
+      var exitSentEventId = null;
       function reportExit() {
         if (!MT.started || state.done || internalNav) return;
         if (!activeHideEventId) {
           activeHideEventId = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
         }
+        if (exitSentEventId === activeHideEventId) return;
+        exitSentEventId = activeHideEventId;
         var payload = {
           id: MT.id,
           token: MT.token,
@@ -544,11 +627,20 @@
           clientEventId: activeHideEventId
         };
         try {
-          if (navigator.sendBeacon) {
-            navigator.sendBeacon('/api/midterm/exit', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
-          }
-        } catch (_) {}
-        postJson('/api/midterm/exit', payload, true).then(applyExitState).catch(function () {});
+          postJson('/api/midterm/exit', payload, true).then(applyExitState).catch(function () {
+            try {
+              if (navigator.sendBeacon) {
+                navigator.sendBeacon('/api/midterm/exit', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+              }
+            } catch (_) {}
+          });
+        } catch (_) {
+          try {
+            if (navigator.sendBeacon) {
+              navigator.sendBeacon('/api/midterm/exit', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+            }
+          } catch (_) {}
+        }
       }
 
       document.addEventListener('visibilitychange', function () {

@@ -45,7 +45,7 @@ async function postRegister(agent, username, extra = {}) {
 }
 
 async function login(agent, username, password = 'parol-2026-x-uzun') {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   return agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     _csrf: csrf, username, password, lang: 'uz',

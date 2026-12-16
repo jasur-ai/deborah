@@ -44,7 +44,7 @@ function csrfFromPanel(html) {
 const PASSWORD = 'parol-2026-x-uzun';
 
 async function registerUser(agent, username) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login')
     .set('x-forwarded-for', nextIp())
@@ -55,7 +55,7 @@ async function registerUser(agent, username) {
 
 async function login(username) {
   const fresh = supertest.agent(app);
-  const page = await fresh.get('/user/login?lang=uz');
+  const page = await fresh.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const ip = nextIp();
   const res = await fresh.post('/user/login')
@@ -88,7 +88,7 @@ async function registerPasskey(agent, csrf) {
 /** Anonim session + CSRF (public POST'lar ham global CSRF'dan o'tishi kerak). */
 async function anonSession() {
   const agent = supertest.agent(app);
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   return { agent, csrf: csrfFrom(page.text) };
 }
 

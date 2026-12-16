@@ -54,7 +54,7 @@ async function registerTeacher({ username, email, university = 'Toshkent Davlat 
 
 async function loginUser(username) {
   const agent = supertest.agent(app);
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const r = await agent.post('/user/login').type('form').set('x-forwarded-for', '203.0.113.43').send({
     _csrf: csrf, lang: 'uz', mode: 'login', username, password: PW,

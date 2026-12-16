@@ -54,7 +54,7 @@ async function adminReauth(agent, csrf) {
 
 async function registerAs(app_, agent, { username, email, password = 'parol-2026-x-uzun', teacher = false, university = '', subject = '', reason = '' }) {
   const ip = nextIp();
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const body = { mode: 'reg', consent: 'on', _csrf: csrf, username, email, password, lang: 'uz' };
   if (teacher) {
@@ -166,7 +166,7 @@ describe('AUTH A-19 — teacher approval flow', () => {
 
     // Qayta login (teacher rolida) → /teacher workspace ochiladi
     const agent2 = supertest.agent(app);
-    const loginPage = await agent2.get('/user/login?lang=uz');
+    const loginPage = await agent2.get('/user/login?lang=uz').redirects(1);
     const lcsrf = csrfFrom(loginPage.text);
     const login = await agent2.post('/user/login').type('form').send({
       _csrf: lcsrf, username: uname, password: 'parol-2026-x-uzun', lang: 'uz',
@@ -207,7 +207,7 @@ describe('AUTH A-19 — teacher approval flow', () => {
     // Rejected teacher — eski sessiya role_version o'zgarishi bilan bekor
     // (A-31 review fix). Qayta login → rad etilgan ekran.
     const agent2 = supertest.agent(app);
-    const loginPage = await agent2.get('/user/login?lang=uz');
+    const loginPage = await agent2.get('/user/login?lang=uz').redirects(1);
     const lcsrf = csrfFrom(loginPage.text);
     const login = await agent2.post('/user/login').type('form').send({
       _csrf: lcsrf, username: uname, password: 'parol-2026-x-uzun', lang: 'uz',

@@ -45,7 +45,7 @@ async function register(agent, { username, email }) {
 }
 
 async function login(agent, username) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     _csrf: csrf, username, password: 'sirli-parol-2026-x', lang: 'uz',
@@ -91,9 +91,9 @@ describe('AUTH D-18 §07 — session fixation', () => {
     const creator = supertest.agent(app);
     await register(creator, { username: uname, email: `${uname}@test.uz` });
 
-    // Pre-auth (attacker) sessiya — GET login sahifasi set-cookie beradi
+    // Pre-auth (attacker) sessiya — GET landing sahifasi set-cookie + _csrf beradi
     const attacker = supertest.agent(app);
-    const page = await attacker.get('/user/login?lang=uz');
+    const page = await attacker.get('/?lang=uz');
     const attackerSid = sessionCookieValue(page.headers);
     expect(attackerSid).toBeTruthy();
 
@@ -122,7 +122,7 @@ function sessionCookieValue(headers) {
 
 /** Login (parol) — set-cookie bilan qaytadi. */
 async function doLogin(agent, username) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     _csrf: csrf, username, password: 'sirli-parol-2026-x', lang: 'uz',
@@ -174,7 +174,7 @@ describe('AUTH D-18 §07 — MFA bypass', () => {
 
     // Logout → login → MFA challenge
     await agent.get('/user/logout').redirects(0);
-    const lp = await agent.get('/user/login?lang=uz');
+    const lp = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(lp.text);
     const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: csrf, username: uname, password: 'sirli-parol-2026-x', lang: 'uz',

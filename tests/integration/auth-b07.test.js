@@ -220,7 +220,7 @@ describe('AUTH B-07 — success UX + panel', () => {
     // Sessiya emailVerified=true bo'lishi kerak — yangi login
     // (verifyCode sessiyani yangilamaydi — route orqali yangilanadi; bu yerda
     // login qilib sessiyaga email_verified olamiz)
-    const loginPage = await agent.get('/user/login');
+    const loginPage = await agent.get('/user/login').redirects(1);
     const m = loginPage.text.match(/name="_csrf"\s+value="([^"]+)"/);
     const csrf = m ? m[1] : '';
     await agent.post('/user/login').type('form').send({

@@ -53,7 +53,7 @@
   window.__AUTH_PROVIDERS = { google: <%- oidcEnabled ? 'true' : 'false' %> };
 </script>
 
-<a class="skip-link" href="#main" data-i18n-skip>Asosiy kontentga o‘tish</a>
+<a href="#main" class="skip-link" data-i18n-skip>Asosiy kontentga o‘tish</a>
 <div class="modefx" id="modeFx" aria-hidden="true"></div>
 <div class="site">
 <!-- HEADER -->
@@ -81,7 +81,7 @@
       <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
       <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></svg>
     </button>
-    <button class="hbtn" id="hbtn" type="button" aria-label="Menyu" aria-haspopup="menu" aria-expanded="false" aria-controls="hmenu">
+    <button class="hbtn" id="hbtn" type="button" aria-label="Menyu" aria-haspopup="true" aria-expanded="false" aria-controls="hmenu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
   </div>
@@ -108,10 +108,10 @@
   </div>
 </div>
 <!-- MENYU (Kirish = yashirin o'qituvchi maydoni) -->
-<div class="hmenu" id="hmenu" role="menu">
-  <a href="/ustoz" role="menuitem" data-i18n="hm.kirish">Kirish</a>
-  <a href="#cast" role="menuitem" data-i18n="hm.cast">Cast</a>
-  <a href="#kontakt" role="menuitem" data-i18n="hm.documents">Hujjatlar</a>
+<div class="hmenu" id="hmenu" role="navigation" aria-label="Menyu">
+  <a href="/ustoz" data-i18n="hm.kirish">Kirish</a>
+  <a href="#cast" data-i18n="hm.cast">Cast</a>
+  <a href="#kontakt" data-i18n="hm.documents">Hujjatlar</a>
   <span class="hmenu-sep" aria-hidden="true"></span>
   <span class="hmenu-lbl" data-i18n="ftr.col4t">Til</span>
   <span class="lang hmenu-lang" role="group" aria-label="Til">
@@ -183,10 +183,10 @@
           </button>
         </div>
         <div class="sep"><span data-i18n="auth.or">yoki email bilan</span></div>
-        <div class="fld"><label for="lEmail" data-i18n="auth.loginId">Email yoki username</label><input id="lEmail" name="username" type="text" autocomplete="username" required></div>
+        <div class="fld"><label for="lEmail" data-i18n="auth.loginId">Email yoki username</label><input id="lEmail" name="username" type="text" autocomplete="username webauthn" autocapitalize="off" required></div>
         <div class="fld"><label for="lPass" data-i18n="auth.pass">Parol</label><span class="pw-wrap" style="display:block;position:relative"><input id="lPass" name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" data-pw-toggle="lPass" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button></span></div>
         <button class="btn btn-gold auth-submit" type="submit" data-i18n="auth.login">Kirish</button>
-        <div class="auth-msg" id="doneLogin"></div>
+        <div class="auth-msg" id="doneLogin" role="alert" aria-live="polite"></div>
       </form>
       <form id="fReg" action="/user/login" method="POST" style="display:none">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -210,7 +210,7 @@
           <label for="rConsent" style="font-size:.78rem;font-weight:400;line-height:1.45">Men <a href="/privacy" target="_blank" rel="noopener">maxfiylik siyosati</a> va <a href="/terms" target="_blank" rel="noopener">foydalanish shartlariga</a> roziman</label>
         </div>
         <button class="btn btn-gold auth-submit" type="submit" data-i18n="auth.register">Ro'yxatdan o'tish</button>
-        <div class="auth-msg" id="doneReg"></div>
+        <div class="auth-msg" id="doneReg" role="alert" aria-live="polite"></div>
       </form>
     </div>
   </section>
@@ -232,7 +232,7 @@
       <a href="/cookies" data-i18n="ftr.l7">Cookie siyosati</a>
       <a href="/legal" data-i18n="ftr.l8">Qonuniy ma'lumot</a>
     </div>
-    <div id="kontakt">
+    <div>
       <h4 data-i18n="ftr.col3t">Aloqa</h4>
       <a href="mailto:hello@deborah.uz">hello@deborah.uz</a>
     </div>

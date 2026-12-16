@@ -49,14 +49,14 @@ function nextIp() {
 async function loginAs(username) {
   const ip = nextIp();
   const agent = supertest.agent(app);
-  let page = await agent.get('/user/login?lang=uz');
+  let page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   await agent
     .post('/user/login')
     .set('x-forwarded-for', ip)
     .type('form')
     .send({ mode: 'reg', consent: 'on', _csrf: csrf, username, email: `${username}@test.uz`, password: PASSWORD, lang: 'uz' });
-  page = await agent.get('/user/login?lang=uz');
+  page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf2 = csrfFrom(page.text);
   await agent
     .post('/user/login')

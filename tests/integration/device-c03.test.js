@@ -39,7 +39,7 @@ function csrfFrom(html) {
 }
 
 async function registerWithDevice(agent, uname, fp, xff) {
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login')
     .set('x-forwarded-for', xff)
@@ -83,7 +83,7 @@ describe('AUTH C-03 — device fingerprint', () => {
 
     // Explicit register endpoint — idempotent upsert
     await new Promise((r) => setTimeout(r, 20)); // last_seen farqlanishi uchun
-    const csrf = csrfFrom((await agent.get('/user/panel')).text) || csrfFrom((await agent.get('/user/login')).text);
+    const csrf = csrfFrom((await agent.get('/user/panel')).text) || csrfFrom((await agent.get('/user/login').redirects(1)).text);
     const reg = await agent.post('/api/auth/device/register')
       .set('x-csrf-token', csrf)
       .send({ fingerprint: FP });

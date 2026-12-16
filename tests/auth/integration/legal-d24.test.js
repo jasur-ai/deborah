@@ -79,7 +79,7 @@ describe('AUTH D-24 — legal sahifalar', () => {
   });
 
   it('auth sahifalarida legal footer havolalari (login/register)', async () => {
-    const login = await fresh().get('/user/login');
+    const login = await fresh().get('/user/login').redirects(1);
     expect(login.status).toBe(200);
     expect(login.text).toContain('href="/cookies"');
     const register = await fresh().get('/user/register');

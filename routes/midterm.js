@@ -56,6 +56,11 @@ const MAX_EXITS = 3;
 const joinRate = new Map();
 function joinLimited(ip) {
   const now = Date.now();
+  if (joinRate.size > 1000) {
+    for (const [k, v] of joinRate) {
+      if (now - v.firstAt > RATE_WINDOW_MS) joinRate.delete(k);
+    }
+  }
   const e = joinRate.get(ip);
   if (!e || now - e.firstAt > RATE_WINDOW_MS) {
     joinRate.set(ip, { n: 1, firstAt: now });

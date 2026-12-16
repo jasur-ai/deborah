@@ -59,7 +59,7 @@ async function mkUser(key, role, opts = {}) {
 }
 
 async function login(agent, username) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     _csrf: csrf, username, password: 'parol-2026-x-uzun', lang: 'uz',
@@ -148,7 +148,7 @@ describe('AUTH B-16 — teacher SLA + limited mode', () => {
     await mkUser(key, 'teacher_rejected', { decidedAt: Date.now() - 31 * DAY });
 
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const reg = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       mode: 'reg', consent: 'on', _csrf: csrf, role: 'teacher', username: key,

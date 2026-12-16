@@ -201,8 +201,25 @@
     pending.add(type);
     setCmdPending(type, true);
     try {
-      const ack = await client.sendCommand(type, payload, opts);
-      return ack;
+      try {
+        const ack = await client.sendCommand(type, payload, opts);
+        return ack;
+      } catch (err) {
+        if (err && err.code === 'STALE_REVISION' && type !== 'cast:getSnapshot') {
+          const snap = await client.sendCommand('cast:getSnapshot', {}).catch(() => null);
+          if (snap && snap.state) {
+            phase = snap.state.phase || phase;
+            if (typeof snap.revision === 'number') {
+              revision = snap.revision;
+              client.setRevision(snap.revision);
+            }
+            updateControls();
+          }
+          const retryAck = await client.sendCommand(type, payload, opts);
+          return retryAck;
+        }
+        throw err;
+      }
     } finally {
       setCmdPending(type, false);
       pending.delete(type);
@@ -879,6 +896,8 @@
   function renderQuestion(q) {
     window.__lastQuestion = q; // reveal/hinge questionId uchun
     window.__curQuestionId__ = q && q.id ? q.id : (q && q.questionId ? q.questionId : null);
+    const oldExp = document.querySelector('#dir-question .dir-explanation');
+    if (oldExp) oldExp.remove();
     $('dir-q-text').textContent = q.text;
     const wrap = $('dir-q-options');
     wrap.innerHTML = '';
@@ -923,6 +942,8 @@
       if (bar && distTotal > 0) bar.style.width = pct + '%';
     });
     if (data.explanation) {
+      const prevEx = document.querySelector('#dir-question .dir-explanation');
+      if (prevEx) prevEx.remove();
       const ex = document.createElement('div');
       ex.className = 'dir-explanation cast-surface';
       ex.textContent = '💡 ' + data.explanation;
@@ -2693,6 +2714,9 @@
     }
   });
 
+  socket.on('disconnect', () => { setHealth('offline'); });
+  socket.on('reconnect_attempt', () => { setHealth('degraded'); });
+
   // Init
   socket.on('connect', () => {
     setHealth('online');
@@ -2711,9 +2735,12 @@
       if (res.state) {
         phase = res.state.phase || phase;
         revision = res.revision;
+        if (typeof res.revision === 'number') client.setRevision(res.revision);
+        document.body.dataset.paused = res.state.paused ? '1' : '0';
       }
       if (phase === 'ENDED') {
         document.body.classList.add('is-ended');
+        stopTimerUI();
         if (res.topN) lastFinalPodiumData = { final: true, topN: res.topN };
         renderDirectorShoxsupa(lastFinalPodiumData);
         fetchFullResultsData();
@@ -2721,6 +2748,17 @@
         if ($('dir-lobby')) $('dir-lobby').hidden = true;
         if ($('dir-question')) $('dir-question').hidden = false;
         renderQuestion(res.question);
+        if ((phase === 'QUESTION_OPEN' || phase === 'REVOTE_OPEN') && res.question.closesAt) {
+          closesAt = res.question.closesAt;
+          if (res.state && res.state.paused) {
+            stopTimerUI();
+            if ($('dir-timer-val')) $('dir-timer-val').textContent = '⏸';
+          } else {
+            startTimerUI();
+          }
+        } else {
+          stopTimerUI();
+        }
       }
       updateControls();
     }).catch(() => {});

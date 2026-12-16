@@ -32,7 +32,7 @@ describe('AUTH B-27 — /api/validate/password-breach', () => {
 
   async function withCsrf(fn) {
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login');
+    const page = await agent.get('/user/login').redirects(1);
     const csrf = csrfFrom(page.text);
     expect(csrf).toBeTruthy();
     return fn(agent, csrf);

@@ -52,14 +52,18 @@ router.get('/user/yakuniy', async (req, res) => {
     const panelLang = resolvePanelLang(req.cookies?.lang);
     const panelCopy = PANEL_COPY[panelLang] || PANEL_COPY.uz;
     const htmlLang = htmlLangOf(panelLang);
+    const initialTab = req.query.tab === 'mock' ? 'mock' : 'subtest';
     const initialCatalog = await getStudentCatalog(user.safeKey);
 
     res.render('user/yakuniy', {
-      title: 'Subtestlar va Mock Yakuniy — Deborah',
+      title: initialTab === 'mock' ? 'Mock yakuniy — Deborah' : 'Subtestlar — Deborah',
+      active: initialTab === 'mock' ? 'yakuniy-mock' : 'yakuniy-subtest',
+      initialTab,
       username: user.username || user.safeKey,
       role: 'student',
       panelLang,
       panelCopy,
+      fullCopy: panelCopy,
       htmlLang,
       initialCatalog,
       csrfToken: req.session?.csrfToken || '',

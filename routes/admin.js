@@ -55,34 +55,261 @@ router.use(studentRoutes);
 router.use(examBankAdminRoutes);
 
 // ── Dashboard ──
-router.get('/dashboard', async (req, res) => {
-  try {
-    const [usersSnap, gamesSnap, fansSnap, adminMfaActive] = await Promise.all([
-      fb.get(DB_PATHS.USERS),
-      fb.get(DB_PATHS.GAME_SESSIONS),
-      fb.get(DB_PATHS.MOCK_FANS),
-      getMfaStatus(ADMIN_MFA_ACCOUNT).then((s) => s.status === 'active').catch(() => false),
-    ]);
+async function computeAdminOverview() {
+  const [
+    usersSnap,
+    gamesSnap,
+    fansSnap,
+    resultsSnap,
+    castHistSnap,
+    castSessSnap,
+    midtermsSnap,
+    midtermAttSnap,
+    examBanksSnap,
+    examResultsPubSnap,
+    studentsSnap,
+    groupsSnap,
+    publicTestsSnap,
+  ] = await Promise.all([
+    fb.get(DB_PATHS.USERS).catch(() => null),
+    fb.get(DB_PATHS.GAME_SESSIONS).catch(() => null),
+    fb.get(DB_PATHS.MOCK_FANS).catch(() => null),
+    fb.get(DB_PATHS.RESULTS).catch(() => null),
+    fb.get('cast_game_history').catch(() => null),
+    fb.get('cast_sessions').catch(() => null),
+    fb.get('midterms').catch(() => null),
+    fb.get('midterm_attempts').catch(() => null),
+    fb.get('exam_banks').catch(() => null),
+    fb.get('exam_bank_results/public').catch(() => null),
+    fb.get('students').catch(() => null),
+    fb.get('groups').catch(() => null),
+    fb.get(DB_PATHS.PUBLIC_TESTS).catch(() => null),
+  ]);
 
-    const users = usersSnap.val() || {};
-    let totalTests = 0;
-    let studentsCount = 0;
-    let teachersCount = 0;
-    Object.values(users).forEach(u => {
-      totalTests += u.tests ? Object.keys(u.tests).length : 0;
-      const role = u.role || 'student';
-      if (role === 'teacher') teachersCount++;
-      else if (role === 'student') studentsCount++;
+  const users = usersSnap?.exists?.() ? (usersSnap.val() || {}) : {};
+  const games = gamesSnap?.exists?.() ? (gamesSnap.val() || {}) : {};
+  const fans = fansSnap?.exists?.() ? (fansSnap.val() || {}) : {};
+  const results = resultsSnap?.exists?.() ? (resultsSnap.val() || {}) : {};
+  const castHistory = castHistSnap?.exists?.() ? (castHistSnap.val() || {}) : {};
+  const castSessions = castSessSnap?.exists?.() ? (castSessSnap.val() || {}) : {};
+  const midterms = midtermsSnap?.exists?.() ? (midtermsSnap.val() || {}) : {};
+  const midtermAttempts = midtermAttSnap?.exists?.() ? (midtermAttSnap.val() || {}) : {};
+  const examBanks = examBanksSnap?.exists?.() ? (examBanksSnap.val() || {}) : {};
+  const examResultsPub = examResultsPubSnap?.exists?.() ? (examResultsPubSnap.val() || {}) : {};
+  const students = studentsSnap?.exists?.() ? (studentsSnap.val() || {}) : {};
+  const groups = groupsSnap?.exists?.() ? (groupsSnap.val() || {}) : {};
+  const publicTests = publicTestsSnap?.exists?.() ? (publicTestsSnap.val() || {}) : {};
+
+  let totalTests = 0;
+  let studentsCount = 0;
+  let teachersCount = 0;
+  let teacherPendingCount = 0;
+  let blockedCount = 0;
+  let vipCount = 0;
+  let newLast7d = 0;
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+  Object.values(users).forEach((u) => {
+    if (!u || typeof u !== 'object') return;
+    totalTests += u.tests ? Object.keys(u.tests).length : 0;
+    const r = u.role || 'student';
+    if (r === 'teacher') teachersCount += 1;
+    else if (r === 'teacher_pending') teacherPendingCount += 1;
+    else if (r === 'student') studentsCount += 1;
+    if (u.status === 'blocked') blockedCount += 1;
+    if (u.isVip) vipCount += 1;
+    if (Number(u.created_at || 0) >= weekAgo) newLast7d += 1;
+  });
+
+  let activeLegacyGames = 0;
+  Object.values(games).forEach((g) => {
+    if (g?.state?.status && g.state.status !== 'ended') activeLegacyGames += 1;
+  });
+
+  let liveCastSessions = 0;
+  Object.values(castSessions).forEach((s) => {
+    const ph = s?.state?.phase || s?.meta?.status;
+    if (ph && ph !== 'ENDED' && ph !== 'ended') liveCastSessions += 1;
+  });
+
+  let activeCastGames = 0;
+  let archivedCastGames = 0;
+  let castPlayersTotal = 0;
+  const mergedRecentGames = [];
+
+  Object.entries(castHistory).forEach(([id, rec]) => {
+    if (!rec || typeof rec !== 'object') return;
+    if (rec.status === 'archived') archivedCastGames += 1;
+    else activeCastGames += 1;
+    const pCount = Number(rec.playerCount || (Array.isArray(rec.players) ? rec.players.length : 0));
+    castPlayersTotal += pCount;
+    mergedRecentGames.push({
+      id,
+      source: 'cast_history',
+      code: rec.joinCode || id,
+      testName: rec.title || 'Cast o‘yini',
+      host: rec.ownerName || rec.ownerId || '',
+      date: Number(rec.endedAt || rec.createdAt || 0),
+      totalPlayers: pCount,
+      questionCount: Number(rec.questionCount || 0),
+      status: rec.status || 'active',
+      leaderboard: (Array.isArray(rec.podium) ? rec.podium : []).map((p) => ({
+        name: p.displayAlias || 'Ishtirokchi',
+        score: Number(p.score || 0),
+        rank: p.rank || 0,
+      })),
     });
+  });
 
-    const stats = {
-      usersCount: Object.keys(users).length,
+  let legacyPlayersTotal = 0;
+  Object.entries(results).forEach(([code, r]) => {
+    if (!r || typeof r !== 'object') return;
+    const pCount = Number(r.totalPlayers || 0);
+    legacyPlayersTotal += pCount;
+    mergedRecentGames.push({
+      id: code,
+      source: 'legacy',
+      code,
+      testName: r.test_name || 'Test',
+      host: r.host || '',
+      date: Number(r.date || 0),
+      totalPlayers: pCount,
+      questionCount: 0,
+      status: 'legacy',
+      leaderboard: Array.isArray(r.leaderboard) ? r.leaderboard : [],
+    });
+  });
+
+  mergedRecentGames.sort((a, b) => (b.date || 0) - (a.date || 0));
+
+  let openMidterms = 0;
+  let closedMidterms = 0;
+  Object.values(midterms).forEach((m) => {
+    if (!m || typeof m !== 'object') return;
+    if (m.status === 'open') openMidterms += 1;
+    else if (m.status === 'closed') closedMidterms += 1;
+  });
+
+  let totalMidtermAttempts = 0;
+  Object.values(midtermAttempts).forEach((byMid) => {
+    if (byMid && typeof byMid === 'object') {
+      totalMidtermAttempts += Object.keys(byMid).length;
+    }
+  });
+
+  let totalBankQuestions = 0;
+  let totalSubtestSlices = 0;
+  Object.values(examBanks).forEach((b) => {
+    if (!b || typeof b !== 'object') return;
+    const qLen = Array.isArray(b.questions) ? b.questions.length : (Number(b.count) || 0);
+    totalBankQuestions += qLen;
+    totalSubtestSlices += qLen > 0 ? Math.ceil(qLen / 25) : 0;
+  });
+
+  let totalBankPublicEntries = 0;
+  Object.values(examResultsPub).forEach((byTarget) => {
+    if (byTarget && typeof byTarget === 'object') {
+      totalBankPublicEntries += Object.keys(byTarget).length;
+    }
+  });
+
+  const fanStats = Object.entries(fans).map(([k, f]) => ({
+    name: f?.name || k,
+    count: f?.count || (f?.questions?.length || 0),
+    attempts: f?.attempts || 0,
+  }));
+
+  const userCount = Object.keys(users).length;
+  const totalCastGames = Object.keys(castHistory).length;
+  const totalResults = totalCastGames + Object.keys(results).length;
+  const totalPlayers = castPlayersTotal + legacyPlayersTotal;
+  const activeGames = activeLegacyGames + liveCastSessions;
+
+  return {
+    users,
+    stats: {
+      usersCount: userCount,
       studentsCount,
       teachersCount,
-      gamesCount: gamesSnap.exists() ? Object.keys(gamesSnap.val() || {}).length : 0,
+      teacherPendingCount,
+      blockedCount,
+      vipCount,
+      newLast7d,
+      gamesCount: Math.max(Object.keys(games).length, totalCastGames) + (Object.keys(castSessions).length > 0 ? 0 : 0),
+      castGamesCount: totalCastGames,
+      activeCastGames,
+      archivedCastGames,
+      liveCastSessions,
       testsCount: totalTests,
-      fansCount: fansSnap.exists() ? Object.keys(fansSnap.val() || {}).length : 0,
-    };
+      publicTestsCount: Object.keys(publicTests).length,
+      fansCount: Object.keys(fans).length,
+      midtermsCount: Object.keys(midterms).length,
+      openMidterms,
+      closedMidterms,
+      totalMidtermAttempts,
+      examBanksCount: Object.keys(examBanks).length,
+      totalBankQuestions,
+      totalSubtestSlices,
+      totalBankPublicEntries,
+      studentsRegistryCount: Object.keys(students).length,
+      groupsCount: Object.keys(groups).length,
+      resultsCount: totalResults,
+      totalPlayers,
+      activeGames,
+    },
+    apiStats: {
+      userCount,
+      totalTests,
+      publicTestsCount: Object.keys(publicTests).length,
+      activeGames,
+      liveCastSessions,
+      castGamesCount: totalCastGames,
+      activeCastGames,
+      archivedCastGames,
+      resultsCount: totalResults,
+      totalPlayers,
+      avgPlayers: totalResults > 0 ? Math.round((totalPlayers / totalResults) * 10) / 10 : 0,
+      fansCount: Object.keys(fans).length,
+      fanStats,
+      roleBreakdown: {
+        student: studentsCount,
+        teacher: teachersCount,
+        teacherPending: teacherPendingCount,
+        blocked: blockedCount,
+        vip: vipCount,
+        newLast7d,
+      },
+      midterms: {
+        total: Object.keys(midterms).length,
+        open: openMidterms,
+        closed: closedMidterms,
+        attempts: totalMidtermAttempts,
+      },
+      yakuniy: {
+        banks: Object.keys(examBanks).length,
+        subtests: totalSubtestSlices,
+        mocks: Object.keys(examBanks).length,
+        questions: totalBankQuestions,
+        publicRecords: totalBankPublicEntries,
+      },
+      registry: {
+        students: Object.keys(students).length,
+        groups: Object.keys(groups).length,
+      },
+      recentGames: mergedRecentGames.slice(0, 10),
+    },
+    mergedRecentGames,
+  };
+}
+
+router.get('/dashboard', async (req, res) => {
+  try {
+    const [overview, adminMfaActive] = await Promise.all([
+      computeAdminOverview(),
+      getMfaStatus(ADMIN_MFA_ACCOUNT).then((s) => s.status === 'active').catch(() => false),
+    ]);
+    const users = overview.users;
+    const stats = overview.stats;
 
     res.render('admin/dashboard', {
       title: 'Admin Panel',
@@ -569,18 +796,53 @@ router.post('/api/users/delete', requireAdminMfaStepUp, async (req, res) => {
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ── API: Get results ──
+// ── API: Get results (Cast history + legacy results merged) ──
 router.get('/api/results', async (req, res) => {
   try {
-    const snap = await fb.get(DB_PATHS.RESULTS);
-    const data = snap.val() || {};
-    const list = Object.entries(data)
-      .sort((a, b) => (b[1].date || 0) - (a[1].date || 0))
-      .map(([code, r]) => ({
-        code, testName: r.test_name || 'Test', host: r.host || '',
-        date: r.date || 0, totalPlayers: r.totalPlayers || 0,
-        leaderboard: r.leaderboard || [],
-      }));
+    const [snap, castSnap] = await Promise.all([
+      fb.get(DB_PATHS.RESULTS).catch(() => null),
+      fb.get('cast_game_history').catch(() => null),
+    ]);
+    const legacy = snap?.exists?.() ? (snap.val() || {}) : {};
+    const castHist = castSnap?.exists?.() ? (castSnap.val() || {}) : {};
+    const list = [];
+
+    Object.entries(castHist).forEach(([id, rec]) => {
+      if (!rec || typeof rec !== 'object') return;
+      list.push({
+        id,
+        source: 'cast_history',
+        code: rec.joinCode || id,
+        testName: rec.title || 'Cast o‘yini',
+        host: rec.ownerName || rec.ownerId || '',
+        date: Number(rec.endedAt || rec.createdAt || 0),
+        totalPlayers: Number(rec.playerCount || (Array.isArray(rec.players) ? rec.players.length : 0)),
+        questionCount: Number(rec.questionCount || 0),
+        status: rec.status || 'active',
+        leaderboard: (Array.isArray(rec.podium) ? rec.podium : []).map((p) => ({
+          name: p.displayAlias || 'Ishtirokchi',
+          score: Number(p.score || 0),
+        })),
+      });
+    });
+
+    Object.entries(legacy).forEach(([code, r]) => {
+      if (!r || typeof r !== 'object') return;
+      list.push({
+        id: code,
+        source: 'legacy',
+        code,
+        testName: r.test_name || 'Test',
+        host: r.host || '',
+        date: Number(r.date || 0),
+        totalPlayers: Number(r.totalPlayers || 0),
+        questionCount: 0,
+        status: 'legacy',
+        leaderboard: Array.isArray(r.leaderboard) ? r.leaderboard : [],
+      });
+    });
+
+    list.sort((a, b) => (b.date || 0) - (a.date || 0));
     res.json({ results: list });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -591,8 +853,15 @@ router.get('/api/results', async (req, res) => {
 router.post('/api/results/delete', async (req, res) => {
   try {
     const code = String(req.body?.code || '').trim();
-    if (!isValidDbKey(code)) return res.status(400).json({ error: 'Invalid code' });
-    await fb.remove(`${DB_PATHS.RESULTS}/${code}`);
+    const id = String(req.body?.id || '').trim();
+    const source = String(req.body?.source || '').trim();
+    const target = id || code;
+    if (!isValidDbKey(target)) return res.status(400).json({ error: 'Invalid code' });
+    if (source === 'cast_history') {
+      await fb.remove(`cast_game_history/${target}`);
+    } else {
+      await fb.remove(`${DB_PATHS.RESULTS}/${target}`);
+    }
     res.json({ success: true });
   }
   catch (err) { res.status(500).json({ error: err.message }); }
@@ -601,33 +870,8 @@ router.post('/api/results/delete', async (req, res) => {
 // ── API: Get stats ──
 router.get('/api/stats', async (req, res) => {
   try {
-    const [usersSnap, gamesSnap, fansSnap, resultsSnap] = await Promise.all([
-      fb.get(DB_PATHS.USERS), fb.get(DB_PATHS.GAME_SESSIONS),
-      fb.get(DB_PATHS.MOCK_FANS), fb.get(DB_PATHS.RESULTS),
-    ]);
-
-    const users = usersSnap.val() || {};
-    let totalTests = 0;
-    Object.values(users).forEach(u => totalTests += u.tests ? Object.keys(u.tests).length : 0);
-
-    const games = gamesSnap.val() || {};
-    let activeGames = 0;
-    Object.values(games).forEach(g => { if (g.state?.status && g.state.status !== 'ended') activeGames++; });
-
-    const results = resultsSnap.val() || {};
-    let totalPlayers = 0;
-    Object.values(results).forEach(r => totalPlayers += r.totalPlayers || 0);
-
-    const fans = fansSnap.val() || {};
-    const fanStats = Object.entries(fans).map(([k, f]) => ({
-      name: f.name || k, count: f.count || (f.questions?.length || 0), attempts: f.attempts || 0,
-    }));
-
-    res.json({
-      userCount: Object.keys(users).length, totalTests, activeGames,
-      resultsCount: Object.keys(results).length, totalPlayers,
-      fansCount: Object.keys(fans).length, fanStats,
-    });
+    const overview = await computeAdminOverview();
+    res.json(overview.apiStats);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

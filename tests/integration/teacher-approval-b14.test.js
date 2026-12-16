@@ -56,7 +56,7 @@ async function adminReauth(agent, csrf) {
 }
 
 async function registerAs(agent, { username, email, teacher = false, university = '', subject = 'Matematika', reason = '' }) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const body = { mode: 'reg', consent: 'on', _csrf: csrf, username, email, password: 'parol-2026-x-uzun', lang: 'uz' };
   if (teacher) {
@@ -199,7 +199,7 @@ describe('AUTH B-14 — teacher approval state machine (integration)', () => {
 
     // Oddiy student user approve qilmoqchi — blok
     const sagent = supertest.agent(app);
-    const lpage = await sagent.get('/user/login?lang=uz');
+    const lpage = await sagent.get('/user/login?lang=uz').redirects(1);
     const lcsrf = csrfFrom(lpage.text);
     await sagent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: lcsrf, username: `stu_${Date.now() % 1000000}`, password: 'parol-2026-x-uzun', lang: 'uz',

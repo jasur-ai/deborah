@@ -295,11 +295,18 @@
       </div>
 
       <% if (typeof role === 'undefined' || role === 'student') { %>
-      <a class="ov-card" href="/user/yakuniy">
+      <a class="ov-card" href="/user/yakuniy?tab=subtest">
         <span class="ov-card-ic"><%- icon('layers', 18) %></span>
         <span class="ov-card-body">
-          <span class="ov-num ov-num--sm">Subtest va Mock</span>
-          <span class="ov-lbl">25 talik subtestlar va yakuniy mock</span>
+          <span class="ov-num ov-num--sm">Subtestlar</span>
+          <span class="ov-lbl">Tartibli 25 talik savollar</span>
+        </span>
+      </a>
+      <a class="ov-card" href="/user/yakuniy?tab=mock">
+        <span class="ov-card-ic"><%- icon('target', 18) %></span>
+        <span class="ov-card-body">
+          <span class="ov-num ov-num--sm">Mock yakuniy</span>
+          <span class="ov-lbl">Tasodifiy imtihon simulyatori</span>
         </span>
       </a>
       <% } %>

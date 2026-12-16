@@ -614,8 +614,21 @@
   });
   wallText.addEventListener('keydown', (e) => { if (e.key === 'Enter') wallSubmit.click(); });
 
-  $('part-submit').addEventListener('click', async () => {
-    if (selectedIds.size === 0 || !currentQuestion) return;
+  let answerRetryTimer = null;
+  let answerRetryCount = 0;
+  let activeAnswerCommandId = null;
+  let rejoinBound = false;
+
+  async function submitParticipantAnswer() {
+    if (selectedIds.size === 0 || !currentQuestion || partOver || state === STATE.LOCKED || state === STATE.ENDED || state === STATE.SAVED) return;
+    if (answerRetryTimer) { clearTimeout(answerRetryTimer); answerRetryTimer = null; }
+    const qKey = currentQuestion.questionId || currentQuestion.id;
+    if (!activeAnswerCommandId || submitParticipantAnswer._qKey !== qKey || submitParticipantAnswer._round !== currentVoteRound) {
+      activeAnswerCommandId = crypto.randomUUID();
+      submitParticipantAnswer._qKey = qKey;
+      submitParticipantAnswer._round = currentVoteRound;
+      answerRetryCount = 0;
+    }
     setState(STATE.SENDING);
     $('part-submit').disabled = true;
     $('part-submit').hidden = true;
@@ -628,7 +641,7 @@
         ack = await client.sendCommand('cast:poeSubmitPrediction', {
           selectedOptionIds: submittedIds,
           confidence: confidenceLevel,
-        });
+        }, { commandId: activeAnswerCommandId });
         if (ack.ok) {
           setState(STATE.SAVED);
           $('part-submit').disabled = true;
@@ -639,7 +652,7 @@
         ack = await client.sendCommand('cast:poeSubmitExplanation', {
           selectedOptionIds: submittedIds,
           mode: 'mcq',
-        });
+        }, { commandId: activeAnswerCommandId });
         if (ack.ok) {
           setState(STATE.SAVED);
           $('part-submit').disabled = true;
@@ -653,7 +666,7 @@
           sourceQuestionId: transferSource,
           flowType: transferFlowType,
           selectedOptionIds: submittedIds,
-        });
+        }, { commandId: activeAnswerCommandId });
         if (ack.ok && ack.status === 'ACCEPTED') {
           setState(STATE.SAVED);
           $('part-submit').disabled = true;
@@ -671,7 +684,7 @@
           netLatencyMs: netSample.latencyMs,
           netLossPercent: netSample.lossPercent,
           netSampleCount: netSample.sampleCount,
-        });
+        }, { commandId: activeAnswerCommandId });
         if (ack.status === 'ACCEPTED' || ack.status === 'REPLAYED_ACK') {
           setState(STATE.SAVED);
           $('part-submit').disabled = true;
@@ -692,23 +705,52 @@
           }
         }
       }
+      answerRetryCount = 0;
     } catch (err) {
       if (err.code === 'ALREADY_ANSWERED') {
         setState(STATE.SAVED);
         $('part-submit').disabled = true;
-      } else if (err.code === 'REJECTED_LATE' || err.code === 'REJECTED_QUESTION_CLOSED') {
+      } else if (err.code === 'REJECTED_LATE' || err.code === 'REJECTED_QUESTION_CLOSED' || err.code === 'INVALID_PHASE' || err.code === 'SESSION_ENDED') {
         setState(STATE.LOCKED);
         $('part-submit').disabled = true;
+      } else if (err.code === 'STALE_REVISION') {
+        const ticket = savedTicket || sessionStorage.getItem('castTicket');
+        if (ticket && client) {
+          client.sendCommand('cast:rejoin', { membershipTicket: ticket }).catch(() => {});
+        }
+        setState(STATE.RETRYING);
+        $('part-submit').hidden = false;
+        $('part-submit').disabled = false;
+      } else if (answerRetryCount < 3 && !partOver) {
+        answerRetryCount += 1;
+        setState(STATE.RETRYING);
+        $('part-submit').hidden = false;
+        $('part-submit').disabled = false;
+        const delayMs = 1000 * Math.pow(2, answerRetryCount - 1);
+        answerRetryTimer = setTimeout(() => {
+          answerRetryTimer = null;
+          if (!partOver && state === STATE.RETRYING && (currentQuestion?.questionId || currentQuestion?.id) === qKey) {
+            submitParticipantAnswer();
+          }
+        }, delayMs);
       } else {
         setState(STATE.RETRYING);
-        // Auto retry same commandId — tugma ham qayta ko'rinadi (qo'lda urinish uchun)
         $('part-submit').hidden = false;
-        setTimeout(() => $('part-submit').click(), 1500);
+        $('part-submit').disabled = false;
+        announce('Aloqa sekin — Yuborish tugmasini qayta bosing', true);
       }
     } finally {
-      setTimeout(() => { $('part-submit').disabled = false; }, 300);
+      if (state !== STATE.SAVED && state !== STATE.LOCKED && state !== STATE.ENDED) {
+        setTimeout(() => {
+          if (state !== STATE.SAVED && state !== STATE.LOCKED && state !== STATE.ENDED) {
+            $('part-submit').disabled = false;
+          }
+        }, 300);
+      }
     }
-  });
+  }
+
+  $('part-submit').addEventListener('click', submitParticipantAnswer);
 
   // ── Events ──
 
@@ -962,6 +1004,9 @@
   function handleEvent(eventName, data) {
     switch (eventName) {
       case 'cast:questionPreview': {
+        if (answerRetryTimer) { clearTimeout(answerRetryTimer); answerRetryTimer = null; }
+        answerRetryCount = 0;
+        activeAnswerCommandId = null;
         hidePodium();
         clearRoundFeedback();
         // 09/2026 (user qarori): staging'da ham SAVOL + VARIANTLAR ko'rinadi
@@ -993,6 +1038,9 @@
         break;
       }
       case 'cast:questionOpened':
+        if (answerRetryTimer) { clearTimeout(answerRetryTimer); answerRetryTimer = null; }
+        answerRetryCount = 0;
+        activeAnswerCommandId = null;
         currentVoteRound = 1;
         hidePodium();
         if (data.question) renderQuestion(data.question, 'QUESTION_OPEN');
@@ -1704,23 +1752,54 @@
       socket.on('reconnect_attempt', () => updateNet('reconnecting', 'Qayta ulanmoqda…'));
       socket.on('connect_error', () => updateNet('reconnecting', 'Qayta ulanmoqda…'));
     }
+    if (rejoinBound) return;
+    rejoinBound = true;
     socket.on('connect', () => {
       updateNet('online', 'Ulangan');
-      client.sendCommand('cast:rejoin', { membershipTicket: ticket }).then((ack) => {
+      const liveTicket = savedTicket || sessionStorage.getItem('castTicket');
+      if (!liveTicket) return;
+      client.sendCommand('cast:rejoin', { membershipTicket: liveTicket }).then((ack) => {
         sessionId = ack.sessionId;
         participantId = ack.participantId;
         displayAlias = ack.displayAlias;
         partJoined = true;
         client.sessionId = sessionId;
         client.actorId = participantId;
-        if (ack.state && ack.state.phase === 'QUESTION_OPEN' && ack.question) {
-          renderQuestion(ack.question, ack.state.phase);
+        if (typeof ack.revision === 'number' || typeof ack.state?.revision === 'number') {
+          client.setRevision(ack.revision || ack.state.revision);
+        }
+        if (displayAlias) updateBadge(displayAlias, ack.avatarId || null);
+
+        const ph = ack.state && ack.state.phase;
+        if (ph === 'ENDED') {
+          partOver = true;
+          show('part-reveal');
+          $('part-reveal-emoji').textContent = '★';
+          $('part-reveal-title').textContent = 'O‘yin tugadi';
+          $('part-reveal-explanation').textContent = 'Yakuniy shohsupa va shaxsiy natijangiz:';
+          $('part-continue').hidden = true;
+          if (ack.state.podium || finalPodiumSnapshot) {
+            renderFinalParticipantSummary(ack.state.podium || finalPodiumSnapshot);
+          }
+          setState(STATE.ENDED);
+        } else if (ph === 'THINK_TIME' && ack.question) {
+          currentQuestion = ack.question;
+          show('part-question');
+          $('part-q-meta').textContent = 'Savol';
+          $('part-q-text').textContent = ack.question.text || '';
+          const wrap = $('part-options');
+          if (wrap) { wrap.innerHTML = ''; wrap.hidden = true; }
+          if ($('part-submit')) $('part-submit').hidden = true;
+          setState(STATE.THINKING);
+        } else if ((ph === 'QUESTION_OPEN' || ph === 'REVOTE_OPEN') && ack.question) {
+          renderQuestion(ack.question, ph);
+        } else if (ph === 'QUESTION_LOCKED') {
+          if (ack.question) renderQuestion(ack.question, ph);
+          setState(STATE.LOCKED);
         } else if (ack.state && ack.state.poe && ack.state.poe.phase) {
-          // C3-11: POE flow'ga rejoin — faza konteksti tiklanadi
           currentQuestion = ack.question;
           recoverPoe(ack.state);
         } else if (ack.state && ack.state.orb && ack.state.orb.phase === 'COLLECT') {
-          // C3-12: ORB'ga rejoin — ochiq javob view'i tiklanadi
           orbPhase = 'COLLECT';
           show('part-orb');
           $('part-orb-q').textContent = ack.state.orb.prompt || 'Fikringizni yozing';
@@ -1730,11 +1809,23 @@
           $('part-orb-submit').textContent = 'Yuborish';
           $('part-orb-error').textContent = '';
           $('part-orb-chars').textContent = '0 / 280';
-        } else if (ack.state && ack.state.phase === 'REVEAL') {
+        } else if (ph === 'REVEAL') {
           show('part-reveal');
           $('part-reveal-title').textContent = 'Javob ko‘rsatildi';
+          setState(STATE.REVEAL);
+        } else {
+          show('part-waiting');
+          setState(STATE.WAITING);
         }
-      }).catch(() => {});
+      }).catch((err) => {
+        const c = err && err.code;
+        if (c === 'PARTICIPANT_NOT_FOUND' || c === 'SESSION_NOT_FOUND' || c === 'SESSION_ENDED' || c === 'FORBIDDEN') {
+          sessionStorage.removeItem('castTicket');
+          sessionStorage.removeItem('castSessionId');
+          savedTicket = null;
+          show('part-join');
+        }
+      });
     });
   }
 

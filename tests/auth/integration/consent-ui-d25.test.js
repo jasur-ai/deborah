@@ -97,7 +97,7 @@ async function waitForBanner(session, shouldShow, timeoutMs = 8000) {
 async function registerAndLogin() {
   const uname = `d25u_${stamp}_${Math.floor(Math.random() * 100000)}`;
   const email = `d25_${Date.now()}_${Math.floor(Math.random() * 1000000)}@test.uz`;
-  const { csrf, cookie } = await getPage('/user/login');
+  const { csrf, cookie } = await getPage('/?lang=uz');
   const res = await fetch(`${BASE}/user/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': XFF, cookie },

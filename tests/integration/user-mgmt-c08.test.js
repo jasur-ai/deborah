@@ -55,7 +55,7 @@ async function adminAgent() {
 }
 
 async function registerUser(agent, uname) {
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login')
     .set('x-forwarded-for', '203.0.113.90')
@@ -113,7 +113,7 @@ describe('AUTH C-08 — user management', () => {
 
     // Bloklangan user login → generic xato (200 login sahifa, kirdirmaydi)
     const uagent = supertest.agent(app);
-    const page = await uagent.get('/user/login');
+    const page = await uagent.get('/user/login').redirects(1);
     const ucsrf = csrfFrom(page.text);
     const login = await uagent.post('/user/login')
       .set('x-forwarded-for', '203.0.113.91')

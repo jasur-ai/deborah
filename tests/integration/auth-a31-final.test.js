@@ -40,7 +40,7 @@ function csrfFromPanel(html) {
   return m ? (m[2] || m[3]) : '';
 }
 async function registerUser(agent, uname, password = 'parol-2026-x-uzun', email, ip = null) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   let req = agent.post('/user/login');
   if (ip) req = req.set('x-forwarded-for', ip);
@@ -51,7 +51,7 @@ async function registerUser(agent, uname, password = 'parol-2026-x-uzun', email,
   return res;
 }
 async function loginUser(agent, uname, password = 'parol-2026-x-uzun') {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login').type('form').send({
     _csrf: csrf, username: uname, password, lang: 'uz',
@@ -110,8 +110,8 @@ describe('AUTH A-31 — Massive Final Checkpoint', () => {
       let total = 0;
       for (let i = 0; i < 3; i += 1) {
         const a = supertest.agent(app);
-        await a.get('/user/login');
-        const c = csrfFrom((await a.get('/user/login')).text);
+        await a.get('/user/login').redirects(1);
+        const c = csrfFrom((await a.get('/user/login').redirects(1)).text);
         const t = Date.now();
         await a.post('/user/login').type('form').send({ _csrf: c, username, password: 'xato-parol-123', lang: 'uz' });
         total += Date.now() - t;

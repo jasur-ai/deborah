@@ -12,10 +12,17 @@
   const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
   const $ = (id) => document.getElementById(id);
 
+  const initialTab = window.__YK_INITIAL_TAB__ === 'mock'
+    || new URLSearchParams(window.location.search).get('tab') === 'mock'
+    ? 'mock'
+    : 'subtest';
+
   const state = {
     catalog: Array.isArray(window.__YK_CATALOG__) ? window.__YK_CATALOG__ : [],
-    activeTab: 'subtest', // 'subtest' | 'mock'
+    activeTab: initialTab, // 'subtest' | 'mock'
     selectedBankId: 'all',
+    searchQuery: '',
+    statusFilter: 'all', // 'all' | 'todo' | 'done'
     modalTarget: null,    // { type: 'subtest'|'mock', bankId, subIndex? }
     modalTab: 'top10',    // 'top10' | 'history'
     resultTab: 'review',  // 'review' | 'top10' | 'history'
@@ -26,6 +33,59 @@
     starting: false,
     finishing: false,
   };
+
+  function syncModeChrome() {
+    const isMock = state.activeTab === 'mock';
+    const kicker = $('yk-mode-kicker');
+    const title = $('yk-page-title');
+    const sub = $('yk-page-sub');
+    if (kicker) kicker.textContent = isMock ? 'Imtihon simulyatsiyasi' : 'Bosqichma-bosqich mashq';
+    if (title) title.textContent = isMock ? 'Mock yakuniy' : 'Subtestlar';
+    if (sub) {
+      sub.textContent = isMock
+        ? 'Bazadan tasodifiy 25 ta savol va aralash variantlar — tahlil oxirida chiqadi.'
+        : 'Har bir fandan tartiblangan 25 talik subtestlar — javob darhol tekshiriladi.';
+    }
+    document.querySelectorAll('[data-yk-tab]').forEach((b) => {
+      const act = b.getAttribute('data-yk-tab') === state.activeTab;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', act ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-yk-nav]').forEach((link) => {
+      const act = link.getAttribute('data-yk-nav') === state.activeTab;
+      link.classList.toggle('active', act);
+      link.setAttribute('aria-current', act ? 'page' : 'false');
+    });
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', state.activeTab);
+      window.history.replaceState({}, '', url.pathname + url.search);
+    } catch (_) {}
+  }
+
+  function updateSummaryStats() {
+    const allBanks = state.catalog || [];
+    const totalBanks = allBanks.length;
+    let totalSubtests = 0;
+    let doneSubtests = 0;
+    let doneMocks = 0;
+    allBanks.forEach((b) => {
+      const subs = Array.isArray(b.subtests) ? b.subtests : [];
+      totalSubtests += subs.length;
+      subs.forEach((s) => {
+        if (s.myStats && s.myStats.attempts > 0) doneSubtests += 1;
+      });
+      if (b.myMockStats && b.myMockStats.attempts > 0) doneMocks += 1;
+    });
+    if ($('yk-sum-banks')) $('yk-sum-banks').textContent = String(totalBanks);
+    if ($('yk-sum-units')) $('yk-sum-units').textContent = String(state.activeTab === 'mock' ? totalBanks : totalSubtests);
+    if ($('yk-sum-units-lbl')) $('yk-sum-units-lbl').textContent = state.activeTab === 'mock' ? 'Mock imtihonlar' : 'Jami subtestlar';
+    if ($('yk-sum-done')) {
+      $('yk-sum-done').textContent = state.activeTab === 'mock'
+        ? (doneMocks + '/' + totalBanks)
+        : (doneSubtests + '/' + totalSubtests);
+    }
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -185,6 +245,8 @@
   }
 
   function renderCatalog() {
+    syncModeChrome();
+    updateSummaryStats();
     renderFilters();
     const wrap = $('yk-catalog-list');
     if (!wrap) return;
@@ -192,6 +254,8 @@
     const banks = state.selectedBankId === 'all'
       ? state.catalog
       : state.catalog.filter((b) => b.id === state.selectedBankId);
+    const q = (state.searchQuery || '').trim().toLowerCase();
+    const statusFilter = state.statusFilter || 'all';
 
     if (!banks.length) {
       wrap.innerHTML = '<div class="yk-group"><div class="yk-group-meta">Hali admin tomonidan savollar bazasi kiritilmagan.</div></div>';
@@ -199,21 +263,36 @@
     }
 
     if (state.activeTab === 'subtest') {
-      wrap.innerHTML = banks.map((b) => {
-        const cards = (b.subtests || []).map((s) => {
+      const blocks = banks.map((b) => {
+        const allSubs = b.subtests || [];
+        const bDone = allSubs.filter((s) => s.myStats && s.myStats.attempts > 0).length;
+        const bPct = allSubs.length ? Math.round((bDone / allSubs.length) * 100) : 0;
+        const filteredSubs = allSubs.filter((s) => {
+          const isDone = !!(s.myStats && s.myStats.attempts > 0);
+          if (statusFilter === 'done' && !isDone) return false;
+          if (statusFilter === 'todo' && isDone) return false;
+          if (q) {
+            const hay = ((b.name || '') + ' ' + (s.code || '')).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        if (!filteredSubs.length) return '';
+        const cards = filteredSubs.map((s) => {
           const st = s.myStats || {};
-          const metaTxt = st.attempts
+          const hasDone = st.attempts > 0;
+          const metaTxt = hasDone
             ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish')
             : (s.count + ' ta savol');
           return (
-            '<button type="button" class="yk-item" data-yk-open="subtest" data-bank-id="' + esc(b.id) + '" data-sub-idx="' + s.index + '">' +
+            '<button type="button" class="yk-item' + (hasDone ? ' is-done' : '') + '" data-yk-open="subtest" data-bank-id="' + esc(b.id) + '" data-sub-idx="' + s.index + '">' +
               '<span class="yk-item-top">' +
                 '<span class="yk-item-code">' + esc(s.code) + '</span>' +
-                '<span class="yk-badge">' + s.rangeStart + '–' + s.rangeEnd + '</span>' +
+                '<span class="yk-badge' + (hasDone ? ' yk-badge--ok' : '') + '">' + s.rangeStart + '–' + s.rangeEnd + '</span>' +
               '</span>' +
               '<span class="yk-item-bottom">' +
                 '<span class="yk-item-meta">' + metaTxt + '</span>' +
-                '<span class="yk-item-arrow" aria-hidden="true">→</span>' +
+                '<span class="yk-item-cta">' + (hasDone ? 'Ochish' : 'Boshlash') + ' →</span>' +
               '</span>' +
             '</button>'
           );
@@ -221,32 +300,66 @@
         return (
           '<div class="yk-group">' +
             '<div class="yk-group-head">' +
-              '<h2 class="yk-group-title">' + esc(b.name) + '</h2>' +
-              '<span class="yk-group-meta">' + b.count + ' ta savol · ' + b.subtestCount + ' ta subtest</span>' +
+              '<div>' +
+                '<h2 class="yk-group-title">' + esc(b.name) + '</h2>' +
+                '<span class="yk-group-meta">' + b.count + ' ta savol · ' + b.subtestCount + ' ta subtest · ' + bDone + '/' + b.subtestCount + ' bajarilgan</span>' +
+              '</div>' +
+              '<span class="yk-badge">' + bPct + '%</span>' +
             '</div>' +
+            '<div class="yk-progress-bar yk-progress-bar--slim"><div class="yk-progress-fill" data-yk-fill="' + bPct + '"></div></div>' +
             '<div class="yk-grid">' + cards + '</div>' +
           '</div>'
         );
-      }).join('');
+      }).filter(Boolean);
+
+      wrap.innerHTML = blocks.length
+        ? blocks.join('')
+        : '<div class="yk-group"><div class="yk-group-meta">Qidiruv yoki filtr bo‘yicha subtest topilmadi.</div></div>';
+      wrap.querySelectorAll('[data-yk-fill]').forEach((el) => {
+        el.style.width = (el.getAttribute('data-yk-fill') || '0') + '%';
+      });
     } else {
-      wrap.innerHTML = '<div class="yk-grid">' + banks.map((b) => {
-        const st = b.myMockStats || {};
-        const metaTxt = st.attempts
-          ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish')
-          : ('Bazadan random ' + b.mockCount + ' ta savol');
-        return (
-          '<button type="button" class="yk-item" data-yk-open="mock" data-bank-id="' + esc(b.id) + '">' +
-            '<span class="yk-item-top">' +
-              '<span class="yk-item-code">' + esc(b.name) + '</span>' +
-              '<span class="yk-badge">Mock · ' + b.mockCount + ' ta</span>' +
-            '</span>' +
-            '<span class="yk-item-bottom">' +
-              '<span class="yk-item-meta">' + metaTxt + '</span>' +
-              '<span class="yk-item-arrow" aria-hidden="true">→</span>' +
-            '</span>' +
-          '</button>'
-        );
-      }).join('') + '</div>';
+      const filteredBanks = banks.filter((b) => {
+        const isDone = !!(b.myMockStats && b.myMockStats.attempts > 0);
+        if (statusFilter === 'done' && !isDone) return false;
+        if (statusFilter === 'todo' && isDone) return false;
+        if (q && !(b.name || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const doneMocksCount = banks.filter((b) => b.myMockStats && b.myMockStats.attempts > 0).length;
+      if (!filteredBanks.length) {
+        wrap.innerHTML = '<div class="yk-group"><div class="yk-group-meta">Qidiruv yoki filtr bo‘yicha Mock imtihon topilmadi.</div></div>';
+        return;
+      }
+      wrap.innerHTML =
+        '<div class="yk-group">' +
+          '<div class="yk-group-head">' +
+            '<div>' +
+              '<h2 class="yk-group-title">Mock yakuniy imtihonlar</h2>' +
+              '<span class="yk-group-meta">Har bir urinishda bazadan tasodifiy savollar olinadi</span>' +
+            '</div>' +
+            '<span class="yk-badge">' + doneMocksCount + '/' + banks.length + ' topshirilgan</span>' +
+          '</div>' +
+          '<div class="yk-grid">' + filteredBanks.map((b) => {
+            const st = b.myMockStats || {};
+            const hasDone = st.attempts > 0;
+            const metaTxt = hasDone
+              ? ('1-natija: ' + st.firstPct + '% · ' + st.attempts + ' urinish')
+              : (b.count + ' savoldan ' + b.mockCount + ' tasi');
+            return (
+              '<button type="button" class="yk-item' + (hasDone ? ' is-done' : '') + '" data-yk-open="mock" data-bank-id="' + esc(b.id) + '">' +
+                '<span class="yk-item-top">' +
+                  '<span class="yk-item-code">' + esc(b.name) + '</span>' +
+                  '<span class="yk-badge' + (hasDone ? ' yk-badge--ok' : '') + '">Mock · ' + b.mockCount + ' ta</span>' +
+                '</span>' +
+                '<span class="yk-item-bottom">' +
+                  '<span class="yk-item-meta">' + metaTxt + '</span>' +
+                  '<span class="yk-item-cta">' + (hasDone ? 'Qayta' : 'Boshlash') + ' →</span>' +
+                '</span>' +
+              '</button>'
+            );
+          }).join('') + '</div>' +
+        '</div>';
     }
   }
 
@@ -587,14 +700,26 @@
     renderCatalog();
     refreshCatalog();
 
-    document.querySelectorAll('[data-yk-tab]').forEach((btn) => {
+    $('yk-search')?.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value || '';
+      renderCatalog();
+    });
+
+    document.querySelectorAll('[data-yk-status]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.activeTab = btn.getAttribute('data-yk-tab');
-        document.querySelectorAll('[data-yk-tab]').forEach((b) => {
+        state.statusFilter = btn.getAttribute('data-yk-status') || 'all';
+        document.querySelectorAll('[data-yk-status]').forEach((b) => {
           const act = b === btn;
           b.classList.toggle('is-active', act);
           b.setAttribute('aria-pressed', act ? 'true' : 'false');
         });
+        renderCatalog();
+      });
+    });
+
+    document.querySelectorAll('[data-yk-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.getAttribute('data-yk-tab') === 'mock' ? 'mock' : 'subtest';
         renderCatalog();
       });
     });

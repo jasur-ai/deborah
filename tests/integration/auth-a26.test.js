@@ -29,7 +29,7 @@ function csrfFromPanel(html) {
 const csrfFromMfa = csrfFromPanel;
 
 async function registerUser(agent, username, opts = {}) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const body = {
     mode: 'reg', consent: 'on', _csrf: csrf, username,
@@ -47,7 +47,7 @@ async function registerUser(agent, username, opts = {}) {
 // oldindan login qilgan agentni /user/panel ga yuborib, CSRF null qoldiradi).
 async function login(username) {
   const fresh = supertest.agent(app);
-  const page = await fresh.get('/user/login?lang=uz');
+  const page = await fresh.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const ip = nextIp();
   const res = await fresh.post('/user/login').set('x-forwarded-for', ip).type('form').send({

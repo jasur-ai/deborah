@@ -30,7 +30,7 @@ function csrfFrom(html) {
 }
 
 async function registerUser(agent, { username, password, email, role, university, subject } = {}) {
-  const page = await agent.get('/user/login?mode=reg');
+  const page = await agent.get('/user/login?mode=reg').redirects(1);
   const csrf = csrfFrom(page.text);
   return agent
     .post('/user/login')
@@ -162,7 +162,7 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
     it('authsiz → 401 (CSRF o\'tadi, lekin session user yo\'q)', async () => {
       // Yangi session (login'siz) — CSRF token olamiz, keyin login'siz POST
       const anon = supertest.agent(app);
-      const loginPage = await anon.get('/user/login');
+      const loginPage = await anon.get('/user/login').redirects(1);
       const csrf = csrfFrom(loginPage.text);
       const res = await anon
         .post('/api/password/change')
@@ -217,7 +217,7 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
 
       // Login eski parol bilan → muvaffaqiyatsiz (xato sahifa 200)
       const oldAgent = supertest.agent(app);
-      const p1 = await oldAgent.get('/user/login');
+      const p1 = await oldAgent.get('/user/login').redirects(1);
       const oldCsrf = csrfFrom(p1.text);
       const badLogin = await oldAgent
         .post('/user/login')
@@ -228,7 +228,7 @@ describe('AUTH A-22 — NIST parol siyosati + HIBP + password change', () => {
 
       // Yangi parol bilan → muvaffaqiyatli redirect (302)
       const newAgent = supertest.agent(app);
-      const p2 = await newAgent.get('/user/login');
+      const p2 = await newAgent.get('/user/login').redirects(1);
       const newCsrf = csrfFrom(p2.text);
       const goodLogin = await newAgent
         .post('/user/login')

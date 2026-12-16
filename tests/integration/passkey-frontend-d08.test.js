@@ -40,14 +40,14 @@ const PASSWORD = 'parol-2026-x-uzun';
 /** YAngi user register + login — security-profile uchun sessiya. */
 async function loginAs(username) {
   const agent = supertest.agent(app);
-  let page = await agent.get('/user/login?lang=uz');
+  let page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   await agent
     .post('/user/login')
     .set('x-forwarded-for', '203.0.113.177')
     .type('form')
     .send({ mode: 'reg', consent: 'on', _csrf: csrf, username, email: `${username}@test.uz`, password: PASSWORD, lang: 'uz' });
-  page = await agent.get('/user/login?lang=uz');
+  page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf2 = csrfFrom(page.text);
   await agent
     .post('/user/login')
@@ -106,7 +106,7 @@ describe('AUTH D-08 — security-profile passkey paneli (§10, §13, §15)', () 
 
   it('i18n: en tili — passkeySettings inglizcha render qilinadi', async () => {
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=en');
+    const page = await agent.get('/user/login?lang=en').redirects(1);
     const csrf = csrfFrom(page.text);
     const uname = 'd08enuser';
     await agent
@@ -114,7 +114,7 @@ describe('AUTH D-08 — security-profile passkey paneli (§10, §13, §15)', () 
       .set('x-forwarded-for', '203.0.113.178')
       .type('form')
       .send({ mode: 'reg', consent: 'on', _csrf: csrf, username: uname, email: `${uname}@test.uz`, password: PASSWORD, lang: 'en' });
-    const page2 = await agent.get('/user/login?lang=en');
+    const page2 = await agent.get('/user/login?lang=en').redirects(1);
     const csrf2 = csrfFrom(page2.text);
     await agent
       .post('/user/login')

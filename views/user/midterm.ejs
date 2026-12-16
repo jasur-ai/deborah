@@ -263,7 +263,7 @@
                const isLive = m.status === 'open' && (!m.closesAt || m.closesAt > now);
                const isDraft = m.status === 'draft';
           %>
-          <div class="mtq-row" data-mid="<%= m.id %>">
+          <div class="mtq-row" data-mid="<%= m.id %>" data-status="<%= isLive ? 'open' : (isDraft ? 'draft' : 'closed') %>">
             <div class="mtq-row-main">
               <div class="mtq-row-title">
                 <%= m.title || m.testName %>
@@ -281,7 +281,7 @@
                 <span><%- icon('users', 12) %> <%= m.groupTitle %></span>
                 <span><%- icon('target', 12) %> <%= m.radiusM %> m</span>
                 <% if (Number(m.breakEvery) > 0) { %>
-                  <span>☕ Har <%= m.breakEvery %> savolda tanaffus</span>
+                  <span><%- icon('clock', 12) %> Har <%= m.breakEvery %> savolda tanaffus</span>
                 <% } %>
                 <% if (isDraft) { %>
                   <span><%- icon('clock', 12) %> Oyna: <%= m.durationMin || 60 %> daqiqa (faollashtirilganda boshlanadi)</span>
@@ -523,26 +523,22 @@
           try {
             var perSec = Math.max(15, Math.min(1800, Number(secHidden && secHidden.value) || 60));
             var bEveryVal = Number(breakEveryEl && breakEveryEl.value) || 0;
-            var res = await fetch('/user/api/midterm/create', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-              body: JSON.stringify({
-                title: document.getElementById('mtq-title').value.trim(),
-                testKey: document.getElementById('mtq-test').value,
-                makePublic: !!(makePubWrap && !makePubWrap.hidden && makePubChk && makePubChk.checked),
-                groupId: selectedGroupIds[0],
-                groupIds: selectedGroupIds,
-                questionCount: Number(document.getElementById('mtq-count').value) || 10,
-                secondsPerQuestion: perSec,
-                minutesPerQuestion: +(perSec / 60).toFixed(4),
-                breakEvery: bEveryVal,
-                breakSeconds: bEveryVal > 0 ? 120 : 0,
-                openMinutes: Number(document.getElementById('mtq-open-min').value) || 80,
-                radiusM: Number(document.getElementById('mtq-radius').value) || 150,
-                lat: lat,
-                lng: lng
-              })
-            });
+            var res = await postMidterm('/user/api/midterm/create', {
+              title: document.getElementById('mtq-title').value.trim(),
+              testKey: document.getElementById('mtq-test').value,
+              makePublic: !!(makePubWrap && !makePubWrap.hidden && makePubChk && makePubChk.checked),
+              groupId: selectedGroupIds[0],
+              groupIds: selectedGroupIds,
+              questionCount: Number(document.getElementById('mtq-count').value) || 10,
+              secondsPerQuestion: perSec,
+              minutesPerQuestion: +(perSec / 60).toFixed(4),
+              breakEvery: bEveryVal,
+              breakSeconds: bEveryVal > 0 ? 120 : 0,
+              openMinutes: Number(document.getElementById('mtq-open-min').value) || 80,
+              radiusM: Number(document.getElementById('mtq-radius').value) || 150,
+              lat: lat,
+              lng: lng
+            }, true);
             var json = await res.json().catch(function () { return {}; });
             if (res.ok && json.ok) {
               var url = location.origin + json.joinUrl;
@@ -688,7 +684,7 @@
         }
 
         if (board.length) {
-          html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">📊 Natijalar reytingi (10 ballik tizim)</div>';
+          html += '<div class="mtq-modal-t" style="margin:16px 0 8px;font-size:.92rem">Natijalar reytingi (10 ballik tizim)</div>';
           html += '<div class="mtq-table-wrap"><table class="mtq-table"><thead><tr><th>#</th><th>Talaba</th>' + (multi ? '<th>Guruh</th>' : '') + '<th>To\'g\'ri</th><th>Ball (10)</th></tr></thead><tbody>';
           board.forEach(function (s) {
             var bs10 = score10Of(s.correct, s.total, s.score10);
@@ -709,6 +705,32 @@
         body.innerHTML = html;
       }
 
+      async function refreshMidtermCsrf() {
+        try {
+          var r = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+          var d = await r.json().catch(function () { return {}; });
+          if (d && d.csrfToken) { csrf = d.csrfToken; window.__CSRF_TOKEN = d.csrfToken; }
+        } catch (_) {}
+        return csrf;
+      }
+      async function postMidterm(url, bodyObj, hasJsonBody) {
+        if (!csrf) await refreshMidtermCsrf();
+        var doReq = function (tok) {
+          var opts = { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': tok } };
+          if (hasJsonBody) {
+            opts.headers['Content-Type'] = 'application/json';
+            opts.body = JSON.stringify(bodyObj || {});
+          }
+          return fetch(url, opts);
+        };
+        var res = await doReq(csrf);
+        if (res.status === 403) {
+          var fresh = await refreshMidtermCsrf();
+          if (fresh) res = await doReq(fresh);
+        }
+        return res;
+      }
+
       // Faollashtirish / Natijalar / yopish / o'chirish — CSP-safe delegate
       document.addEventListener('click', async function (e) {
         var resTab = e.target.closest('[data-res-group]');
@@ -723,11 +745,7 @@
           if (!aid) return;
           actBtn.disabled = true;
           try {
-            var ra = await fetch('/user/api/midterm/' + encodeURIComponent(aid) + '/activate', {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }
-            });
+            var ra = await postMidterm('/user/api/midterm/' + encodeURIComponent(aid) + '/activate', {}, true);
             var ja = await ra.json().catch(function () { return {}; });
             if (ra.ok && ja.ok) {
               window.location.href = ja.liveUrl || ('/user/midterm/' + encodeURIComponent(aid) + '/live');
@@ -765,7 +783,7 @@
         if (closeBtn) {
           var cid = closeBtn.getAttribute('data-close');
           if (!confirm('Nazoratni yopasizmi? Yangi kirishlar to\'xtatiladi.')) return;
-          var rc = await fetch('/user/api/midterm/' + encodeURIComponent(cid) + '/close', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+          var rc = await postMidterm('/user/api/midterm/' + encodeURIComponent(cid) + '/close', null, false);
           if (rc.ok) location.reload();
           else alert('Yopishda xatolik');
           return;
@@ -776,11 +794,7 @@
           if (!pKey) return;
           pubBtn.disabled = true;
           try {
-            var rp = await fetch('/user/api/tests/toggle-public', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-              body: JSON.stringify({ key: pKey })
-            });
+            var rp = await postMidterm('/user/api/tests/toggle-public', { key: pKey }, true);
             if (rp.ok) location.reload();
             else alert('Holatni o\'zgartirishda xatolik');
           } catch (_) {
@@ -794,7 +808,7 @@
         if (delBtn) {
           var did = delBtn.getAttribute('data-del');
           if (!confirm('Nazorat va uning natijalari butunlay o\'chiriladi. Davom etasizmi?')) return;
-          var rd = await fetch('/user/api/midterm/' + encodeURIComponent(did) + '/delete', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+          var rd = await postMidterm('/user/api/midterm/' + encodeURIComponent(did) + '/delete', null, false);
           if (rd.ok) location.reload();
           else alert('O\'chirishda xatolik');
         }
@@ -806,22 +820,31 @@
       if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('show'); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal) modal.classList.remove('show'); });
 
-      // Jonli natijalar: sahifa ochiq bo'lsa har 12 soniyada to'ldirilganlar soni yangilanadi
-      setInterval(async function () {
-        if (document.visibilityState !== 'visible') return;
-        if (document.getElementById('mtq-modal').classList.contains('show')) return;
-        var rows = document.querySelectorAll('.mtq-row[data-mid]');
-        for (var i = 0; i < rows.length; i += 1) {
-          try {
-            var r = await fetch('/user/api/midterm/' + encodeURIComponent(rows[i].getAttribute('data-mid')) + '/results');
-            var j = await r.json().catch(function () { return {}; });
-            if (!j.ok) continue;
-            var target = rows[i].querySelector('[data-mtq-summary]');
-            if (!target) continue;
-            target.textContent = '✓ ' + j.summary.submitted + '/' + j.summary.total + ' topshirgan' + (j.summary.avg !== null ? ' · o\'rtacha ' + j.summary.avg + '%' : '');
-          } catch (e) { /* tarmoq — keyingi urinish */ }
+      // Jonli natijalar: faqat ochiq (status=open) nazoratlar ketma-ket yangilanadi
+      var pollTimer = null;
+      async function pollOpenMidterms() {
+        try {
+          if (document.visibilityState === 'visible' && !(modal && modal.classList.contains('show'))) {
+            var rows = document.querySelectorAll('.mtq-row[data-mid][data-status="open"]');
+            for (var i = 0; i < rows.length; i += 1) {
+              try {
+                var r = await fetch('/user/api/midterm/' + encodeURIComponent(rows[i].getAttribute('data-mid')) + '/results', { credentials: 'same-origin', cache: 'no-store' });
+                var j = await r.json().catch(function () { return {}; });
+                if (!j.ok) continue;
+                if (j.status && j.status !== 'open') rows[i].setAttribute('data-status', j.status);
+                var target = rows[i].querySelector('[data-mtq-summary]');
+                if (!target) continue;
+                target.textContent = '✓ ' + j.summary.submitted + '/' + j.summary.total + ' topshirgan' + (j.summary.avg !== null ? ' · o\'rtacha ' + j.summary.avg + '%' : '');
+              } catch (e) { /* tarmoq — keyingi urinish */ }
+            }
+          }
+        } finally {
+          pollTimer = setTimeout(pollOpenMidterms, 12000);
         }
-      }, 12000);
+      }
+      if (document.querySelector('.mtq-row[data-mid][data-status="open"]')) {
+        pollTimer = setTimeout(pollOpenMidterms, 12000);
+      }
     })();
   </script>
 </body>

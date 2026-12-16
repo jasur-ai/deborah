@@ -154,7 +154,7 @@
   // ── Preflight ──
   function runPreflight() {
     const src = studioState.reference;
-    if (!src) return;
+    if (!src) return Promise.resolve(null);
     const payload = {
       source: { type: src.source, key: src.key, chunk: src.chunk || null },
       draftConfig: studioState.draftConfig,
@@ -165,7 +165,7 @@
     studioState.error = null;
     renderBody();
 
-    global.castFetch('/api/cast/preflight', {
+    return global.castFetch('/api/cast/preflight', {
       method: 'POST',
       signal: studioState.abort.signal,
       body: JSON.stringify(payload),
@@ -179,12 +179,14 @@
           studioState.customized = false;
         }
         renderBody();
+        return data;
       })
       .catch((err) => {
-        if (err.name === 'AbortError') return;
+        if (err.name === 'AbortError') return null;
         studioState.loading = false;
         studioState.error = err.message;
         renderBody();
+        return null;
       });
   }
 
@@ -601,7 +603,7 @@
   }
 
   // ── Submit (S28.10: one request id, pending label saqlanadi) ──
-  async function submit() {
+  async function submit(retried = false) {
     if (studioState.submitting) return;
     const ref = studioState.reference;
     if (!ref) return;
@@ -630,7 +632,7 @@
     } catch (err) {
       // 09/2026 simple mode: Classic Live institut siyosatida ruxsat
       // etilmasa — avtomatik tavsiya etilgan rejimga o'tib qayta urinamiz
-      if (studioState.simple && !studioState.simpleFallbackUsed && studioState.draftConfig.presetId === 'classic_live'
+      if (!retried && studioState.simple && !studioState.simpleFallbackUsed && studioState.draftConfig.presetId === 'classic_live'
           && /PRESET_NOT_APPROVED|not approved|ruxsat etilmagan/i.test(String((err && err.message) || ''))) {
         studioState.simpleFallbackUsed = true;
         studioState.draftConfig = {
@@ -646,8 +648,9 @@
           },
         };
         studioState.customized = false;
-        runPreflight();
-        submit();
+        studioState.submitting = false;
+        await runPreflight();
+        await submit(true);
         return;
       }
       studioState.submitting = false;

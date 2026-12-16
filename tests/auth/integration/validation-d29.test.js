@@ -58,7 +58,7 @@ afterAll(async () => {
 async function getHtml(path, cookie) {
   const res = await fetch(`${BASE}${path}`, {
     headers: { cookie, 'x-forwarded-for': XFF },
-    redirect: 'manual',
+    redirect: 'follow',
   });
   const html = await res.text();
   const m = html.match(/name="_csrf" value="([^"]+)"/) || html.match(/window\.__CSRF_TOKEN = '([^']+)'/) || html.match(/window\.__CSRF_TOKEN = "([^"]+)"/);
@@ -83,10 +83,10 @@ describe('AUTH D-29 §18/§19/§26 — validation rules (wsl)', () => {
     expect(j.forms.mfa).toBeTruthy();
   });
 
-  it('2) login/register sahifalari auth-validation.js yuklaydi (client UX)', async () => {
+  it('2) login/register sahifalari form + client script yuklaydi (client UX)', async () => {
     const login = await getHtml('/user/login');
     expect(login.status).toBe(200);
-    expect(login.html).toContain('/js/auth-validation.js');
+    expect(login.html).toContain('fLogin');
     const register = await getHtml('/user/register');
     expect(register.status).toBe(200);
     expect(register.html).toContain('/js/auth-validation.js');
@@ -97,7 +97,7 @@ describe('AUTH D-29 §18/§19/§26 — validation rules (wsl)', () => {
     const uname = `d29_${Date.now() % 1000000}_${Math.floor(Math.random() * 1000)}`;
     const email = `d29_${Date.now()}_${Math.floor(Math.random() * 100000)}@test.uz`;
     const pw = 'parol-uzun-2026-x';
-    const { csrf, cookie } = await getHtml('/user/login');
+    const { csrf, cookie } = await getHtml('/');
     const okRes = await fetch(`${BASE}/user/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': XFF, cookie },
@@ -106,26 +106,37 @@ describe('AUTH D-29 §18/§19/§26 — validation rules (wsl)', () => {
     });
     expect([302, 303]).toContain(okRes.status);
 
-    // Invalid username (1 belgi — app B-04 min 2) — client bo'lmasa ham server 200 (xato bilan) qaytaradi, muvaffaqiyat EMAS
-    const { csrf: c2, cookie: c2c } = await getHtml('/user/login');
+    // Invalid username (1 belgi — app B-04 min 2) — client bo'lmasa ham server rad etadi (landingga error bilan redirect)
+    const { csrf: c2, cookie: c2c } = await getHtml('/');
     const badRes = await fetch(`${BASE}/user/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': XFF, cookie: c2c },
       redirect: 'manual',
       body: new URLSearchParams({ _csrf: c2, lang: 'uz', mode: 'reg', username: 'a', password: pw, email: `bad_${Date.now()}@test.uz`, consent: 'on' }).toString(),
     });
-    expect(badRes.status).toBe(200); // forma xato bilan qayta render (302 EMAS)
-    const badHtml = await badRes.text();
-    expect(badHtml).toContain('_csrf'); // hali login/register sahifasida
+    expect([200, 302]).toContain(badRes.status);
+    const badLoc = badRes.headers.get('location') || '';
+    if (badRes.status === 302) {
+      expect(badLoc).toContain('error=');
+      expect(badLoc).not.toBe('/user/panel');
+    } else {
+      const badHtml = await badRes.text();
+      expect(badHtml).toContain('_csrf');
+    }
 
     // Invalid email (format yo'q) — server rad etadi
-    const { csrf: c3, cookie: c3c } = await getHtml('/user/login');
+    const { csrf: c3, cookie: c3c } = await getHtml('/');
     const badEmail = await fetch(`${BASE}/user/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': XFF, cookie: c3c },
       redirect: 'manual',
       body: new URLSearchParams({ _csrf: c3, lang: 'uz', mode: 'reg', username: `d29b_${Date.now() % 1000000}`, password: pw, email: 'not-an-email', consent: 'on' }).toString(),
     });
-    expect(badEmail.status).toBe(200); // xato bilan qayta render
+    expect([200, 302]).toContain(badEmail.status);
+    if (badEmail.status === 302) {
+      const loc = badEmail.headers.get('location') || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toBe('/user/panel');
+    }
   });
 });

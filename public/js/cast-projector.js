@@ -780,8 +780,11 @@
       // ko'rsatilmaydi (ack kechikib kelsa savol ustiga chiqmasligi uchun).
       if (res && res.ok && res.joinCode) {
         updateJoinCode(res.joinCode);
-        const qOpen = !$('proj-question').hidden || !$('proj-reveal').hidden;
-        if (!qOpen) {
+        const activeView = isSessionEnded
+          || !$('proj-question').hidden
+          || !$('proj-reveal').hidden
+          || ($('proj-podium') && !$('proj-podium').hidden);
+        if (!activeView) {
           $('proj-lobby').hidden = false;
           $('proj-code-chip').hidden = true;
         } else if (!$('proj-question').hidden) {
@@ -800,7 +803,7 @@
         return;
       }
       if (res.state && res.state.phase !== 'LOBBY_OPEN' && res.question) {
-        renderQuestion(res.question, res.state.phase);
+        renderQuestion(res.question, res.state.phase, { options: res.state.phase !== 'THINK_TIME' });
       }
     }).catch(() => {});
   });

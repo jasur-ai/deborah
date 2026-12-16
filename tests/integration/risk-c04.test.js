@@ -37,7 +37,7 @@ function csrfFrom(html) {
 }
 
 async function registerUser(agent, uname, fp, xff) {
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login')
     .set('x-forwarded-for', xff)
@@ -51,7 +51,7 @@ async function registerUser(agent, uname, fp, xff) {
 }
 
 async function login(agent, uname, fp, xff) {
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login')
     .set('x-forwarded-for', xff)

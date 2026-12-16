@@ -21,7 +21,7 @@ let httpServer;
 
 async function loginWithPendingMfa(username, password) {
   const agent = supertest.agent(app);
-  const loginPage = await agent.get('/user/login?lang=uz');
+  const loginPage = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = (loginPage.text.match(/name="_csrf" value="([^"]+)"/) || [])[1];
   await agent.post('/user/login')
     .set('x-forwarded-for', '198.51.100.120')
@@ -71,7 +71,7 @@ describe('D-08 — MFA frontend (integration)', () => {
 
   it('POST /api/mfa/verify pendingMfa yo\'q → 401 no_pending_challenge', async () => {
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = (page.text.match(/name="_csrf" value="([^"]+)"/) || [])[1];
     const res = await agent.post('/api/mfa/verify')
       .set('X-CSRF-Token', csrf)
@@ -106,7 +106,7 @@ describe('D-08 — MFA frontend (integration)', () => {
 
     // Yangi brauzer: login → challenge
     const fresh = supertest.agent(app);
-    const lp = await fresh.get('/user/login?lang=uz');
+    const lp = await fresh.get('/user/login?lang=uz').redirects(1);
     const lc = (lp.text.match(/name="_csrf" value="([^"]+)"/) || [])[1];
     const lr = await fresh.post('/user/login').set('x-forwarded-for', '198.51.100.122').type('form').send({
       _csrf: lc, lang: 'uz', mode: 'login', username: uname, password: 'parol-2026-x-uzun',
@@ -180,7 +180,7 @@ describe('D-08 — MFA frontend (integration)', () => {
     const loCsrf = (loPage.text.match(/name="_csrf" value="([^"]+)"/) || [])[1];
     await agent.post('/user/logout').type('form').send({ _csrf: loCsrf }).redirects(0).catch(() => {});
     // 2-chi login (auth-a26 konventsiyasi)
-    const lp = await agent.get('/user/login?lang=uz');
+    const lp = await agent.get('/user/login?lang=uz').redirects(1);
     const lc = (lp.text.match(/name="_csrf" value="([^"]+)"/) || [])[1];
     await agent.post('/user/login').set('x-forwarded-for', '198.51.100.131').type('form').send({
       _csrf: lc, lang: 'uz', mode: 'login', username: uname, password: 'parol-2026-x-uzun',

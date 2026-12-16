@@ -39,7 +39,7 @@ describe('LOGOUT CSRF — BUG-008/032', () => {
   it('user: GET → tasdiq (200, sessiya tirik); POST CSRF’siz → 403; POST _csrf → 302 + sessiya o‘lgan', async () => {
     const { default: Supertest } = await import('supertest');
     const agent = Supertest.agent(BASE);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf1 = page.text.match(/name="_csrf" value="([^"]+)"/)[1];
     const reg = await agent.post('/user/register').type('form').send({
       _csrf: csrf1, lang: 'uz', role: 'student',

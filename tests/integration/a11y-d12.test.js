@@ -44,14 +44,14 @@ const PASSWORD = 'parol-2026-x-uzun';
 /** YAngi user register + login — auth talab qiladigan sahifalar uchun. */
 async function loginAs(username) {
   const agent = supertest.agent(app);
-  let page = await agent.get('/user/login?lang=uz');
+  let page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   await agent
     .post('/user/login')
     .set('x-forwarded-for', '203.0.113.220')
     .type('form')
     .send({ mode: 'reg', consent: 'on', _csrf: csrf, username, email: `${username}@test.uz`, password: PASSWORD, lang: 'uz' });
-  page = await agent.get('/user/login?lang=uz');
+  page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf2 = csrfFrom(page.text);
   await agent
     .post('/user/login')
@@ -83,7 +83,7 @@ describe('AUTH D-12 — skip-link + #main (WCAG 2.4.1)', () => {
   it('teacher-approval sahifasi (teacher_pending bilan)', async () => {
     const agent = supertest.agent(app);
     const uname = `d12t_${Date.now() % 1000000}`;
-    let page = await agent.get('/user/login?lang=uz');
+    let page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     await agent
       .post('/user/login')

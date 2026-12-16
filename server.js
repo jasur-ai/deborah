@@ -172,6 +172,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export async function createApp() {
   const app = express();
   const httpServer = createServer(app);
+  // Render reverse-proxy keep-alive race (502) oldini olish:
+  // Node default keepAliveTimeout (5s) Render proxy keep-alive'dan qisqa.
+  httpServer.keepAliveTimeout = 120_000;
+  httpServer.headersTimeout = 125_000;
+
   const io = new Server(httpServer, {
     cors: { origin: '*', methods: ['GET', 'POST'] },
     pingTimeout: 60000,
@@ -223,6 +228,68 @@ export async function createApp() {
     crossOriginEmbedderPolicy: false,
   }));
   app.use(compression());
+
+  // ── Session'siz tezkor health/readiness va statik fayllar ──
+  // Muhim: UptimeRobot (HEAD/GET /health, /healthz, /ready) va brauzer statik
+  // assetlari sessionMiddleware'dan OLDIN xizmat ko'rsatiladi — har pingda
+  // MemoryStore ichida bo'sh sessiya yaratilmaydi (OOM / Render 502 oldini oladi).
+  const sendHealth = (req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    if (req.method === 'HEAD') return res.status(200).end();
+    const rateLimiterStats = app.get('socketRateLimiter')?.getStats?.() || null;
+    return res.status(200).json({
+      ok: true,
+      status: 'ok',
+      uptime: Math.round(process.uptime()),
+      timestamp: Date.now(),
+      node: process.version,
+      env: CONFIG.NODE_ENV,
+      features: features.getAll(),
+      rateLimiter: rateLimiterStats,
+    });
+  };
+  app.get('/health', sendHealth);
+  app.head('/health', sendHealth);
+  app.get('/healthz', sendHealth);
+  app.head('/healthz', sendHealth);
+
+  const sendReady = (req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    if (req.method === 'HEAD') return res.status(200).end();
+    return res.status(200).json({
+      ok: true,
+      ready: true,
+      status: 'ready',
+      store: CONFIG.REDIS_URL ? 'redis_or_memory' : 'memory',
+      uptime: Math.round(process.uptime()),
+      timestamp: Date.now(),
+    });
+  };
+  app.get('/ready', sendReady);
+  app.head('/ready', sendReady);
+
+  // ── Static files (session ajratmasdan) ──
+  app.use(express.static(join(__dirname, 'public'), {
+    maxAge: CONFIG.NODE_ENV === 'production' ? '1d' : 0,
+    setHeaders: (res2, filePath) => {
+      if (/\.(?:css|js|mjs)$/i.test(filePath) || /(?:og-image|poster|logo-vintage|logo-icon)/i.test(filePath)) {
+        res2.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
+    },
+  }));
+  // BUG-086 (S14): /locales kataloglari public/ ichida emas — CastI18n fetch
+  // /locales/{locale}/cast.json 404 olardi, cast i18n butunlay ishlamaydi.
+  app.use('/locales', express.static(join(__dirname, 'locales'), {
+    maxAge: '1h',
+    setHeaders: (res2) => res2.setHeader('Cache-Control', 'public, max-age=3600'),
+  }));
+  app.use('/characters', express.static(join(__dirname, 'characters'), {
+    maxAge: CONFIG.NODE_ENV === 'production' ? '7d' : 0,
+  }));
+  app.get('/favicon.ico', (req, res) => {
+    res.sendFile(join(__dirname, 'public', 'images', 'logo-icon.svg'));
+  });
+
   // rawBody capture — Manus signed webhook HMAC tekshiruvi uchun (Prompt 58 §11)
   // limit 25mb: 09/2026 Presentations eksporti — 60 ta slayd JPEG (base64) bitta
   // POST'da /user/api/presentations/:id/export'ga yuboriladi.
@@ -235,6 +302,7 @@ export async function createApp() {
 
   // ── Session (Redis or MemoryStore) ──
   let sessionStore;
+  let usingMemoryStore = false;
   if (CONFIG.REDIS_URL) {
     try {
       const { default: RedisStore } = await import('connect-redis');
@@ -251,7 +319,42 @@ export async function createApp() {
     } catch (err) {
       log.warn({ err: err.message }, 'Redis session store unavailable, using MemoryStore');
       sessionStore = new session.MemoryStore();
+      usingMemoryStore = true;
     }
+  } else {
+    sessionStore = new session.MemoryStore();
+    usingMemoryStore = true;
+  }
+
+  // MemoryStore xotira oqishini to'xtatish: eskirgan va ortiqcha (>5000) sessiyalarni tozalash
+  if (usingMemoryStore && sessionStore && sessionStore.sessions) {
+    const MAX_MEM_SESSIONS = 5000;
+    const pruneMemorySessions = () => {
+      try {
+        const now = Date.now();
+        const entries = Object.entries(sessionStore.sessions);
+        for (const [sid, raw] of entries) {
+          try {
+            const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            const exp = parsed && parsed.cookie && parsed.cookie.expires ? Date.parse(parsed.cookie.expires) : NaN;
+            if (Number.isFinite(exp) && exp <= now) {
+              delete sessionStore.sessions[sid];
+            }
+          } catch (_) {
+            delete sessionStore.sessions[sid];
+          }
+        }
+        const remainingKeys = Object.keys(sessionStore.sessions);
+        if (remainingKeys.length > MAX_MEM_SESSIONS) {
+          const toDrop = remainingKeys.length - MAX_MEM_SESSIONS;
+          for (let i = 0; i < toDrop; i++) {
+            delete sessionStore.sessions[remainingKeys[i]];
+          }
+        }
+      } catch (_) { /* fail-soft */ }
+    };
+    const memPruneTimer = setInterval(pruneMemorySessions, 10 * 60 * 1000);
+    if (memPruneTimer.unref) memPruneTimer.unref();
   }
 
   // AUTH D-03: session middleware — HTTP + Socket.IO handshake'da ishlatiladi.
@@ -417,30 +520,8 @@ export async function createApp() {
   // ── Locals for EJS views ──
   app.use(setLocals);
 
-  // ── Static files ──
-  app.use(express.static(join(__dirname, 'public'), {
-    maxAge: CONFIG.NODE_ENV === 'production' ? '1d' : 0,
-    setHeaders: (res2, filePath) => {
-      if (/\.(?:css|js|mjs)$/i.test(filePath) || /(?:og-image|poster|logo-vintage|logo-icon)/i.test(filePath)) {
-        res2.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-      }
-    },
-  }));
-  // BUG-086 (S14): /locales kataloglari public/ ichida emas — CastI18n fetch
-  // /locales/{locale}/cast.json 404 olardi, cast i18n butunlay ishlamaydi.
-  app.use('/locales', express.static(join(__dirname, 'locales'), {
-    maxAge: '1h',
-    setHeaders: (res2) => res2.setHeader('Cache-Control', 'public, max-age=3600'),
-  }));
-  app.use('/characters', express.static(join(__dirname, 'characters'), {
-    maxAge: CONFIG.NODE_ENV === 'production' ? '7d' : 0,
-  }));
-  app.get('/favicon.ico', (req, res) => {
-    res.sendFile(join(__dirname, 'public', 'images', 'logo-icon.svg'));
-  });
-
-  // ── Health / Readiness endpoints ──
-    // AUTH D-06: /metrics — Prometheus exposition (PII yo'q)
+  // ── Metrics endpoint ──
+  // AUTH D-06: /metrics — Prometheus exposition (PII yo'q)
   app.get('/metrics', (req, res) => {
     // BUG-230db228 fix: /metrics hamma uchun ochiq edi (Prometheus exposition oshkor).
     // Siyosat: METRICS_TOKEN env bo'lsa token talab qilinadi; bo'lmasa faqat loopback.
@@ -454,27 +535,6 @@ export async function createApp() {
     }
     res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
     res.send(prometheusText());
-  });
-app.get('/health', (req, res) => {
-    const rateLimiterStats = app.get('socketRateLimiter')?.getStats?.() || null;
-    res.json({
-      status: 'ok',
-      uptime: process.uptime(),
-      timestamp: Date.now(),
-      node: process.version,
-      env: CONFIG.NODE_ENV,
-      features: features.getAll(),
-      rateLimiter: rateLimiterStats,
-    });
-  });
-
-  app.get('/ready', (req, res) => {
-    // Readiness check — DB is loaded, server is accepting connections
-    res.json({
-      status: 'ready',
-      uptime: process.uptime(),
-      timestamp: Date.now(),
-    });
   });
 
   // ── MUZLATILGAN MODULLAR (12/2026 — user qarori) ───────────────────
@@ -717,7 +777,47 @@ if (isMainModule) {
   }
 
   const { httpServer: server, io } = await createApp();
-  
+
+  // Global crash va graceful-shutdown himoyalari (server bexosdan qulamasin)
+  if (!globalThis.__DEBORAH_PROCESS_GUARDS__) {
+    globalThis.__DEBORAH_PROCESS_GUARDS__ = true;
+    const log = getLogger();
+    process.on('unhandledRejection', (reason) => {
+      try {
+        log.error({ event: 'process:unhandledRejection', err: reason instanceof Error ? reason.message : String(reason) }, 'Unhandled promise rejection');
+      } catch (_) {
+        console.error('Unhandled rejection:', reason);
+      }
+    });
+    process.on('uncaughtException', (err) => {
+      try {
+        log.fatal({ event: 'process:uncaughtException', code: err?.code, err: err?.message || String(err) }, 'Uncaught exception');
+      } catch (_) {
+        console.error('Uncaught exception:', err);
+      }
+      if (err && err.code === 'EADDRINUSE') process.exit(1);
+    });
+    let shuttingDown = false;
+    const gracefulShutdown = (signal) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      try { log.info({ event: 'server:shutdown', signal }, `Graceful shutdown (${signal})`); } catch (_) {}
+      const forceTimer = setTimeout(() => process.exit(0), 10_000);
+      if (forceTimer.unref) forceTimer.unref();
+      try { io.close(); } catch (_) {}
+      if (server && server.listening) {
+        server.close(() => process.exit(0));
+      } else {
+        process.exit(0);
+      }
+    };
+    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  }
+
+  server.keepAliveTimeout = 120_000;
+  server.headersTimeout = 125_000;
+
   server.listen(CONFIG.PORT, CONFIG.HOST, () => {
     const log = getLogger();
     log.info({

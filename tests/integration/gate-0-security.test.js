@@ -110,7 +110,7 @@ describe('Session Fixation Prevention', () => {
   }, 10000);
 
   it('should login user successfully with CSRF token', async () => {
-    const loginPage = await agent.get('/user/login');
+    const loginPage = await agent.get('/user/login').redirects(1);
     expect(loginPage.status).toBe(200);
 
     const token = extractCsrfToken(loginPage.text);

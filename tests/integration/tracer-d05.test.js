@@ -23,7 +23,7 @@ function csrfFrom(html) {
 }
 
 async function registerUser(agent, username) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     mode: 'reg', consent: 'on', _csrf: csrf, username,
@@ -48,7 +48,7 @@ describe('AUTH D-05 — trace spans + audit trace_id (integration)', () => {
 
   it('xato login → auth.login span (outcome error, PII attribute yo\'q)', async () => {
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: csrf, username: 'nonexistent-d05', password: 'parol-2026-x-uzun', lang: 'uz',
@@ -86,7 +86,7 @@ describe('AUTH D-05 — trace spans + audit trace_id (integration)', () => {
     expect([200, 302].includes(reg.status)).toBe(true);
 
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
       _csrf: csrf, username: uname, password: 'xato-parol', lang: 'uz',

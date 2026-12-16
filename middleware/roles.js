@@ -53,6 +53,8 @@ export const ROLE_NAV = {
   admin: [
     { section: 'Kuzatuv' },
     { href: '/admin/dashboard', icon: 'grid', label: "Umumiy ko'rinish" },
+    { href: '/admin/dashboard?tab=stats', icon: 'barChart', label: 'Statistika' },
+    { href: '/admin/dashboard?tab=results', icon: 'trophy', label: "O'yin natijalari" },
     { href: '/admin/observability', icon: 'activity', label: 'Monitoring (SLO)' },
     { href: '/admin/audit', icon: 'fileText', label: 'Loglar / Audit' },
     { section: 'Arizalar' },
@@ -79,7 +81,8 @@ export const ROLE_NAV = {
   student: [
     { section: "Talaba" },
     { href: '/user/panel', icon: 'grid', label: 'Panelim' },
-    { href: '/user/yakuniy', icon: 'layers', label: 'Subtest va Mock' },
+    { href: '/user/yakuniy?tab=subtest', icon: 'layers', label: 'Subtestlar' },
+    { href: '/user/yakuniy?tab=mock', icon: 'target', label: 'Mock yakuniy' },
     { href: '/user/games', icon: 'award', label: "O'yinlar" },
     { href: '/user/portfolio', icon: 'award', label: 'Portfolio' },
     { href: '/user/security-profile', icon: 'shieldCheck', label: 'Xavfsizlik' },

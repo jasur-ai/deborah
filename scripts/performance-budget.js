@@ -54,6 +54,7 @@ const REALTIME_EXTRA = new Set(['views/user/test-arena.ejs']);
 const IMPORT_VIEWS = new Set([
   'views/admin/dashboard.ejs',
   'views/admin/students.ejs', // guruh yaratishda Excel import (drag&drop + shablon)
+  'views/admin/yakuniy.ejs', // subtest va mock banklari Excel import
   'views/user/create-test.ejs',
 ]);
 

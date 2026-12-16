@@ -137,7 +137,7 @@ describe('AUTH A-20 — parol tiklash email orqali', () => {
     await createUser({ username: uname, email, verified: true });
 
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const res = await agent
       .post('/api/reset/request')
@@ -155,7 +155,7 @@ describe('AUTH A-20 — parol tiklash email orqali', () => {
     await createUser({ username: uname, email, verified: false });
 
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const res = await agent
       .post('/api/reset/request')
@@ -174,7 +174,7 @@ describe('AUTH A-20 — parol tiklash email orqali', () => {
 
     // 1) Request — email orqali
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const reqRes = await agent
       .post('/api/reset/request')
@@ -210,7 +210,7 @@ describe('AUTH A-20 — parol tiklash email orqali', () => {
 
     // 5) Takroriy ishlatish → 410 (logout qilamiz — redirectIfAuth to'smasin)
     await agent.get('/user/logout');
-    const replayPage = await agent.get('/user/login?lang=uz');
+    const replayPage = await agent.get('/user/login?lang=uz').redirects(1);
     const replayCsrf = csrfFrom(replayPage.text);
     const replay = await agent
       .post('/api/reset/complete')
@@ -235,7 +235,7 @@ describe('AUTH A-20 — parol tiklash email orqali', () => {
     });
 
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?lang=uz');
+    const page = await agent.get('/user/login?lang=uz').redirects(1);
     const csrf = csrfFrom(page.text);
     const verify = await agent
       .post('/api/reset/verify')

@@ -40,7 +40,7 @@ function csrfFrom(html) {
 }
 
 async function registerUser(agent, uname, xff) {
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login')
     .set('x-forwarded-for', xff)
@@ -57,7 +57,7 @@ async function registerUser(agent, uname, xff) {
 // per-account counter'lar global — yangi agent bypass emas.
 async function wrongLogin(uname, xff, acceptJson = false) {
   const agent = supertest.agent(app);
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   const headers = acceptJson ? { Accept: 'application/json' } : {};
   return agent.post('/user/login')
@@ -70,7 +70,7 @@ async function wrongLogin(uname, xff, acceptJson = false) {
 /** To'g'ri parol bilan login (yangi agent). */
 async function goodLogin(uname, xff) {
   const agent = supertest.agent(app);
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = csrfFrom(page.text);
   return agent.post('/user/login')
     .set('x-forwarded-for', xff)

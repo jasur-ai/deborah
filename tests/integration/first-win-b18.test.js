@@ -34,7 +34,7 @@ function csrfFromOnboarding(html) {
 }
 
 async function registerAs(agent, uname) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     mode: 'reg', consent: 'on', _csrf: csrf, username: uname, email: `${uname}@test.uz`,

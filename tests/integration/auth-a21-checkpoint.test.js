@@ -43,7 +43,7 @@ describe('AUTH A-21 — checkpoint: honeypot bot protection', () => {
 
   it('honeypot to\'ldirilgan register — user yaratilmaydi, silent redirect', async () => {
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?mode=reg');
+    const page = await agent.get('/user/login?mode=reg').redirects(1);
     const csrf = csrfFrom(page.text);
 
     const res = await agent
@@ -71,7 +71,7 @@ describe('AUTH A-21 — checkpoint: honeypot bot protection', () => {
 
   it('honeypot tezkor takrorlash — rate limit 429 EMAS (bucket\'ga tegmaydi)', async () => {
     const agent = supertest.agent(app);
-    const page = await agent.get('/user/login?mode=reg');
+    const page = await agent.get('/user/login?mode=reg').redirects(1);
     const csrf = csrfFrom(page.text);
     const ip = nextIp();
 

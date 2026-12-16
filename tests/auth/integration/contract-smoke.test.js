@@ -13,10 +13,12 @@ describe('AUTH D-14 §17 — integration contract smoke', () => {
     await getApp();
   });
 
-  it('GET /user/login → 200 + CSRF token + lang', async () => {
+  it('GET /user/login → 302 /#auth + 200 landing auth + CSRF token + lang', async () => {
     const req = await createRequest();
-    const res = await req.get('/user/login').expect(200);
-    expect(res.text).toContain('login-username');
+    const redir = await req.get('/user/login').expect(302);
+    expect(redir.headers.location || '').toContain('#auth');
+    const res = await req.get('/').expect(200);
+    expect(res.text).toContain('fLogin');
     expect(res.text).toContain('_csrf');
     expect(res.text).toContain('lang');
   });

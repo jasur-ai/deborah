@@ -133,7 +133,7 @@ describe('AUTH E-03 — FCM device-token API', () => {
     await agent.get(`/user/logout?revoke_token=${encodeURIComponent(TOKEN)}`).redirects(0);
 
     // Yangi login → token yo'qligi ko'rinadi
-    const lp = await agent.get('/user/login');
+    const lp = await agent.get('/user/login').redirects(1);
     const lcs = lp.text.match(/name="_csrf" value="([^"]+)"/);
     await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form')
       .send({ _csrf: lcs ? lcs[1] : '', lang: 'uz', mode: 'login', username: uname, password: 'sirli-parol-2026-x' });

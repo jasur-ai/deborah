@@ -81,9 +81,8 @@ describe('Cast 16:9 projector & QR name-only participant flow', () => {
     const res = await fetch(`${serverUrl}/play?code=ZZZZZZ`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('const castMissFlag = 1;');
-    expect(html).toContain('if (castMiss) {');
-    expect(html).toContain('} else if (urlCode &&');
+    expect(html).toContain('join-error');
+    expect(html).toContain('sessiya topilmadi');
   });
 
   it('GET /cast/:sessionId/projector renders 16:9 stage wrapper, boot joinUrl/joinCode, and CSS order', async () => {

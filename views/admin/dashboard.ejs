@@ -30,7 +30,9 @@
     <div class="admin-drawer-overlay" id="admin-drawer-overlay" onclick="toggleAdminDrawer()"></div>
     <!-- Sidebar -->
     <div class="admin-sidebar" id="admin-sidebar">
-      <a href="/admin/dashboard" class="admin-side-btn active"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Umumiy ko'rinish</a>
+      <a href="/admin/dashboard" class="admin-side-btn<%= activeTab === 'danger' ? ' active' : '' %>"><span class="admin-side-ico"><%- icon('grid', 16) %></span>Umumiy ko'rinish</a>
+      <button type="button" class="admin-side-btn<%= activeTab === 'stats' ? ' active' : '' %>" data-side-tab="stats" onclick="switchTab('stats')"><span class="admin-side-ico"><%- icon('barChart', 16) %></span>Statistika</button>
+      <button type="button" class="admin-side-btn<%= activeTab === 'results' ? ' active' : '' %>" data-side-tab="results" onclick="switchTab('results')"><span class="admin-side-ico"><%- icon('trophy', 16) %></span>O'yin natijalari</button>
       <a href="/admin/observability" class="admin-side-btn"><span class="admin-side-ico"><%- icon('activity', 16) %></span>Monitoring</a>
       <a href="/admin/audit" class="admin-side-btn"><span class="admin-side-ico"><%- icon('fileText', 16) %></span>Loglar / Audit</a>
       <div class="admin-side-label">Arizalar</div>
@@ -75,10 +77,10 @@
       <% } %>
       <!-- Stats Row — S33.07: actionable (click'da tegishli bo'lim ochiladi) -->
       <div class="admin-stats-row" id="stats-row">
-        <a class="stat-card" href="/admin/users" style="text-decoration:none"><div class="stat-ico"><%- icon('users', 20) %></div><div><div class="stat-num" id="s-users"><%= stats.usersCount %></div><div class="stat-lbl"><%= (adminCopy.kpiUsers || 'Foydalanuvchilar') %></div><div class="stat-sub"><%= stats.teachersCount || 0 %> o'qituvchi · <%= stats.studentsCount || 0 %> talaba</div></div></a>
-        <button type="button" class="stat-card" data-go="results"><div class="stat-ico"><%- icon('gamepad', 20) %></div><div><div class="stat-num" id="s-games"><%= stats.gamesCount %></div><div class="stat-lbl"><%= (adminCopy.kpiGames || 'O\'yinlar') %></div></div></button>
-        <button type="button" class="stat-card" data-go="fans"><div class="stat-ico"><%- icon('edit', 20) %></div><div><div class="stat-num" id="s-tests"><%= stats.testsCount %></div><div class="stat-lbl"><%= (adminCopy.kpiTests || 'Testlar') %></div></div></button>
-        <button type="button" class="stat-card" data-go="fans"><div class="stat-ico"><%- icon('book', 20) %></div><div><div class="stat-num" id="s-fans"><%= stats.fansCount %></div><div class="stat-lbl"><%= (adminCopy.kpiFans || 'Namuna fanlar') %></div></div></button>
+        <a class="stat-card" href="/admin/users"><div class="stat-ico"><%- icon('users', 20) %></div><div><div class="stat-num" id="s-users"><%= stats.usersCount %></div><div class="stat-lbl"><%= (adminCopy.kpiUsers || 'Foydalanuvchilar') %></div><div class="stat-sub"><%= stats.teachersCount || 0 %> o'qituvchi · <%= stats.studentsCount || 0 %> talaba</div></div></a>
+        <button type="button" class="stat-card" data-go="results"><div class="stat-ico"><%- icon('gamepad', 20) %></div><div><div class="stat-num" id="s-games"><%= stats.resultsCount ?? stats.gamesCount %></div><div class="stat-lbl"><%= (adminCopy.kpiGames || 'Cast o\'yinlari') %></div><div class="stat-sub"><%= stats.liveCastSessions || 0 %> jonli · <%= stats.totalPlayers || 0 %> ishtirokchi</div></div></button>
+        <button type="button" class="stat-card" data-go="stats"><div class="stat-ico"><%- icon('target', 20) %></div><div><div class="stat-num" id="s-midterms"><%= stats.midtermsCount || 0 %></div><div class="stat-lbl">Oraliq nazorat</div><div class="stat-sub"><%= stats.openMidterms || 0 %> ochiq · <%= stats.totalMidtermAttempts || 0 %> urinish</div></div></button>
+        <a class="stat-card" href="/admin/yakuniy"><div class="stat-ico"><%- icon('layers', 20) %></div><div><div class="stat-num" id="s-banks"><%= stats.examBanksCount || 0 %></div><div class="stat-lbl">Subtest &amp; Mock</div><div class="stat-sub"><%= stats.totalBankQuestions || 0 %> savol · <%= stats.totalBankPublicEntries || 0 %> natija</div></div></a>
       </div>
 
       <!-- TAB: Users -->
@@ -228,11 +230,20 @@
     });
 
     function switchTab(tab) {
+      if (!document.getElementById('pane-' + tab)) return;
       currentTab = tab;
-      document.querySelectorAll('.admin-side-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('#admin-sidebar .admin-side-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.admin-tab-pane').forEach(p => p.classList.remove('active'));
       document.getElementById('pane-' + tab).classList.add('active');
-      document.querySelector(`.admin-side-btn[onclick*="${tab}"]`)?.classList.add('active');
+      const sideTarget = document.querySelector(`#admin-sidebar [data-side-tab="${tab}"]`)
+        || document.querySelector(`#admin-sidebar a[href="/admin/dashboard"]`);
+      if (sideTarget) sideTarget.classList.add('active');
+      try {
+        const u = new URL(window.location.href);
+        if (tab === 'danger') u.searchParams.delete('tab');
+        else u.searchParams.set('tab', tab);
+        window.history.replaceState({}, '', u.pathname + u.search);
+      } catch (_) {}
       // S33.02: mobil drawer bo'lim tanlanganda yopiladi
       document.body.classList.remove('admin-nav-open');
       const hb = document.querySelector('.admin-nav-hamburger');
@@ -249,12 +260,45 @@
       else if (currentTab === 'governance') loadGovernance();
     }
 
-    // ── S22 FIX (VIP tab yuklanmasligi): svgIcon 24 joyda ishlatilgan, lekin
-    // HECH QAYERDA aniqlanmagan — har bir JS-render tab (VIP/fans/results...)
-    // ReferenceError bilan 'Yuklab bo'lmadi'ga tushardi. esc ham xuddi shunday.
-    const __DASH_ICONS = JSON.parse('<%- JSON.stringify(Object.fromEntries(["shield","check","upload","save","layers","book","zap","gamepad","monitor","refresh","alertTriangle","x","plus","trash"].map((n) => [n, icon(n, 13)]))).replace(/</g, "\u003c") %>');
-    function svgIcon(name, size) { return __DASH_ICONS[name] || ''; }
+    // ── S22 FIX + Statistika ikonkalari: barcha ishlatilgan ikonalar mavjud ──
+    const __DASH_ICONS = JSON.parse('<%- JSON.stringify(Object.fromEntries(["shield","check","upload","save","layers","book","bookOpen","zap","gamepad","monitor","refresh","alertTriangle","x","plus","trash","users","user","edit","trophy","award","barChart","activity","target","clock","fileText","checkCircle","trendUp"].map((n) => [n, icon(n, 14)]))).replace(/</g, "\u003c") %>');
+    function svgIcon(name, size) {
+      const s = __DASH_ICONS[name] || '';
+      if (!s || !size || size === 14) return s;
+      return s.replace(/width="14"/g, 'width="' + size + '"').replace(/height="14"/g, 'height="' + size + '"');
+    }
     function esc(v) { return escHtml(v); }
+
+    async function refreshAdminCsrf() {
+      try {
+        const r = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' });
+        const d = await r.json().catch(() => ({}));
+        if (d && d.csrfToken) {
+          window.__CSRF_TOKEN = d.csrfToken;
+          const inp = document.getElementById('csrf-token');
+          if (inp) inp.value = d.csrfToken;
+          return d.csrfToken;
+        }
+      } catch (_) {}
+      return document.getElementById('csrf-token')?.value || window.__CSRF_TOKEN || '';
+    }
+
+    async function adminPost(url, body) {
+      let tok = document.getElementById('csrf-token')?.value || window.__CSRF_TOKEN || '';
+      if (!tok) tok = await refreshAdminCsrf();
+      const sendReq = (t) => fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': t },
+        body: JSON.stringify(body || {}),
+      });
+      let res = await sendReq(tok);
+      if (res.status === 403) {
+        const fresh = await refreshAdminCsrf();
+        if (fresh) res = await sendReq(fresh);
+      }
+      return res;
+    }
 
     // ── Cast Governance (C4-08) ──
     function escHtml(v) {
@@ -275,11 +319,7 @@
       const limits = parseGovJson('gov-limits');
       if (locked === null || limits === null) { msg.textContent = '⚠️ JSON noto\'g\'ri'; return; }
       try {
-        const r = await fetch('/admin/api/cast/policies', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, approvedPresets: presets, lockedFields: locked, limits }),
-        });
+        const r = await adminPost('/admin/api/cast/policies', { name, approvedPresets: presets, lockedFields: locked, limits });
         const d = await r.json();
         if (!r.ok) { msg.textContent = '⚠️ ' + (d.error || 'xato'); return; }
         msg.style.color = 'var(--green)'; msg.textContent = '✅ ' + d.policy.policyId + ' yaratildi (v' + d.policy.version + ')';
@@ -332,9 +372,7 @@
     async function publishGovernance(policyId) {
       if (!confirm('Bu policy\'ni PUBLISH qilishni tasdiqlaysizmi? (High-risk fieldlar darhol majburiy bo\'ladi)')) return;
       try {
-        const r = await fetch('/admin/api/cast/policies/' + policyId + '/publish', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }),
-        });
+        const r = await adminPost('/admin/api/cast/policies/' + policyId + '/publish', { confirm: true });
         const d = await r.json();
         if (!r.ok) { alert('⚠️ ' + (d.error || 'xato')); return; }
         loadGovernance();
@@ -344,9 +382,7 @@
     async function deprecateGovernance(policyId) {
       if (!confirm('Bu policy\'ni DEPRECATE qilishni tasdiqlaysizmi?')) return;
       try {
-        const r = await fetch('/admin/api/cast/policies/' + policyId + '/deprecate', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-        });
+        const r = await adminPost('/admin/api/cast/policies/' + policyId + '/deprecate', {});
         const d = await r.json();
         if (!r.ok) { alert('⚠️ ' + (d.error || 'xato')); return; }
         loadGovernance();
@@ -449,10 +485,7 @@
       btn.disabled = true; btn.textContent = 'Saqlanmoqda...';
       try {
         const slim = fanPendingQs.map(q => ({ num: q.num, text: q.text, correctLetter: q.correctLetter, correctText: q.correctText, options: q.options.map(o => ({ text: o.text, letter: o.letter, isCorrect: o.isCorrect })) }));
-        const res = await fetch('/admin/api/fans/save', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, questions: slim })
-        });
+        const res = await adminPost('/admin/api/fans/save', { name, questions: slim });
         const data = await res.json();
         if (data.success) {
           setMsg('fan-msg', '"' + name + '" — ' + slim.length + ' ta savol saqlandi!', 'ok');
@@ -552,10 +585,7 @@
       document.getElementById('pre-prog-bar').style.display = 'block';
       document.getElementById('pre-saving').style.display = 'flex';
       try {
-        const res = await fetch('/admin/api/pre-groups/save', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, chunks: preChunks, editKey: editPreKey })
-        });
+        const res = await adminPost('/admin/api/pre-groups/save', { title, chunks: preChunks, editKey: editPreKey });
         const data = await res.json();
         if (data.success) {
           setMsg('pre-msg', 'Tayyor test saqlandi!', 'ok');
@@ -675,10 +705,7 @@
           const qs = parseQuestionsFromWB(wb);
           if (!qs || !qs.length) { showToast('Savollar topilmadi!', 'err'); e.target.value = ''; return; }
           const slim = qs.map(q => ({ num: q.num, text: q.text, correctLetter: q.correctLetter, correctText: q.correctText, options: q.options.map(o => ({ text: o.text, letter: o.letter, isCorrect: o.isCorrect })) }));
-          await fetch('/admin/api/fans/update', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ key: resetFanKey, questions: slim })
-          });
+          await adminPost('/admin/api/fans/update', { key: resetFanKey, questions: slim });
           showToast(slim.length + ' ta savol yangilandi!', 'ok');
           loadFans();
         } catch(err) { showToast('Xato: ' + err.message, 'err'); }
@@ -689,10 +716,7 @@
 
     async function deleteFan(key, name) {
       if (!(await showConfirm('O\'chirish', name + ' fanini o\'chirishni tasdiqlaysizmi?'))) return;
-      await fetch('/admin/api/fans/delete', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key })
-      });
+      await adminPost('/admin/api/fans/delete', { key });
       loadFans();
     }
 
@@ -729,10 +753,7 @@
 
     async function deletePreGroup(key, title) {
       if (!(await showConfirm('O\'chirish', title + ' guruhini o\'chirishni tasdiqlaysizmi?'))) return;
-      await fetch('/admin/api/pre-groups/delete', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key })
-      });
+      await adminPost('/admin/api/pre-groups/delete', { key });
       loadPreGroups();
     }
 
@@ -801,10 +822,7 @@
       setVipMsg('VIP berilmoqda...', 'ok');
       document.getElementById('vip-result').style.display = 'none';
       try {
-        const res = await fetch('/admin/api/vip/grant', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username })
-        });
+        const res = await adminPost('/admin/api/vip/grant', { username });
         const data = await res.json();
         if (data.success) {
           setVipMsg('', '');
@@ -827,10 +845,7 @@
     async function quickGrantVip(username) {
       if (!(await showConfirm('VIP berish', username + ' foydalanuvchisiga VIP berilsinmi?'))) return;
       try {
-        const res = await fetch('/admin/api/vip/grant', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username })
-        });
+        const res = await adminPost('/admin/api/vip/grant', { username });
         const data = await res.json();
         if (data.success) {
           // STYLE S33.03: parol toast'da ko'rsatilmaydi
@@ -847,10 +862,7 @@
     async function quickRevokeVip(username) {
       if (!(await showConfirm('VIP olib tashlash', username + ' foydalanuvchisidan VIP huquqini olib tashlashni tasdiqlaysizmi?'))) return;
       try {
-        const res = await fetch('/admin/api/vip/revoke', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username })
-        });
+        const res = await adminPost('/admin/api/vip/revoke', { username });
         const data = await res.json();
         if (data.success) {
           showToast('VIP olib tashlandi', 'ok');
@@ -874,57 +886,128 @@
           wrap.innerHTML = '<div class="admin-empty">Hali o\'yin natijalari yo\'q</div>';
           return;
         }
-        wrap.innerHTML = data.results.map(r => `
+        wrap.innerHTML = data.results.map(r => {
+          const idOrCode = r.id || r.code || '';
+          const src = r.source || 'legacy';
+          const statusTag = src === 'cast_history'
+            ? (r.status === 'archived' ? '<span class="badge">Arxiv</span>' : '<span class="badge badge-success">Cast</span>')
+            : '<span class="badge">Arxiv/Legacy</span>';
+          const dtTxt = r.date ? new Date(r.date).toLocaleString('uz-UZ') : '—';
+          const codeHtml = r.code ? ` &bull; Kod: <span class="badge badge-accent">${esc(r.code)}</span>` : '';
+          return `
           <div class="admin-res-card">
             <div class="admin-res-head">
               <div>
-                <div class="admin-res-title">${svgIcon('trophy', 16)} ${r.testName}</div>
-                <div class="admin-res-meta">${new Date(r.date).toLocaleString('uz-UZ')} &bull; ${r.totalPlayers} o'yinchi &bull; Kod: <a href="/arena?code=${r.code}&auto=1" target="_blank" class="arena-code-link" style="color:var(--green);font-weight:700;text-decoration:none;border-bottom:2px solid rgba(0,229,160,.25)">${r.code}</a></div>
+                <div class="admin-res-title">${svgIcon('trophy', 16)} ${esc(r.testName)} ${statusTag}</div>
+                <div class="admin-res-meta">${esc(dtTxt)} &bull; ${Number(r.totalPlayers || 0)} o'yinchi${r.host ? ' &bull; Mezbon: @' + esc(r.host) : ''}${codeHtml}</div>
               </div>
-              <button class="admin-del-btn" onclick="deleteResult('${r.code}')">${svgIcon('trash', 12)}</button>
+              <button class="admin-del-btn" onclick="deleteResult('${esc(idOrCode)}','${esc(src)}')" aria-label="O'chirish">${svgIcon('trash', 12)}</button>
             </div>
             <div class="admin-top3">
               ${(r.leaderboard || []).slice(0,3).map((p,i) => `
-                <span class="admin-top-chip"><span class="admin-rank-medal">${svgIcon(MEDAL_ICONS[i] || 'award', 14)} ${p.name} — ${p.score} ball</span></span>
-              `).join('')}
+                <span class="admin-top-chip"><span class="admin-rank-medal">${svgIcon('award', 14)} ${esc(p.name)} — ${Number(p.score || 0)} ball</span></span>
+              `).join('') || '<span class="admin-fan-item-meta">Ballar qayd etilmagan</span>'}
             </div>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
       } catch(e) {
-        wrap.innerHTML = '<div class="admin-empty" style="color:var(--deborah-semantic-color-action-primary)">Yuklab bo\'lmadi</div>';
+        wrap.innerHTML = '<div class="admin-empty">Yuklab bo\'lmadi</div>';
       }
     }
 
-    async function deleteResult(code) {
+    async function deleteResult(code, source) {
       if (!(await showConfirm('O\'chirish', 'Natijani o\'chirishni tasdiqlaysizmi?'))) return;
-      await fetch('/admin/api/results/delete', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code })
-      });
+      await adminPost('/admin/api/results/delete', { code, id: code, source: source || 'legacy' });
       loadResults();
     }
 
     async function loadStats() {
       const wrap = document.getElementById('stats-content');
       try {
-        const res = await fetch('/admin/api/stats');
+        const res = await fetch('/admin/api/stats', { credentials: 'same-origin', cache: 'no-store' });
         const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Statistika yuklanmadi');
+
+        const rb = data.roleBreakdown || {};
+        const mt = data.midterms || {};
+        const yk = data.yakuniy || {};
+        const reg = data.registry || {};
+        const totalUsers = Math.max(1, Number(data.userCount || 0));
+
+        const barRow = (label, val, maxVal, toneCls) => {
+          const pct = maxVal > 0 ? Math.min(100, Math.round((Number(val || 0) / maxVal) * 100)) : 0;
+          return `
+            <div class="adm-bar-row">
+              <div class="adm-bar-meta"><span>${esc(label)}</span><strong>${Number(val || 0)}</strong></div>
+              <div class="adm-bar-track"><span class="adm-bar-fill ${toneCls || ''}" data-pct="${pct}"></span></div>
+            </div>`;
+        };
+
+        const contentMax = Math.max(1, Number(data.totalTests || 0), Number(mt.total || 0), Number(yk.banks || 0), Number(data.castGamesCount || 0));
+        const recentRows = (data.recentGames || []).slice(0, 8);
+
         wrap.innerHTML = `
-          <div class="admin-stats-row">
-            <div class="stat-card"><div class="stat-ico">${svgIcon('users', 20)}</div><div><div class="stat-num" >${data.userCount}</div><div class="stat-lbl">Foydalanuvchilar</div></div></div>
-            <div class="stat-card"><div class="stat-ico">${svgIcon('edit', 20)}</div><div><div class="stat-num" >${data.totalTests}</div><div class="stat-lbl">Testlar</div></div></div>
-            <div class="stat-card"><div class="stat-ico">${svgIcon('gamepad', 20)}</div><div><div class="stat-num" >${data.activeGames}</div><div class="stat-lbl">Faol o'yinlar</div></div></div>
-            <div class="stat-card"><div class="stat-ico">${svgIcon('trophy', 20)}</div><div><div class="stat-num">${data.resultsCount}</div><div class="stat-lbl">Natijalar</div></div></div>
-            <div class="stat-card"><div class="stat-ico">${svgIcon('user', 20)}</div><div><div class="stat-num">${data.totalPlayers}</div><div class="stat-lbl">Jami o'yinchilar</div></div></div>
+          <div class="adm-kpi-grid">
+            <div class="stat-card"><div class="stat-ico">${svgIcon('users', 20)}</div><div><div class="stat-num">${Number(data.userCount || 0)}</div><div class="stat-lbl">Jami foydalanuvchilar</div><div class="stat-sub">+${Number(rb.newLast7d || 0)} oxirgi 7 kun</div></div></div>
+            <div class="stat-card"><div class="stat-ico">${svgIcon('gamepad', 20)}</div><div><div class="stat-num">${Number(data.resultsCount || 0)}</div><div class="stat-lbl">Jami o'yinlar</div><div class="stat-sub">${Number(data.liveCastSessions || 0)} jonli · ${Number(data.archivedCastGames || 0)} arxiv</div></div></div>
+            <div class="stat-card"><div class="stat-ico">${svgIcon('target', 20)}</div><div><div class="stat-num">${Number(mt.total || 0)}</div><div class="stat-lbl">Oraliq nazoratlar</div><div class="stat-sub">${Number(mt.open || 0)} ochiq · ${Number(mt.attempts || 0)} urinish</div></div></div>
+            <div class="stat-card"><div class="stat-ico">${svgIcon('layers', 20)}</div><div><div class="stat-num">${Number(yk.banks || 0)}</div><div class="stat-lbl">Subtest &amp; Mock bazasi</div><div class="stat-sub">${Number(yk.subtests || 0)} subtest · ${Number(yk.questions || 0)} savol</div></div></div>
+            <div class="stat-card"><div class="stat-ico">${svgIcon('edit', 20)}</div><div><div class="stat-num">${Number(data.totalTests || 0)}</div><div class="stat-lbl">Tuzilgan testlar</div><div class="stat-sub">${Number(data.publicTestsCount || 0)} ommaviy</div></div></div>
+            <div class="stat-card"><div class="stat-ico">${svgIcon('trophy', 20)}</div><div><div class="stat-num">${Number(data.totalPlayers || 0)}</div><div class="stat-lbl">Jami o'yinchilar</div><div class="stat-sub">O'rtacha ${Number(data.avgPlayers || 0)} / o'yin</div></div></div>
           </div>
-          ${(data.fanStats || []).map(f => `
-            <div class="admin-fan-item">
-              <div><div class="admin-fan-item-name">${svgIcon('book', 16)} ${f.name}</div><div class="admin-fan-item-meta">${f.count} ta savol</div></div>
+
+          <div class="adm-stats-split">
+            <div class="admin-card adm-stats-box">
+              <div class="admin-sec-hd">
+                <div class="admin-sec-title">${svgIcon('users', 16)} Foydalanuvchilar taqsimoti</div>
+                <span class="badge">${Number(reg.students || 0)} talaba · ${Number(reg.groups || 0)} guruh</span>
+              </div>
+              ${barRow('Talabalar', rb.student || 0, totalUsers, 'is-cyan')}
+              ${barRow("O'qituvchilar", rb.teacher || 0, totalUsers, 'is-green')}
+              ${barRow('Kutilayotgan arizalar', rb.teacherPending || 0, totalUsers, 'is-amber')}
+              ${barRow('Bloklanganlar', rb.blocked || 0, totalUsers, 'is-red')}
             </div>
-          `).join('')}
+
+            <div class="admin-card adm-stats-box">
+              <div class="admin-sec-hd">
+                <div class="admin-sec-title">${svgIcon('barChart', 16)} Kontent va baholash</div>
+                <span class="badge">${Number(yk.publicRecords || 0)} Mock/Subtest natija</span>
+              </div>
+              ${barRow('Shaxsiy va ommaviy testlar', data.totalTests || 0, contentMax, 'is-cyan')}
+              ${barRow('Cast o\'yinlar tarixi', data.castGamesCount || 0, contentMax, 'is-green')}
+              ${barRow('Oraliq nazoratlar', mt.total || 0, contentMax, 'is-amber')}
+              ${barRow('Subtest / Mock fan banklari', yk.banks || 0, contentMax, 'is-cyan')}
+            </div>
+          </div>
+
+          <div class="admin-card adm-stats-recent">
+            <div class="admin-sec-hd">
+              <div class="admin-sec-title">${svgIcon('award', 16)} So'nggi Cast o'yinlari</div>
+              <button type="button" class="admin-link-btn" onclick="switchTab('results')">Barcha natijalar &rarr;</button>
+            </div>
+            ${recentRows.length ? `
+              <div class="table-wrap dt-wrap"><table class="dt">
+                <thead><tr><th>O'yin nomi</th><th>Mezbon</th><th class="dt-num">Ishtirokchi</th><th>Holat</th><th>Sana</th></tr></thead>
+                <tbody>
+                  ${recentRows.map(g => `
+                    <tr>
+                      <td><strong>${esc(g.testName)}</strong>${g.code ? ' <span class="badge">' + esc(g.code) + '</span>' : ''}</td>
+                      <td>${g.host ? '@' + esc(g.host) : '—'}</td>
+                      <td class="dt-num">${Number(g.totalPlayers || 0)} ta</td>
+                      <td><span class="badge ${g.status === 'archived' ? '' : 'badge-success'}">${g.status === 'archived' ? 'Arxiv' : (g.status === 'legacy' ? 'Legacy' : 'Faol')}</span></td>
+                      <td>${g.date ? new Date(g.date).toLocaleDateString('uz-UZ') : '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table></div>
+            ` : '<div class="admin-empty">Hali yakunlangan Cast o\'yinlari yo\'q</div>'}
+          </div>
         `;
+        wrap.querySelectorAll('.adm-bar-fill[data-pct]').forEach((el) => {
+          el.style.width = (el.getAttribute('data-pct') || '0') + '%';
+        });
       } catch(e) {
-        wrap.innerHTML = '<div class="admin-empty" style="color:var(--deborah-semantic-color-action-primary);">Yuklab bo\'lmadi</div>';
+        wrap.innerHTML = '<div class="admin-empty">Statistika yuklab bo\'lmadi</div>';
       }
     }
 

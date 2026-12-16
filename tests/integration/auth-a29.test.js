@@ -29,7 +29,7 @@ function csrfFrom(html) {
 }
 
 async function registerUser(agent, username) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   const res = await agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     mode: 'reg', consent: 'on', _csrf: csrf, username,
@@ -40,7 +40,7 @@ async function registerUser(agent, username) {
 
 async function freshLogin(agent, username) {
   const fresh = supertest.agent(app);
-  const page = await fresh.get('/user/login?lang=uz');
+  const page = await fresh.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   await fresh.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     _csrf: csrf, username, password: 'parol-2026-x-uzun', lang: 'uz',
@@ -69,7 +69,7 @@ describe('AUTH A-29 — Account security events + password/email change', () => 
 
     // Asosiy agentda parolni o'zgartirish
     await agent.get('/user/panel');
-    const csrf = csrfFrom((await agent.get('/user/login?lang=uz')).text);
+    const csrf = csrfFrom((await agent.get('/user/login?lang=uz').redirects(1)).text);
     // session'da bo'lgan agent — panel CSRF
     const pPage = await agent.get('/user/panel');
     const m = pPage.text.match(/window\.__CSRF_TOKEN\s*=\s*("([^"]+)"|'([^']+)')/);

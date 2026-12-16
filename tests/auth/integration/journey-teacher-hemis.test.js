@@ -124,7 +124,7 @@ describe('AUTH D-17 §08 — teacher approval journey', () => {
 
     // Qayta login → /teacher
     const agent2 = supertest.agent(app);
-    const loginPage = await agent2.get('/user/login?lang=uz');
+    const loginPage = await agent2.get('/user/login?lang=uz').redirects(1);
     const lcsrf = csrfFrom(loginPage.text);
     // Admin tasdiqlashda parol = login + '123' (login = email local part = uname)
     const teacherPassword = uname + '123';

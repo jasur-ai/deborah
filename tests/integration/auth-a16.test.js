@@ -53,7 +53,7 @@ const csrfFrom = (html) => {
 /** Register (auto-login) → yangi agent + CSRF. */
 async function registerAndLogin(username, pw, xff) {
   const a = supertest.agent(httpServer);
-  const page = await a.get('/user/login').set('X-Forwarded-For', xff);
+  const page = await a.get('/user/login').redirects(1).set('X-Forwarded-For', xff);
   await a
     .post('/user/login')
     .set('X-Forwarded-For', xff)
@@ -77,7 +77,7 @@ const tg = (agent, path, body, xff, csrf) => {
 /** Anon sessiya uchun CSRF + cookie (login sahifasidan). */
 async function freshCsrf(xff) {
   const a = supertest.agent(httpServer);
-  const page = await a.get('/user/login').set('X-Forwarded-For', xff);
+  const page = await a.get('/user/login').redirects(1).set('X-Forwarded-For', xff);
   return { agent: a, csrf: csrfFrom(page.text) };
 }
 

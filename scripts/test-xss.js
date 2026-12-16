@@ -15,7 +15,7 @@
 
 import { readFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -158,11 +158,11 @@ test(
   'Expected: userName escaped in innerHTML'
 );
 
-// Check testKey is escaped for onclick
+// Check testKey is escaped / URL-encoded before rendering in HTML/href
 test(
   'search: esc(r.testKey) used',
-  panelSrc.includes('esc(r.testKey)'),
-  'Expected: testKey escaped in onclick handler'
+  panelSrc.includes('esc(r.testKey)') || panelSrc.includes('encodeURIComponent(String(r.testKey'),
+  'Expected: testKey escaped or encodeURIComponent-encoded in search card'
 );
 
 // Check old XSS patterns are removed (no raw ${r.testName})
@@ -450,7 +450,7 @@ let serverReady = false;
 try {
   // Import createApp() and start the server on the test port ourselves —
   // server.js only listens when run directly (isMainModule), not when imported.
-  const serverModule = await import(join(ROOT, 'server.js'));
+  const serverModule = await import(pathToFileURL(join(ROOT, 'server.js')).href);
   const { httpServer: hs } = await serverModule.createApp();
   if (hs && !hs.listening) {
     hs.listen(HTTP_PORT, '127.0.0.1');
@@ -472,7 +472,7 @@ try {
   if (!serverReady) throw new Error('Server not ready');
 
   // ── 7a. Route availability ──
-  const routes = ['/', '/play', '/arena', '/user/login', '/css/style.css', '/js/main.js'];
+  const routes = ['/', '/play', '/arena', '/css/style.css', '/js/main.js'];
   for (const route of routes) {
     try {
       const res = await fetch(BASE + route, { redirect: 'manual' });
@@ -484,6 +484,16 @@ try {
     } catch (e) {
       test(`HTTP ${route}`, false, e.message);
     }
+  }
+  try {
+    const loginRes = await fetch(BASE + '/user/login', { redirect: 'manual' });
+    test(
+      'HTTP 302 redirect: /user/login -> /#auth',
+      loginRes.status === 302 && String(loginRes.headers.get('location') || '').includes('#auth'),
+      `Got ${loginRes.status} (${loginRes.headers.get('location')})`
+    );
+  } catch (e) {
+    test('HTTP /user/login', false, e.message);
   }
 
   // ── 7b. Search API returns JSON (even 401) ──

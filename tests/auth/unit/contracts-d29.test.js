@@ -97,7 +97,7 @@ describe('AUTH D-29/§D-30 — OpenAPI CI step', () => {
     const docPath = path.join(__dirname, '../../../docs/openapi-auth.json');
     if (!existsSync(docPath)) return; // generator ishga tushirilmagan — CI'da fail qilmaydi
     const current = JSON.stringify(buildOpenApiSpec(), null, 2);
-    const committed = readFileSync(docPath, 'utf8').trim();
+    const committed = readFileSync(docPath, 'utf8').replace(/\r\n/g, '\n').trim();
     expect(current, 'openapi-auth.json eskirgan — `node scripts/openapi-generate.js` ishga tushiring').toBe(committed);
   });
 });

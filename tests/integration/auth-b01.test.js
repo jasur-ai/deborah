@@ -28,7 +28,7 @@ function csrfFrom(html) {
 }
 
 async function register(agent, username, email) {
-  const page = await agent.get('/user/login?lang=uz');
+  const page = await agent.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   return agent.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     mode: 'reg', consent: 'on', _csrf: csrf, username,
@@ -39,7 +39,7 @@ async function register(agent, username, email) {
 
 async function login(agent, username) {
   const fresh = supertest.agent(app);
-  const page = await fresh.get('/user/login?lang=uz');
+  const page = await fresh.get('/user/login?lang=uz').redirects(1);
   const csrf = csrfFrom(page.text);
   await fresh.post('/user/login').set('x-forwarded-for', nextIp()).type('form').send({
     _csrf: csrf, username, password: 'parol-2026-x-uzun', lang: 'uz',

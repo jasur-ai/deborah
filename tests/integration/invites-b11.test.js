@@ -34,7 +34,7 @@ const ROWS = [
 ];
 
 async function loginTeacher(agent, username) {
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const m = page.text.match(/name="_csrf"\s+value="([^"]+)"/);
   const csrf = m ? m[1] : '';
   const res = await agent

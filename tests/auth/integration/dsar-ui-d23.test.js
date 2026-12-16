@@ -80,7 +80,7 @@ const stamp = Date.now() % 1000000;
 async function registerAndLogin() {
   const uname = `d23u_${stamp}_${Math.floor(Math.random() * 100000)}`;
   const email = `d23_${Date.now()}_${Math.floor(Math.random() * 1000000)}@test.uz`;
-  const { csrf, cookie } = await getPage('/user/login');
+  const { csrf, cookie } = await getPage('/?lang=uz');
   const res = await fetch(`${BASE}/user/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': XFF, cookie },
@@ -92,7 +92,7 @@ async function registerAndLogin() {
 }
 
 async function login(username, password, xff = XFF) {
-  const { csrf, cookie } = await getPage('/user/login');
+  const { csrf, cookie } = await getPage('/?lang=uz');
   return fetch(`${BASE}/user/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': xff, cookie },
@@ -175,17 +175,20 @@ describe('AUTH D-23 §06-§12 — DSAR UI/SLA (wsl)', () => {
     }
 
     // Login blok (soft-deleted user kira olmaydi) — status='blocked' → AUTH C-02 §10 permanent lock.
-    // Haqiqiy o'chirilgan user bilan login: muvaffaqiyatli login 302 (panel) bo'lardi,
-    // bloklangan/noto'g'ri login esa forma 200 bilan qayta render (renderUserLogin).
-    // 200 = blok ishladi (generic riskBlocked xabar, enumeration yo'q).
-    const { csrf: c2, cookie: c2c } = await getPage('/user/login');
+    // Landing-auth: bloklangan/noto'g'ri login /#auth'ga error bilan redirect (302) yoki 200 qaytaradi, /user/panel ga EMAS.
+    const { csrf: c2, cookie: c2c } = await getPage('/?lang=uz');
     const loginRes = await fetch(`${BASE}/user/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': XFF, cookie: c2c },
       redirect: 'manual',
       body: new URLSearchParams({ _csrf: c2, lang: 'uz', mode: 'login', username: delUname, password: PW }).toString(),
     });
-    expect(loginRes.status).toBe(200);
+    expect([200, 302]).toContain(loginRes.status);
+    if (loginRes.status === 302) {
+      const loc = loginRes.headers.get('location') || '';
+      expect(loc).toContain('error=');
+      expect(loc).not.toContain('/user/panel');
+    }
   });
 
   it('4) restrict → status restricted true/false', async () => {

@@ -37,7 +37,7 @@ describe('AUTH D-14 §18 — CSRF guard', () => {
 
   it('GET /user/login CSRF token render qiladi (formda hidden)', async () => {
     const req = await createRequest();
-    const res = await req.get('/user/login').expect(200);
+    const res = await req.get('/user/login').redirects(1).expect(200);
     expect(res.text).toMatch(/name="_csrf"/);
     // token 64 hex (32 bayt)
     const m = res.text.match(/name="_csrf" value="([0-9a-f]{64})"/);

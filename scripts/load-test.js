@@ -18,7 +18,7 @@
  * Exit code 0 = all selected profiles pass their SLOs; 1 = any fail.
  */
 
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,7 +26,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 let reliability;
 try {
-  reliability = await import(path.join(ROOT, 'src/modules/reliability/index.js'));
+  reliability = await import(pathToFileURL(path.join(ROOT, 'src/modules/reliability/index.js')).href);
 } catch (_) {
   console.error('Cannot load reliability module');
   process.exit(2);

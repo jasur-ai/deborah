@@ -57,7 +57,7 @@ describe('AUTH D-06 — login → metric / /metrics', () => {
   it('POST /user/login success → auth_login_total{outcome:success} + histogram; GET /metrics format', async () => {
     const agent = supertest.agent(appRef);
     // CSRF
-    const page = await agent.get('/user/login');
+    const page = await agent.get('/user/login').redirects(1);
     const csrf = getCsrfToken(page.text);
     expect(csrf).toBeTruthy();
 
@@ -91,7 +91,7 @@ describe('AUTH D-06 — login → metric / /metrics', () => {
 
   it('xato parol → auth_login_total{outcome:failed}', async () => {
     const agent = supertest.agent(appRef);
-    const page = await agent.get('/user/login');
+    const page = await agent.get('/user/login').redirects(1);
     const csrf = getCsrfToken(page.text);
     const res = await agent.post('/user/login')
       .set('x-forwarded-for', '203.0.113.202')
@@ -109,7 +109,7 @@ describe('AUTH D-06 — login → metric / /metrics', () => {
     // Alert threshold'ni to'ldiramiz: 20+ login, 50% fail
     for (let i = 0; i < 11; i++) {
       const agent = supertest.agent(appRef);
-      const page = await agent.get('/user/login');
+      const page = await agent.get('/user/login').redirects(1);
       const csrf = getCsrfToken(page.text);
       await agent.post('/user/login')
         .set('x-forwarded-for', '203.0.113.210')

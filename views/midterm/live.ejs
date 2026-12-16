@@ -168,7 +168,7 @@
         </div>
 
         <div id="ml-bonus-wrap" hidden>
-          <h2 class="ml-sec-title" style="margin-bottom:10px">📊 Natijalar reytingi (10 ballik tizim)</h2>
+          <h2 class="ml-sec-title" style="margin-bottom:10px">Natijalar reytingi (10 ballik tizim)</h2>
           <div class="ml-players" id="ml-bonus-list"></div>
         </div>
       </div>
@@ -369,7 +369,7 @@
             var sb = document.createElement('div');
             sb.className = 'ml-player-sub';
             var stLabel = isDq
-              ? ('🚫 Diskvalifikatsiya (' + (exitsN || 3) + '/3)')
+              ? ('✕ Diskvalifikatsiya (' + (exitsN || 3) + '/3)')
               : (a.submitted
                 ? (exitsN > 0 ? ('✓ Topshirdi (qayta: ' + exitsN + ')') : '✓ Topshirdi')
                 : (exitsN > 0 ? ('↻ Qayta boshlangan (' + exitsN + '/3)') : '● Ishlamoqda'));
@@ -424,17 +424,37 @@
         }
       }
 
+      var livePollInFlight = false;
+      var livePollTimer = null;
+      var liveClosed = false;
       async function pollResults() {
-        if (document.visibilityState === 'hidden') return;
+        if (liveClosed) return;
+        if (livePollInFlight) return;
+        if (document.visibilityState === 'hidden') {
+          livePollTimer = setTimeout(pollResults, 4000);
+          return;
+        }
+        livePollInFlight = true;
         try {
           var r = await fetch('/user/api/midterm/' + encodeURIComponent(midId) + '/results', { credentials: 'same-origin', cache: 'no-store' });
           var j = await r.json().catch(function () { return {}; });
           renderLive(j);
-        } catch (_) {}
+          if (j && j.status === 'closed') {
+            liveClosed = true;
+            var sn = document.getElementById('ml-sync-note');
+            if (sn) sn.textContent = 'Nazorat yakunlangan';
+            return;
+          }
+        } catch (_) {} finally {
+          livePollInFlight = false;
+          if (!liveClosed) {
+            clearTimeout(livePollTimer);
+            livePollTimer = setTimeout(pollResults, 4000);
+          }
+        }
       }
 
       pollResults();
-      setInterval(pollResults, 4000);
     })();
   </script>
 </body>

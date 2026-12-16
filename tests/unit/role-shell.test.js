@@ -174,10 +174,11 @@ describe('roles — can() permission helper', () => {
 
 describe('roles — renderRoleNav', () => {
   it('renders nav sections and links as HTML', () => {
-    const html = renderRoleNav('teacher', '/teacher');
+    const html = renderRoleNav('teacher', '/teacher?tab=students');
     expect(html).toContain('shell-nav-link');
-    expect(html).toContain('Ish maydoni');
-    expect(html).toContain("Umumiy ko'rinish"); // BUG-034
+    expect(html).toContain("O'qituvchi");
+    expect(html).toContain('Talabalar');
+    expect(html).toContain('Oraliq nazorat');
     expect(html).toContain('active');
   });
 

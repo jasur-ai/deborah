@@ -44,7 +44,7 @@ function ipFor(seed) {
 }
 
 async function getCsrf(agent) {
-  const res = await agent.get('/user/login');
+  const res = await agent.get('/user/login').redirects(1);
   const m = res.text.match(/name="_csrf"\s+value="([^"]+)"/);
   return m ? m[1] : '';
 }

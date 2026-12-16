@@ -89,7 +89,7 @@
       <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></svg>
     </button>
     <a class="kbtn" href="#auth" data-i18n="hdr.kirish">Kirish</a>
-    <button class="hbtn" id="hbtn" type="button" aria-label="Menyu" aria-haspopup="menu" aria-expanded="false" aria-controls="hmenu">
+    <button class="hbtn" id="hbtn" type="button" aria-label="Menyu" aria-haspopup="true" aria-expanded="false" aria-controls="hmenu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
     </button>
   </div>
@@ -118,11 +118,11 @@
 </div>
 
 <!-- S31: menyu — O'NG TEPADA (⋮). Admin FAQAT shu yerda. -->
-<div class="hmenu" id="hmenu" role="menu">
-  <a href="/ustoz" role="menuitem" data-i18n="hm.kirish">Kirish</a>
-  <a href="/admin/login" role="menuitem" data-i18n="admin.btn">Admin</a>
-  <a href="#cast" role="menuitem" data-i18n="hm.cast">Cast</a>
-  <a href="#kontakt" role="menuitem" data-i18n="hm.documents">Hujjatlar</a>
+<div class="hmenu" id="hmenu" role="navigation" aria-label="Menyu">
+  <a href="/ustoz" data-i18n="hm.kirish">Kirish</a>
+  <a href="/admin/login" data-i18n="admin.btn">Admin</a>
+  <a href="#cast" data-i18n="hm.cast">Cast</a>
+  <a href="#kontakt" data-i18n="hm.documents">Hujjatlar</a>
   <span class="hmenu-sep" aria-hidden="true"></span>
   <span class="hmenu-lbl" data-i18n="ftr.col4t">Til</span>
   <span class="lang hmenu-lang" role="group" aria-label="Til">
@@ -170,8 +170,8 @@
       <div class="auth-card">
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
         <div class="auth-head">
-          <div class="uz-card-crest" aria-hidden="true">
-            <img src="/images/logo-vintage.png?v=5" alt="" width="38" height="44">
+          <div class="uz-card-crest">
+            <img src="/images/logo-vintage.png?v=5" alt="Deborah" width="38" height="44">
           </div>
           <div class="k" data-i18n="auth.k">Deborah hisobi</div>
           <h2 data-i18n="auth.h2">Hisobingizga kiring</h2>
@@ -194,7 +194,7 @@
           <div class="fld"><label for="lEmail" data-i18n="auth.loginId">Email yoki username</label><input id="lEmail" name="username" type="text" autocomplete="username" required></div>
           <div class="fld"><label for="lPass" data-i18n="auth.pass">Parol</label><span class="pw-wrap ta-pw-wrap"><input id="lPass" name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" data-pw-toggle="lPass" aria-label="Parolni ko'rsatish" aria-pressed="false"><span data-pw-toggle-label>👁</span></button></span></div>
           <button class="btn btn-gold auth-submit" type="submit" data-i18n="auth.login">Kirish</button>
-          <div class="auth-msg" id="doneLogin"></div>
+          <div class="auth-msg" id="doneLogin" role="alert" aria-live="polite"></div>
         </form>
         <form id="fTeacherApply" action="/api/ustoz/apply" method="POST" hidden>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">

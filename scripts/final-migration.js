@@ -21,7 +21,7 @@
  * Exit code 0 = analysis ok (quarantine may exist — report shows it).
  */
 
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 import { readFileSync, existsSync } from 'fs';
 
@@ -34,7 +34,7 @@ const rehearsal = process.argv.includes('--rehearsal');
 
 let migration;
 try {
-  migration = await import(path.join(ROOT, 'src/modules/legacy-migration/index.js'));
+  migration = await import(pathToFileURL(path.join(ROOT, 'src/modules/legacy-migration/index.js')).href);
 } catch (_) {
   console.error('Cannot load legacy-migration module');
   process.exit(2);
@@ -43,7 +43,7 @@ try {
 let institutional = null;
 if (rehearsal) {
   try {
-    institutional = await import(path.join(ROOT, 'src/modules/institutional/index.js'));
+    institutional = await import(pathToFileURL(path.join(ROOT, 'src/modules/institutional/index.js')).href);
   } catch (_) {
     console.error('Cannot load institutional module');
     process.exit(2);

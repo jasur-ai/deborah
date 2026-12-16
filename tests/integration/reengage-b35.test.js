@@ -59,7 +59,7 @@ async function seedInactiveUser({ key, email, days, prefs }) {
 
 async function loginUser(key) {
   const agent = supertest.agent(app);
-  const page = await agent.get('/user/login');
+  const page = await agent.get('/user/login').redirects(1);
   const csrf = (page.text.match(/name="_csrf"\s+value="([^"]+)"/) || [])[1];
   const r = await agent.post('/user/login').type('form').set('x-forwarded-for', '203.0.113.99').send({
     _csrf: csrf, lang: 'uz', mode: 'login', username: key, password: PW,
