@@ -18,11 +18,10 @@ let cookie = '';
 
 // ── Login (fetch + cookie jar) — socket'ga extraHeaders orqali session yuborish ──
 async function login(username = 'user', password = 'user') {
-  const loginPage = await fetch(`${serverUrl}/user/login`, { redirect: 'manual' });
+  const loginPage = await fetch(`${serverUrl}/`, { redirect: 'follow' });
   const html = await loginPage.text();
-  const csrf = (html.match(/name="_csrf" value="([^"]+)"/) || [])[1];
+  const csrf = (html.match(/name="_csrf"\s+value="([^"]+)"/) || html.match(/window\.__CSRF_TOKEN\s*=\s*['"]([^'"]+)['"]/) || [])[1] || '';
   const setCookie = loginPage.headers.get('set-cookie') || '';
-  const sess = (setCookie.split(';')[0] || '').split('=')[0];
   const initial = setCookie.split(';')[0];
 
   const res = await fetch(`${serverUrl}/user/login`, {

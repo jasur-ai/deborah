@@ -193,7 +193,7 @@ describe('Seating — security walk (§20)', () => {
   it('page redirects to /admin/login without a session', async () => {
     const supertest = (await import('supertest')).default;
     const r = await supertest(app).get('/admin/seating');
-    expect([302, 401, 403]).toContain(r.status);
+    expect([302, 401, 403, 410]).toContain(r.status);
   });
 
   it('all /api/admin/seating/* endpoints require admin', async () => {

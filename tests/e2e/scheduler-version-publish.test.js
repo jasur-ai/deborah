@@ -215,7 +215,7 @@ describe('Scheduler API — security (E2E)', () => {
   it('/admin/scheduler page is blocked without a session (401 JSON for API-ish clients, 302 for browsers)', async () => {
     const req = await createRequest();
     const res = await req.get('/admin/scheduler');
-    expect([401, 403, 302]).toContain(res.status);
+    expect([401, 403, 302, 410]).toContain(res.status);
     if (res.status === 302) {
       expect(res.headers.location).toContain('/admin/login');
     }

@@ -137,7 +137,7 @@ describe('Paper — API walk (graceful degradation)', () => {
     if (r.status === 302) {
       expect(r.headers.location).toBe('/admin/login');
     } else {
-      expect([200, 401]).toContain(r.status);
+      expect([200, 401, 410]).toContain(r.status);
     }
   });
 

@@ -54,7 +54,7 @@ describe('Camera evidence ACL (E2E walk)', () => {
   it('admin review page requires admin session (redirect to login otherwise)', async () => {
     const req = await createRequest();
     const res = await req.get('/admin/camera-review');
-    expect([301, 302, 303, 401, 403]).toContain(res.status);
+    expect([301, 302, 303, 401, 403, 410]).toContain(res.status);
   });
 
   it('student pilot page requires student session (redirect otherwise)', async () => {

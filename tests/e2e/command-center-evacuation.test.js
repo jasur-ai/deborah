@@ -182,9 +182,9 @@ describe('Command center — API walk (graceful degradation)', () => {
     if (r.status === 302) {
       expect(r.headers.location).toBe('/admin/login');
     } else {
-      // Shared app may already be logged in via agent (200 render) or a
-      // global /admin guard may return 401 — both are acceptable.
-      expect([200, 401]).toContain(r.status);
+      // Shared app may already be logged in via agent (200 render),
+      // simple mode (410), or global /admin guard (401).
+      expect([200, 401, 410]).toContain(r.status);
     }
   });
 

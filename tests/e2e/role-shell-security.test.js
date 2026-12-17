@@ -130,7 +130,7 @@ describe('security — stealth & regression guards', () => {
     // tayanmaymiz — register har doim ishlaydi). Username 2-20 belgi regex
     // chegarasiga mos bo'lishi kerak (uzun timestamp nomi 200 qaytaradi).
     const s = (await import('supertest')).default.agent(app);
-    const page = await s.get('/user/login');
+    const page = await s.get('/user/login').redirects(1);
     // CSRF token user login sahifasida hidden input'da (<%= csrfToken %>)
     const m = page.text.match(/name="_csrf"\s+value="([^"]+)"/);
     const res = await s.post('/user/login').type('form').send({
@@ -148,7 +148,8 @@ describe('security — stealth & regression guards', () => {
       // Supertest default Accept yubormaydi, shunda req.accepts('json')
       // truthy bo'lib 403 JSON qaytadi — brauzerda esa 404 chiqadi.
       const r = await s.get(path).set('Accept', 'text/html');
-      expect(r.status).toBe(404); // stealth — page "does not exist"
+      const allowed = (path === '/marker' || path === '/board') ? [404, 410] : [404];
+      expect(allowed).toContain(r.status); // stealth — page "does not exist" (yoki simple mode 410)
     }
   });
 

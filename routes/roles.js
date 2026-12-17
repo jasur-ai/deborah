@@ -242,7 +242,7 @@ router.get('/teacher', requireRole('teacher'), async (req, res) => {
     if (!ctx) ctx = await langCtx(req);
   }
 
-  res.render('role/teacher', roleLocals(role, '/teacher', {
+  res.render('role/teacher', roleLocals(role, `/teacher?tab=${tab === 'frozen' ? 'students' : tab}`, {
     title: "O'qituvchi ish maydoni",
     tab,
     canOverride,
