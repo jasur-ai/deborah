@@ -508,7 +508,7 @@
       }, pf);
     renderChips('cs-s-auto-chips',
       [['strict', 'Yoniq'], ['soft', 'O‘chiq']],
-      timerMode === 'off' ? 'soft' : timerMode,
+      m('playback.advanceMode', 'fully_auto') === 'fully_auto' ? 'strict' : 'soft',
       (v) => {
         // C4-10: 'Avtomatik o'tkazish' faqat keyingi savol oqimini boshqaradi:
         // Yoniq — to'liq avto zanjir (shohsupa 5s → keyingi savol o'zi ochiladi).
@@ -528,7 +528,7 @@
       lbSel, (v) => {
         if (v === 'top_every') setOverride('leaderboard', { visibility: 'top_n', finalVisibility: 'top_n', frequency: 'every_question', showExactScore: true, topN: 10, anonymizeLowRanks: false });
         else if (v === 'end') setOverride('leaderboard', { visibility: 'off_during_learning', finalVisibility: 'top_n', frequency: 'end_only', showExactScore: true, topN: 10, anonymizeLowRanks: false });
-        else setOverride('leaderboard', { visibility: 'off_during_learning', finalVisibility: 'top_n', frequency: 'end_only', showExactScore: true, topN: 10, anonymizeLowRanks: false });
+        else setOverride('leaderboard', { visibility: 'off_during_learning', finalVisibility: 'off_during_learning', frequency: 'never', showExactScore: false, topN: 10, anonymizeLowRanks: true });
       }, pf);
     renderChips('cs-s-sfx-chips',
       [['off', 'O‘chiq'], ['low', 'Past'], ['on', 'Yoniq']],

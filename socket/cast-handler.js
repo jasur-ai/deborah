@@ -1341,8 +1341,9 @@ export function setupCastHandlers(io, socket) {
 
   async function openQuestionNow(sessionId, questionId, afterRevision) {
     try {
+      cancelAutoPodium(sessionId);
       const state = await getState(sessionId);
-      if (!state || state.questionId !== questionId) return; // stale
+      if (!state || state.questionId !== questionId || state.phase === CAST_PHASES.QUESTION_OPEN || state.phase === CAST_PHASES.ENDED) return; // stale
       const config = await getConfig(sessionId);
       const openedAt = Date.now();
       const closesAt = computeClosesAt({ mode: config?.timer?.mode || 'soft', defaultSeconds: config?.timer?.defaultSeconds || 30, openedAt });
@@ -1573,6 +1574,7 @@ export function setupCastHandlers(io, socket) {
       return ackSend({ ok: false, commandId: cmd.commandId, error: { code: 'INVALID_PHASE', message: 'Self-paced poygada normal next ishlamaydi' } });
     }
     cancelSessionTimer(cmd.sessionId);
+    cancelAutoPodium(cmd.sessionId);
     const nextPos = state.questionPosition + 1;
     if (nextPos >= state.totalQuestions) {
       return handleSessionEnd(cmd, actor, ackSend);
@@ -1726,12 +1728,17 @@ export function setupCastHandlers(io, socket) {
         let autoHoldMs = 0;
         if (showMidPodium) {
           const vis = config.leaderboard.visibility;
-          await emitLeaderboardProjections(sessionId, { visibility: vis }).catch(() => {});
+          let latestRevision = state.revision;
           if (state.phase === CAST_PHASES.QUESTION_LOCKED) {
             const evLb = { type: 'cast:leaderboardShown', payload: { shownAt: Date.now(), autoPodium: true }, serverAt: Date.now() };
             const nextLb = applyEvent(state, evLb);
-            await commitEvent({ sessionId, expectedRevision: state.revision, event: evLb, state: nextLb }).catch((e) => console.error('[Cast] podium phase commit error:', e.message));
+            const resLb = await commitEvent({ sessionId, expectedRevision: state.revision, event: evLb, state: nextLb }).catch((e) => {
+              console.error('[Cast] podium phase commit error:', e.message);
+              return null;
+            });
+            if (resLb && resLb.revision) latestRevision = resLb.revision;
           }
+          await emitLeaderboardProjections(sessionId, { visibility: vis, revision: latestRevision }).catch(() => {});
           autoHoldMs = adv && adv !== CAST_ADVANCE_MODE.HOST_CONTROLLED ? 5000 : 0;
           const serverAt = Date.now();
           const scores = await getScores(sessionId).catch(() => ({}));
@@ -1748,6 +1755,7 @@ export function setupCastHandlers(io, socket) {
             const personal = personalProjection(ranked, entry.participantId, 1);
             if (!personal) continue;
             io.to(participantRoom(sessionId, entry.participantId)).emit('cast:podiumShow', {
+              revision: latestRevision,
               questionId: state.questionId,
               personal,
               totalParticipants: ranked.length,
@@ -1756,6 +1764,7 @@ export function setupCastHandlers(io, socket) {
             });
           }
           io.to(rooms(sessionId)).emit('cast:podiumShow', {
+            revision: latestRevision,
             questionId: state.questionId,
             topN: publicPodium,
             autoHoldMs,
@@ -1805,7 +1814,7 @@ export function setupCastHandlers(io, socket) {
   // ── STYLE S32 — LEADERBOARD PROJECTIONS (shared emit) ──
   // Public Top-N (max 5, low ranks yashirin) + personal projection (participant-private)
   // + team leaderboard. Visibility config'ga bo'ysunadi.
-  async function emitLeaderboardProjections(sessionId, { visibility, final = false } = {}) {
+  async function emitLeaderboardProjections(sessionId, { visibility, final = false, revision = null } = {}) {
     const config = (await getConfig(sessionId).catch(() => null)) || {};
     const lb = config.leaderboard || {};
     const activeVisibility = visibility || (final ? lb.finalVisibility || lb.visibility : lb.visibility) || CAST_LB_VISIBILITY.OFF_DURING_LEARNING;
@@ -1817,6 +1826,7 @@ export function setupCastHandlers(io, socket) {
     const topN = Math.max(1, Math.min(lb.topN || 5, 5)); // S32.02: public Top N default max 5
     const showExact = !!lb.showExactScore;
     const serverAt = Date.now();
+    const revField = revision ? { revision } : {};
 
     // S32.03/S32.04: neutral list + subtle medal tones — client'da; server safe aliases
     const publicProj = publicTopN(ranked, { topN, showExactScore: showExact });
@@ -1824,6 +1834,7 @@ export function setupCastHandlers(io, socket) {
     // Public (projector + director) — individual low ranks ochilmaydi
     if (activeVisibility === CAST_LB_VISIBILITY.TOP_N || activeVisibility === CAST_LB_VISIBILITY.RELATIVE_NEIGHBORS) {
       io.to(rooms(sessionId)).emit(CAST_EVENTS.LEADERBOARD_UPDATED, {
+        ...revField,
         mode: 'public_top_n',
         visibility: activeVisibility,
         topN: publicProj,
@@ -1845,6 +1856,7 @@ export function setupCastHandlers(io, socket) {
         // C4-09: shaxsiy proyeksiya faqat ushbu participant'ning tracked socket'lariga
         // (identity server-side; boshqa participant/socket olmaydi — S32.05)
         io.to(trackedSocketsFor(entry.participantId)).emit(CAST_EVENTS.LEADERBOARD_UPDATED, {
+          ...revField,
           mode: 'personal',
           visibility: activeVisibility,
           personal,
@@ -3791,6 +3803,7 @@ export function setupCastHandlers(io, socket) {
     if (![CAST_PHASES.QUESTION_LOCKED, CAST_PHASES.REVEAL].includes(state.phase)) {
       return ackSend({ ok: false, commandId: cmd.commandId, error: { code: 'INVALID_PHASE', message: 'Savol yopilgach muhokama ochiladi' } });
     }
+    cancelAutoPodium(cmd.sessionId);
     const config = await getConfig(cmd.sessionId);
     if (config?.responsiveTeaching?.discussionEnabled === false) {
       return ackSend({ ok: false, commandId: cmd.commandId, error: { code: 'INVALID_PHASE', message: 'Bu rejimda muhokama o‘chirilgan' } });
@@ -3824,6 +3837,7 @@ export function setupCastHandlers(io, socket) {
       return ackSend({ ok: false, commandId: cmd.commandId, error: { code: 'INVALID_PHASE', message: 'Muhokama davomida revote ochiladi' } });
     }
     cancelSessionTimer(cmd.sessionId);
+    cancelAutoPodium(cmd.sessionId);
     const config = await getConfig(cmd.sessionId);
     const seconds = Math.min(300, Math.max(10, Number(cmd.payload?.seconds) || config?.timer?.defaultSeconds || 30));
     const openedAt = Date.now();

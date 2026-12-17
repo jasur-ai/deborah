@@ -726,7 +726,7 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
 }
 
 /* ── C4-02 Hybrid / low-bandwidth (participant) ── */
-.part-net {
+.part-net-banner {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -738,13 +738,14 @@ body.part-pref-contrast .part-state-banner { border-width: 2px; }
   background: rgba(255,255,255,0.06);
   border: 1px solid rgba(255,255,255,0.12);
 }
-.part-net-dot {
+.part-net-banner .part-net-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   background: #7FA055;
   flex-shrink: 0;
 }
+.part-net-banner[hidden] { display: none !important; }
 .part-net-bad { background: #f87171; }
 .part-net-low { background: #fbbf24; }
 

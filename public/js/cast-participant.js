@@ -823,28 +823,28 @@
 
   // C4-02: network status banner (item 6 — text status)
   function renderNetworkStatus() {
-    const el = $('part-net');
+    const el = $('part-net-banner');
     if (!el || !netProfile) return;
-    const dot = $('part-net-dot');
-    const text = $('part-net-text');
+    const dot = $('part-net-banner-dot');
+    const text = $('part-net-banner-text');
     if (!navigator.onLine) {
       el.hidden = false;
-      dot.className = 'part-net-dot part-net-bad';
-      text.textContent = 'Oflayn — javoblar saqlanib qayta yuboriladi';
+      if (dot) dot.className = 'part-net-dot part-net-bad';
+      if (text) text.textContent = 'Oflayn — javoblar saqlanib qayta yuboriladi';
       return;
     }
     const online = client && client.socket && client.socket.connected;
     if (!online) {
       el.hidden = false;
-      dot.className = 'part-net-dot part-net-bad';
-      text.textContent = 'Server bilan aloqa yo‘qolgan — qayta ulanmoqda…';
+      if (dot) dot.className = 'part-net-dot part-net-bad';
+      if (text) text.textContent = 'Server bilan aloqa yo‘qolgan — qayta ulanmoqda…';
       return;
     }
     const lbw = netProfile.lowBandwidth;
     if (lbw && lbw.enabled) {
       el.hidden = false;
-      dot.className = 'part-net-dot part-net-low';
-      text.textContent = 'Past tezlik rejimi — media kamaytirilgan';
+      if (dot) dot.className = 'part-net-dot part-net-low';
+      if (text) text.textContent = 'Past tezlik rejimi — media kamaytirilgan';
       return;
     }
     el.hidden = true;

@@ -144,7 +144,7 @@
 
   function announce(msg, assertive) {
     const el = assertive ? $('alert-live') : $('status-live');
-    el.textContent = msg;
+    if (el) el.textContent = msg;
   }
 
   // Buyruq xatosi — ham screen-reader'ga (announce), ham KO'RINADIGAN banner'ga.
@@ -165,6 +165,7 @@
   // C5-07 (item 10): degraded health indicator — teacherga simple signal
   function setHealth(state) {
     const el = $('dir-health');
+    if (!el) return;
     el.className = 'dir-health ' + state;
     el.textContent =
       state === 'online' ? '● Barqaror'
@@ -533,7 +534,7 @@
       case 'cast:questionPaused':
         document.body.dataset.paused = '1';
         stopTimerUI();
-        $('dir-timer-val').textContent = '⏸';
+        if ($('dir-timer-val')) $('dir-timer-val').textContent = '⏸';
         announce('Savol pauza qilindi');
         break;
       case 'cast:questionResumed':
@@ -565,7 +566,7 @@
       case 'cast:revoteClosed': {
         phase = 'REVEAL';
         stopTimerUI();
-        $('dir-timer-val').textContent = '—';
+        if ($('dir-timer-val')) $('dir-timer-val').textContent = '—';
         break;
       }
       case 'cast:voteMatrix': {
@@ -741,12 +742,12 @@
       case 'cast:questionClosed':
         phase = 'QUESTION_LOCKED';
         stopTimerUI();
-        $('dir-timer-val').textContent = '—';
+        if ($('dir-timer-val')) $('dir-timer-val').textContent = '—';
         break;
       case 'cast:questionLocked':
         phase = 'QUESTION_LOCKED';
         stopTimerUI();
-        $('dir-timer-val').textContent = '—';
+        if ($('dir-timer-val')) $('dir-timer-val').textContent = '—';
         break;
       case 'cast:roundSummary': {
         const correct = new Set(Array.isArray(data.correctOptionIds) ? data.correctOptionIds : []);
@@ -801,7 +802,7 @@
       case 'cast:answerCount': {
         const answered = data.answered ?? 0;
         const total = data.total ?? 0;
-        $('dir-evidence').hidden = false;
+        if ($('dir-evidence')) $('dir-evidence').hidden = false;
         renderEvidence({ accepted: answered, eligible: total, active: total });
         break;
       }
@@ -815,7 +816,7 @@
       }
       case 'cast:evidenceUpdated': {
         // C3-01: Teacher-private evidence panel
-        $('dir-evidence').hidden = false;
+        if ($('dir-evidence')) $('dir-evidence').hidden = false;
         renderEvidence(data);
         break;
       }

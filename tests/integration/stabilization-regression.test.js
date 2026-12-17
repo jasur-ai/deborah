@@ -7,6 +7,8 @@
  *   3. Admin statistics overview (roleBreakdown, midterms, yakuniy, recentGames) & cast_game_history merge
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import supertest from 'supertest';
 import { createApp } from '../../server.js';
 import { fb } from '../../firebase/admin.js';
@@ -368,5 +370,75 @@ describe('Stabilization Regression Suite', () => {
     const tchMidterm = await tch.get('/user/midterm');
     expect(tchMidterm.status).toBe(200);
     expect(tchMidterm.text).not.toContain(`TalabaSecretPublic_${stamp}`);
+  });
+
+  it('6) Cast Studio presets, unique participant network IDs, session creation & race-safe handler wiring', async () => {
+    const partEjs = fs.readFileSync(path.join(process.cwd(), 'views/cast/participant.ejs'), 'utf8');
+    expect(partEjs.match(/id="part-net"/g)?.length).toBe(1);
+    expect(partEjs.match(/id="part-net-text"/g)?.length).toBe(1);
+    expect(partEjs.match(/id="part-net-banner"/g)?.length).toBe(1);
+
+    const studioJs = fs.readFileSync(path.join(process.cwd(), 'public/js/cast-studio.js'), 'utf8');
+    expect(studioJs).toContain("m('playback.advanceMode', 'fully_auto') === 'fully_auto' ? 'strict' : 'soft'");
+    expect(studioJs).toContain("frequency: 'never'");
+
+    const castHandlerSrc = fs.readFileSync(path.join(process.cwd(), 'socket/cast-handler.js'), 'utf8');
+    expect(castHandlerSrc.match(/cancelAutoPodium\(/g)?.length).toBeGreaterThanOrEqual(9);
+    expect(castHandlerSrc).toContain('revision: latestRevision,');
+
+    const stu = await seedAndLogin(studentName, 'student');
+    const csrf = (await stu.get('/api/csrf-token')).body.csrfToken;
+    const testKey = `cast_reg_${stamp}`;
+    await fb.set(`users/${studentName}/tests/${testKey}`, {
+      name: `CastRegTest_${stamp}`,
+      isPublic: false,
+      questions: [
+        { text: 'Cast Q1?', options: [{ text: 'A', isCorrect: true }, { text: 'B', isCorrect: false }] },
+        { text: 'Cast Q2?', options: [{ text: 'C', isCorrect: false }, { text: 'D', isCorrect: true }] },
+      ],
+      created_at: Date.now(),
+    });
+
+    const preflight = await stu
+      .post('/api/cast/preflight')
+      .set('X-CSRF-Token', csrf)
+      .send({
+        source: { type: 'user', key: testKey },
+        presetId: 'classic_live',
+      });
+    expect(preflight.status).toBe(200);
+    expect(preflight.body.ok).toBe(true);
+    expect(preflight.body.preflightId).toBeTruthy();
+
+    const created = await stu
+      .post('/api/cast/sessions')
+      .set('X-CSRF-Token', csrf)
+      .send({
+        preflightId: preflight.body.preflightId,
+        source: { type: 'user', key: testKey },
+        presetId: 'classic_live',
+        overrides: {
+          playback: { advanceMode: 'host_controlled' },
+          leaderboard: { visibility: 'off_during_learning', finalVisibility: 'off_during_learning', frequency: 'never', showExactScore: false },
+        },
+      });
+    expect(created.status).toBe(200);
+    expect(created.body.ok).toBe(true);
+    expect(created.body.sessionId).toBeTruthy();
+    expect(created.body.directorUrl).toMatch(/^\/cast\/[^/]+\/director/);
+    expect(created.body.projectorUrl).toMatch(/^\/cast\/[^/]+\/projector\?t=/);
+    expect(created.body.joinUrl).toMatch(/^\/play\?code=/);
+
+    const cfgSnap = await fb.get(`cast_sessions/${created.body.sessionId}/config`);
+    expect(cfgSnap.exists()).toBe(true);
+    expect(cfgSnap.val().playback?.advanceMode).toBe('host_controlled');
+    expect(cfgSnap.val().leaderboard?.frequency).toBe('never');
+
+    const dirPage = await stu.get(created.body.directorUrl);
+    expect(dirPage.status).toBe(200);
+    const projPage = await stu.get(created.body.projectorUrl);
+    expect(projPage.status).toBe(200);
+    const partPage = await stu.get(created.body.joinUrl).redirects(3);
+    expect(partPage.status).toBe(200);
   });
 });
