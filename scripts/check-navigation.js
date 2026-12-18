@@ -46,7 +46,7 @@ check('nav.ejs Teachers link', /nav-link[^>]*>.*Teachers/i.test(navEjs));
 check('nav.ejs Cast link', /nav-link[^>]*>.*Cast/i.test(navEjs));
 check('nav.ejs Ready tests link', /nav-link[^>]*>.*Ready tests/i.test(navEjs));
 check('nav.ejs Resources link', /nav-link[^>]*>.*Resources/i.test(navEjs));
-check('nav.ejs Login + CTA (login branch)', navEjs.includes('/user/login'));
+check('nav.ejs Login + CTA (login branch)', navEjs.includes('/user/login') || navEjs.includes('/#auth'));
 check('nav.ejs CTA primary', navEjs.includes('nav-btn--primary'));
 check('nav.ejs hech qanday /admin/ href yoq', !/\/admin\//.test(navEjs));
 

@@ -57,22 +57,25 @@ describe('T-03 cast-staging: 3s rule', () => {
     expect((await emit('cast:sessionStart', {})).ok).toBe(true);
     expect((await emit('cast:questionOpen', {})).ok).toBe(true);
 
-    // Staging: savol matni + 4 variant KO'RINADI (bosilmaydi — disabled),
-    // "3s" countdown yozuv yo'q (jimjit progress chiziq)
+    // Staging (12/2026): 3s tayyorgarlikda savol matni ko'rinadi, variantlar esa
+    // savol ochilguncha yashirin (bosilmaydi), countdown yozuvi yo'q.
     await page.waitForFunction(() => {
       const qEl = document.getElementById('part-question');
-      return qEl && !qEl.hidden && document.querySelectorAll('#part-options .cast-option').length === 4;
+      const txt = document.getElementById('part-q-text')?.textContent || '';
+      return qEl && !qEl.hidden && txt.includes('Staging test savol');
     }, { timeout: 7000 });
-    const during = await page.evaluate(() => ({
-      qText: document.getElementById('part-q-text')?.textContent,
-      optBtns: document.querySelectorAll('#part-options .cast-option').length,
-      disabledBtns: document.querySelectorAll('#part-options .cast-option[disabled]').length,
-      noCountdownText: !(document.getElementById('part-question')?.textContent || '').match(/Fikrlash vaqti|^\s*[123]\s*$/m),
-      oldChipGone: !document.getElementById('part-stage-cd'),
-    }));
+    const during = await page.evaluate(() => {
+      const wrap = document.getElementById('part-options');
+      const activeBtns = document.querySelectorAll('#part-options .cast-option:not([disabled])').length;
+      return {
+        qText: document.getElementById('part-q-text')?.textContent,
+        optionsHiddenOrDisabled: !wrap || wrap.hidden || activeBtns === 0,
+        noCountdownText: !(document.getElementById('part-question')?.textContent || '').match(/Fikrlash vaqti|^\s*[123]\s*$/m),
+        oldChipGone: !document.getElementById('part-stage-cd'),
+      };
+    });
     expect(during.qText).toContain('Staging test savol');
-    expect(during.optBtns).toBe(4);
-    expect(during.disabledBtns).toBe(4);
+    expect(during.optionsHiddenOrDisabled).toBe(true);
     expect(during.noCountdownText).toBe(true);
     expect(during.oldChipGone).toBe(true);
 

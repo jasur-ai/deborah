@@ -207,8 +207,204 @@ body.shell-open { overflow: hidden; }
 }
 .nav-burger { display: none; }
 
-/* Reduced motion — drawer/a11y (S17.07) */
+/* ── Modern Mobile Shell: sticky app header + bottom thumb bar ── */
+.shell-mobile-bar,
+.shell-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .shell-mobile-bar {
+    position: sticky;
+    top: 0;
+    z-index: 260;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 54px;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px;
+    background: color-mix(in srgb, var(--deborah-semantic-color-surface-default) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--deborah-semantic-color-border-subtle);
+  }
+  .shell-mobile-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .shell-mobile-bar .shell-burger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: var(--deborah-radius-sm, 10px);
+    flex-shrink: 0;
+  }
+  .shell-mobile-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    text-decoration: none;
+    color: var(--deborah-semantic-color-text-primary);
+  }
+  .shell-mobile-logo {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+  .shell-mobile-brand-name {
+    font-family: var(--deborah-typography-font-display, var(--font-display));
+    font-size: 0.88rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--deborah-semantic-color-action-primary);
+    white-space: nowrap;
+  }
+  .shell-mobile-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    max-width: 148px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--deborah-semantic-color-surface-raised);
+    border: 1px solid var(--deborah-semantic-color-border-default);
+    color: var(--deborah-semantic-color-text-primary);
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    transition: border-color .16s ease, background-color .16s ease;
+  }
+  .shell-mobile-user:hover {
+    border-color: var(--deborah-semantic-color-action-primary);
+    text-decoration: none;
+  }
+  .shell-mobile-user-ico {
+    display: inline-flex;
+    color: var(--deborah-semantic-color-action-primary);
+    flex-shrink: 0;
+  }
+  .shell-mobile-user-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shell-sidebar {
+    width: min(84vw, 310px);
+    border-radius: 0 20px 20px 0;
+    visibility: hidden;
+    transition: transform .26s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .26s;
+  }
+  body.shell-open .shell-sidebar {
+    visibility: visible;
+    transition: transform .26s cubic-bezier(.22, 1, .36, 1), visibility 0s;
+  }
+
+  .shell-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 270;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--deborah-semantic-color-surface-raised) 94%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--deborah-semantic-color-border-default);
+    box-shadow: 0 -8px 24px color-mix(in srgb, var(--deborah-semantic-color-surface-sunken) 45%, transparent);
+  }
+  .shell-bottom-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    min-width: 44px;
+    padding: 4px 2px;
+    border: none;
+    border-radius: var(--deborah-radius-sm, 10px);
+    background: transparent;
+    color: var(--deborah-semantic-color-text-muted);
+    text-decoration: none;
+    font: inherit;
+    cursor: pointer;
+    transition: color .15s ease, background-color .15s ease, transform .15s ease;
+  }
+  .shell-bottom-item:active {
+    transform: scale(0.96);
+  }
+  .shell-bottom-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 26px;
+    border-radius: 999px;
+    transition: background-color .18s ease, color .18s ease;
+  }
+  .shell-bottom-lbl {
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .shell-bottom-item.active {
+    color: var(--deborah-semantic-color-action-primary);
+  }
+  .shell-bottom-item.active .shell-bottom-ico {
+    background: var(--deborah-semantic-color-action-primary-soft);
+    color: var(--deborah-semantic-color-action-primary);
+  }
+  .shell-bottom-item:focus-visible,
+  .shell-mobile-user:focus-visible,
+  .shell-mobile-brand:focus-visible {
+    outline: 3px solid var(--deborah-semantic-color-focus-ring);
+    outline-offset: 2px;
+  }
+  body.shell-hide-bottom-nav .shell-bottom-nav {
+    display: none;
+  }
+  body:has(.shell-bottom-nav):not(.shell-hide-bottom-nav) .main,
+  body:has(.shell-bottom-nav):not(.shell-hide-bottom-nav) .shell-main {
+    padding-top: 14px;
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+  body:has(.shell-bottom-nav):not(.shell-hide-bottom-nav) .toast-region,
+  body:has(.shell-bottom-nav):not(.shell-hide-bottom-nav) .update-banner,
+  body:has(.shell-bottom-nav):not(.shell-hide-bottom-nav) .pwa-install-banner,
+  body:has(.shell-bottom-nav):not(.shell-hide-bottom-nav) .evm-toast {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Reduced motion & transparency (S17.07 / S38.06) */
 @media (prefers-reduced-motion: reduce) {
-  .shell-sidebar, .nav-links { transition: none !important; }
+  .shell-sidebar, .nav-links, .shell-bottom-item, .shell-bottom-ico { transition: none !important; }
   .shell-overlay { transition: none !important; }
+  .shell-mobile-bar, .shell-bottom-nav { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .shell-mobile-bar, .shell-bottom-nav {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--deborah-semantic-color-surface-raised);
+  }
 }

@@ -82,9 +82,12 @@
     .tp-test-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
     .quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:14px;}
     @media(max-width:640px){
-      .topbar{flex-direction:column;align-items:flex-start;}
-      .topbar-right{width:100%;}
-      .topbar-right .tp-btn{flex:1 1 auto;}
+      .topbar{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;}
+      .topbar-right{width:auto;justify-content:flex-end;}
+      .topbar-right a[href="/user/profile"],.topbar-right .hi-sub{display:none;}
+      .role-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;}
+      .role-tabs::-webkit-scrollbar{display:none;}
+      .role-tab{flex:0 0 auto;white-space:nowrap;}
       .tp-search{width:100%;}
       .tp-tests-actions{width:100%;}
       .tp-tests-actions .tp-btn{flex:1 1 auto;}

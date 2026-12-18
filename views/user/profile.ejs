@@ -130,6 +130,8 @@
 
       <% if (_priv && !_mfaOn) { %>
       <div class="hint" style="margin-top:12px">Hisobingiz xavfsizligi uchun ikki bosqichli tasdiqlashni (2FA) yoqishni tavsiya qilamiz.</div>
+      <% } else if (!_mfaOn) { %>
+      <div class="hint" style="margin-top:12px"><%= _pt('bcHintStudent') %></div>
       <% } %>
 
       <div class="actions">

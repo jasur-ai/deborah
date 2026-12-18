@@ -161,6 +161,7 @@
     ['catalog', 'runner', 'result'].forEach((v) => {
       $('yk-view-' + v)?.classList.toggle('yk-hidden', v !== name);
     });
+    document.body.classList.toggle('shell-hide-bottom-nav', name === 'runner');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -725,6 +726,18 @@
     document.querySelectorAll('[data-yk-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.activeTab = btn.getAttribute('data-yk-tab') === 'mock' ? 'mock' : 'subtest';
+        renderCatalog();
+      });
+    });
+
+    document.querySelectorAll('[data-yk-nav]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        state.activeTab = link.getAttribute('data-yk-nav') === 'mock' ? 'mock' : 'subtest';
+        stopRunTimer();
+        hideConfirmBar();
+        state.run = null;
+        switchView('catalog');
         renderCatalog();
       });
     });

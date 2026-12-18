@@ -16,20 +16,25 @@
      focus first focusable. Close: X / overlay / Escape / route →
      trigger focus restore. */
   function initShellDrawer() {
-    var burger = document.querySelector('[data-shell-open]');
-    if (!burger) return;
+    var burgers = document.querySelectorAll('[data-shell-open]');
+    if (!burgers.length) return;
 
-    var sidebar = document.getElementById('shell-sidebar') || burger.closest('.shell-sidebar') || document.querySelector('.shell-sidebar');
-    var overlay = document.querySelector('.shell-overlay[data-shell-close], [data-shell-overlay]');
+    var sidebar = document.getElementById('shell-sidebar') || burgers[0].closest('.shell-sidebar') || document.querySelector('.shell-sidebar');
     var prevFocus = null;
 
     function isOpen() { return document.body.classList.contains('shell-open'); }
 
-    function open() {
+    function setExpanded(val) {
+      for (var j = 0; j < burgers.length; j++) {
+        burgers[j].setAttribute('aria-expanded', val);
+      }
+    }
+
+    function open(triggerEl) {
       if (isOpen()) return;
-      prevFocus = document.activeElement;
+      prevFocus = triggerEl || document.activeElement;
       document.body.classList.add('shell-open');
-      burger.setAttribute('aria-expanded', 'true');
+      setExpanded('true');
       if (sidebar) {
         var first = sidebar.querySelector(FOCUSABLE);
         if (first) { first.focus(); }
@@ -40,18 +45,49 @@
     function close() {
       if (!isOpen()) return;
       document.body.classList.remove('shell-open');
-      burger.setAttribute('aria-expanded', 'false');
+      setExpanded('false');
       if (prevFocus && prevFocus.focus) { prevFocus.focus(); }
     }
 
-    burger.addEventListener('click', function () {
-      if (isOpen()) { close(); } else { open(); }
-    });
+    for (var b = 0; b < burgers.length; b++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          if (isOpen()) { close(); } else { open(btn); }
+        });
+      })(burgers[b]);
+    }
 
     // Close buttons + overlay
     var closers = document.querySelectorAll('[data-shell-close]');
     for (var i = 0; i < closers.length; i++) {
       closers[i].addEventListener('click', close);
+    }
+
+    // Auto-close on link tap inside mobile drawer
+    if (sidebar) {
+      sidebar.addEventListener('click', function (e) {
+        if (e.target && e.target.closest('a.shell-nav-link, a.shell-account-menu-item')) {
+          close();
+        }
+      });
+
+      // Swipe left inside drawer to dismiss smoothly on touch phones
+      var sx = 0, sy = 0, tracking = false;
+      sidebar.addEventListener('touchstart', function (e) {
+        if (!isOpen() || !e.touches || !e.touches.length) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+      sidebar.addEventListener('touchend', function (e) {
+        if (!tracking || !isOpen() || !e.changedTouches || !e.changedTouches.length) return;
+        tracking = false;
+        var dx = e.changedTouches[0].clientX - sx;
+        var dy = e.changedTouches[0].clientY - sy;
+        if (dx < -56 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          close();
+        }
+      }, { passive: true });
     }
 
     // Escape closes (S17.07)

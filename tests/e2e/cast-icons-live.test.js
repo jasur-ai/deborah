@@ -193,8 +193,10 @@ describe('T-05 cast-icons: jonli emoji→ikonka ko‘rik', () => {
     // session end
     expect((await emit('cast:sessionEnd', {})).ok).toBe(true);
     await page.waitForFunction(() => {
+      const k = document.getElementById('part-podium-kicker');
+      const pod = document.getElementById('part-podium');
       const t = document.getElementById('part-reveal-title');
-      return t && t.textContent === 'Sessiya tugadi';
+      return (pod && !pod.hidden && k && /O‘yin tugadi|Shoxsupa/i.test(k.textContent || '')) || (t && t.textContent === 'Sessiya tugadi');
     }, { timeout: 8000 });
     st = await waitEmojiFree(page);
     expect(st.clean, 'session end ekranida emoji qolmagan').toBe(true);

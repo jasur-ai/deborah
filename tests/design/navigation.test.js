@@ -108,9 +108,24 @@ describe('STEP 17 — Navigation components', () => {
       expect(navEjs).toMatch(/nav-link.*Cast/);
     });
     it('Login + CTA, Admin primary nav da yoq', () => {
-      expect(navEjs).toMatch(/\/user\/login/);
+      expect(navEjs).toMatch(/\/(#auth|user\/login)/);
       expect(navEjs).toMatch(/nav-btn--primary/);
       expect(navEjs).not.toMatch(/\/admin\/login\b/);
+    });
+  });
+
+  describe('S17.13: Mobile app header + bottom thumb navigation', () => {
+    it('sidebar.ejs mobile sticky bar va bottom tab bar render qiladi', () => {
+      expect(sidebar).toMatch(/class="shell-mobile-bar"/);
+      expect(sidebar).toMatch(/class="shell-bottom-nav"/);
+      expect(sidebar).toMatch(/data-shell-open/);
+      expect(sidebar).toMatch(/data-yk-nav="subtest"/);
+      expect(sidebar).toMatch(/data-yk-nav="mock"/);
+    });
+    it('navigation.css mobile bar va bottom nav desktopda yashirin, mobilda korinadi', () => {
+      expect(navCss).toMatch(/\.shell-mobile-bar,\s*\.shell-bottom-nav\s*\{[\s\S]*?display:\s*none/);
+      expect(navCss).toMatch(/\.shell-bottom-nav\s*\{[\s\S]*?env\(safe-area-inset-bottom/);
+      expect(navCss).toMatch(/body\.shell-hide-bottom-nav\s+\.shell-bottom-nav/);
     });
   });
 });

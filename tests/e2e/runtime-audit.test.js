@@ -18,8 +18,8 @@ function watch(page) {
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     const t = m.text();
-    // test env'da AI kalit yo'q → /api/ai/* 503 beradi (graceful fallback bor, kutilgan)
-    if (/503 \(Service Unavailable\)/.test(t)) return;
+    // test env'da AI kalit yo'q → /api/ai/* 503 yoki simple mode'da 410 beradi (graceful fallback bor, kutilgan)
+    if (/503 \(Service Unavailable\)|410 \(Gone\)/.test(t)) return;
     // C test ataylab non-VIP export 403 prob qiladi (dizayn bo'yicha)
     if (/403 \(Forbidden\)/.test(t)) return;
     errs.push('C:' + t.slice(0, 180));

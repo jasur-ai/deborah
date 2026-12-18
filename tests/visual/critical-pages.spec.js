@@ -86,7 +86,7 @@ for (const theme of ['light', 'dark']) {
     const page = await context.newPage();
     await page.goto('/user/login', { waitUntil: 'domcontentloaded' });
     await stabilize(page);
-    await page.locator('#login-username').focus();
+    await page.locator('#lEmail, #login-username').first().focus();
     await page.waitForTimeout(200);
     await expect(page).toHaveScreenshot(
       shotName('login', 'focus', theme, project),

@@ -23,7 +23,15 @@ const _nav = (typeof navItems !== 'undefined' && navItems) ? navItems : null;
 const _simpleMode = (typeof simpleMode === 'undefined') ? true : !!simpleMode;
 const _isActive = (href) => {
   if (!href || href === '/') return _active === href;
-  return _active === href || _active.indexOf(href) === 0;
+  if (_active === href) return true;
+  if (href === '/user/panel' && _active === 'panel') return true;
+  if (href === '/user/tests' && _active === 'tests') return true;
+  if (href === '/user/games' && _active === 'games') return true;
+  if (href === '/user/yakuniy?tab=subtest' && (_active === 'yakuniy-subtest' || _active === 'yakuniy')) return true;
+  if (href === '/user/yakuniy?tab=mock' && _active === 'yakuniy-mock') return true;
+  if (href.indexOf('?') >= 0) return false;
+  if (_active.indexOf('?') >= 0 && _active.split('?')[0] === href) return false;
+  return _active.indexOf(href) === 0;
 };
 // S34h: ROLE_NAV label/section'larini user tili bo'yicha tarjima qilish
 // (navCopy routes/roles.js dan keladi; _sb — AUTH sidebar dict fallback)
@@ -38,7 +46,19 @@ const _nT = (k, fb) => {
 %>
 <a href="#main-content" class="skip-link">Asosiy kontentga o'tish</a>
 
-<button type="button" class="shell-burger" data-shell-open aria-label="Menyu ochish" aria-expanded="false" aria-controls="shell-sidebar"><%- icon('menu', 18) %></button>
+<header class="shell-mobile-bar" role="banner">
+  <div class="shell-mobile-left">
+    <button type="button" class="shell-burger" data-shell-open aria-label="Menyu ochish" aria-expanded="false" aria-controls="shell-sidebar"><%- icon('menu', 20) %></button>
+    <a href="/" class="shell-mobile-brand" aria-label="Deborah bosh sahifa">
+      <img src="/images/logo-vintage.png" alt="" class="logo-img shell-mobile-logo">
+      <span class="shell-mobile-brand-name" aria-hidden="true">DEBORAH</span>
+    </a>
+  </div>
+  <a href="/user/profile" class="shell-mobile-user" aria-label="<%= _st('myProfile', 'Profilim') %>">
+    <span class="shell-mobile-user-ico"><%- icon('user', 14) %></span>
+    <span class="shell-mobile-user-name"><%= _uname || _roleLabel %></span>
+  </a>
+</header>
 
 <aside class="shell-sidebar" id="shell-sidebar" role="navigation" aria-label="Asosiy navigatsiya">
   <div class="shell-side-head">
@@ -89,11 +109,11 @@ const _nT = (k, fb) => {
       <% /* 12/2026 (user qarori): Kuzatuv va Imtihon muzlatilgan (delete emas).
              Panelda Talabalar, Testlarim va Cast boshqaruv ko'rsatiladi. */ %>
       <div class="shell-nav-sec">O'qituvchi</div>
-      <a href="/teacher?tab=students" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('users', 16) %></span><span>Talabalar</span></a>
-      <a href="/teacher?tab=tests" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('fileText', 16) %></span><span>Testlarim</span></a>
-      <a href="/teacher?tab=cast" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('play', 16) %></span><span>Cast boshqaruv</span></a>
-      <a href="/user/games" class="shell-nav-link<%= _active === 'games' ? ' active' : '' %>"><span class="shell-nav-ico"><%- icon('award', 16) %></span><span>O‘yinlar</span></a>
-      <a href="/user/midterm" class="shell-nav-link"><span class="shell-nav-ico"><%- icon('target', 16) %></span><span>Oraliq nazorat</span></a>
+      <a href="/teacher?tab=students" class="shell-nav-link<%= _isActive('/teacher?tab=students') ? ' active' : '' %>" aria-current="<%= _isActive('/teacher?tab=students') ? 'page' : 'false' %>"><span class="shell-nav-ico"><%- icon('users', 16) %></span><span>Talabalar</span></a>
+      <a href="/teacher?tab=tests" class="shell-nav-link<%= _isActive('/teacher?tab=tests') ? ' active' : '' %>" aria-current="<%= _isActive('/teacher?tab=tests') ? 'page' : 'false' %>"><span class="shell-nav-ico"><%- icon('fileText', 16) %></span><span>Testlarim</span></a>
+      <a href="/teacher?tab=cast" class="shell-nav-link<%= _isActive('/teacher?tab=cast') ? ' active' : '' %>" aria-current="<%= _isActive('/teacher?tab=cast') ? 'page' : 'false' %>"><span class="shell-nav-ico"><%- icon('play', 16) %></span><span>Cast boshqaruv</span></a>
+      <a href="/user/games" class="shell-nav-link<%= _isActive('/user/games') ? ' active' : '' %>" aria-current="<%= _isActive('/user/games') ? 'page' : 'false' %>"><span class="shell-nav-ico"><%- icon('award', 16) %></span><span>O‘yinlar</span></a>
+      <a href="/user/midterm" class="shell-nav-link<%= _isActive('/user/midterm') ? ' active' : '' %>" aria-current="<%= _isActive('/user/midterm') ? 'page' : 'false' %>"><span class="shell-nav-ico"><%- icon('target', 16) %></span><span>Oraliq nazorat</span></a>
     <% } else if (_role === 'student') { %>
       <% /* 09/2026: Portfolio bo'limi olib tashlandi (foydalanuvchi qarori).
              'Ish maydoni' bo'limi ichida workspace (Panelim) turadi; Xavfsizlik Akkaunt'ga o'tdi. */ %>
@@ -155,3 +175,71 @@ const _nT = (k, fb) => {
 </aside>
 
 <div class="shell-overlay" data-shell-close aria-hidden="true"></div>
+
+<nav class="shell-bottom-nav" aria-label="Tezkor bo'limlar">
+  <% if (_role === 'student') { %>
+    <a href="/user/panel" class="shell-bottom-item<%= _isActive('/user/panel') ? ' active' : '' %>" aria-current="<%= _isActive('/user/panel') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('grid', 19) %></span>
+      <span class="shell-bottom-lbl">Asosiy</span>
+    </a>
+    <a href="/user/yakuniy?tab=subtest" class="shell-bottom-item<%= _isActive('/user/yakuniy?tab=subtest') ? ' active' : '' %>" aria-current="<%= _isActive('/user/yakuniy?tab=subtest') ? 'page' : 'false' %>" data-yk-nav="subtest">
+      <span class="shell-bottom-ico"><%- icon('layers', 19) %></span>
+      <span class="shell-bottom-lbl">Subtest</span>
+    </a>
+    <a href="/user/yakuniy?tab=mock" class="shell-bottom-item<%= _isActive('/user/yakuniy?tab=mock') ? ' active' : '' %>" aria-current="<%= _isActive('/user/yakuniy?tab=mock') ? 'page' : 'false' %>" data-yk-nav="mock">
+      <span class="shell-bottom-ico"><%- icon('target', 19) %></span>
+      <span class="shell-bottom-lbl">Mock</span>
+    </a>
+    <a href="/user/tests" class="shell-bottom-item<%= _isActive('/user/tests') ? ' active' : '' %>" aria-current="<%= _isActive('/user/tests') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('fileText', 19) %></span>
+      <span class="shell-bottom-lbl">Testlar</span>
+    </a>
+  <% } else if (_role === 'teacher') { %>
+    <a href="/teacher?tab=students" class="shell-bottom-item<%= _isActive('/teacher?tab=students') ? ' active' : '' %>" aria-current="<%= _isActive('/teacher?tab=students') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('users', 19) %></span>
+      <span class="shell-bottom-lbl">Talaba</span>
+    </a>
+    <a href="/teacher?tab=tests" class="shell-bottom-item<%= _isActive('/teacher?tab=tests') ? ' active' : '' %>" aria-current="<%= _isActive('/teacher?tab=tests') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('fileText', 19) %></span>
+      <span class="shell-bottom-lbl">Testlar</span>
+    </a>
+    <a href="/teacher?tab=cast" class="shell-bottom-item<%= _isActive('/teacher?tab=cast') ? ' active' : '' %>" aria-current="<%= _isActive('/teacher?tab=cast') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('play', 19) %></span>
+      <span class="shell-bottom-lbl">Cast</span>
+    </a>
+    <a href="/user/games" class="shell-bottom-item<%= _isActive('/user/games') ? ' active' : '' %>" aria-current="<%= _isActive('/user/games') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('award', 19) %></span>
+      <span class="shell-bottom-lbl">O‘yinlar</span>
+    </a>
+  <% } else if (_role === 'admin') { %>
+    <a href="/admin/dashboard" class="shell-bottom-item<%= _isActive('/admin/dashboard') ? ' active' : '' %>" aria-current="<%= _isActive('/admin/dashboard') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('grid', 19) %></span>
+      <span class="shell-bottom-lbl">Umumiy</span>
+    </a>
+    <a href="/admin/students" class="shell-bottom-item<%= _isActive('/admin/students') ? ' active' : '' %>" aria-current="<%= _isActive('/admin/students') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('user', 19) %></span>
+      <span class="shell-bottom-lbl">Talaba</span>
+    </a>
+    <a href="/admin/teachers" class="shell-bottom-item<%= _isActive('/admin/teachers') ? ' active' : '' %>" aria-current="<%= _isActive('/admin/teachers') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('bookOpen', 19) %></span>
+      <span class="shell-bottom-lbl">Arizalar</span>
+    </a>
+    <a href="/admin/yakuniy" class="shell-bottom-item<%= _isActive('/admin/yakuniy') ? ' active' : '' %>" aria-current="<%= _isActive('/admin/yakuniy') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('layers', 19) %></span>
+      <span class="shell-bottom-lbl">Testlar</span>
+    </a>
+  <% } else { %>
+    <a href="/user/panel" class="shell-bottom-item<%= _isActive('/user/panel') ? ' active' : '' %>" aria-current="<%= _isActive('/user/panel') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('grid', 19) %></span>
+      <span class="shell-bottom-lbl">Panel</span>
+    </a>
+    <a href="/user/profile" class="shell-bottom-item<%= _isActive('/user/profile') ? ' active' : '' %>" aria-current="<%= _isActive('/user/profile') ? 'page' : 'false' %>">
+      <span class="shell-bottom-ico"><%- icon('user', 19) %></span>
+      <span class="shell-bottom-lbl">Profil</span>
+    </a>
+  <% } %>
+  <button type="button" class="shell-bottom-item shell-bottom-menu" data-shell-open aria-label="To'liq menyu" aria-expanded="false" aria-controls="shell-sidebar">
+    <span class="shell-bottom-ico"><%- icon('menu', 19) %></span>
+    <span class="shell-bottom-lbl">Menyu</span>
+  </button>
+</nav>

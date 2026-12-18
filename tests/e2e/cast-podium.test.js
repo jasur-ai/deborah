@@ -191,8 +191,10 @@ describe('T-04 cast-podium: 3s → shohsupa → next (C4-09)', () => {
       return el && !el.hidden;
     }, { timeout: 9000 });
     await a.waitForFunction(() => {
+      const k = document.getElementById('part-podium-kicker');
+      const pod = document.getElementById('part-podium');
       const t = document.getElementById('part-reveal-title');
-      return t && t.textContent === 'Sessiya tugadi';
+      return (pod && !pod.hidden && k && /O‘yin tugadi|Shoxsupa/i.test(k.textContent || '')) || (t && t.textContent === 'Sessiya tugadi');
     }, { timeout: 15000 });
     sock.close();
     await a.close().catch(() => {});

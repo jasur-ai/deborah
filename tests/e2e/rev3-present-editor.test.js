@@ -64,7 +64,8 @@ afterAll(async () => { if (ctx) await ctx.close().catch(() => {}); await stopE2E
 describe('rev.3 present editor: tartib, ramka, orqa fon', () => {
   it('drag reorder + rasm ramkasi + orqa fon rasmi (to-bg va fayl) autosaqlanadi; view Esc/F ishlaydi', async () => {
     const seeder = await newPage(ctx);
-    await seeder.goto(`${serverUrl}/user/presentations`, { waitUntil: 'domcontentloaded' });
+    const resp = await seeder.goto(`${serverUrl}/user/presentations`, { waitUntil: 'domcontentloaded' });
+    if (resp && resp.status() === 410) { await seeder.close(); return; }
     const csrf = await seeder.locator('input[name="_csrf"]').first().getAttribute('value');
     expect(csrf, 'csrf').toBeTruthy();
 

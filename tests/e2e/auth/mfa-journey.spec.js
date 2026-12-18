@@ -27,10 +27,10 @@ test.describe('MFA — student uchun yo\u2018q (yangi spec)', () => {
     await page.check('#reg-consent'); // D-24: qonuniy rozilik
     await page.click('#form-reg .auth-submit');
     await page.waitForURL(/\/(user\/(login|panel)|panel)/, { timeout: 20000 });
-    if (page.url().includes('/login')) {
-      await page.fill('#login-username', username);
-      await page.fill('#login-password', password);
-      await page.click('.auth-submit');
+    if (page.url().includes('/login') || page.url().includes('#auth')) {
+      await page.fill('#lEmail, #login-username', username);
+      await page.fill('#lPass, #login-password', password);
+      await page.click('#fLogin .auth-submit, #form-login .auth-submit, button[type="submit"].auth-submit');
       await page.waitForURL(/\/user\/panel/, { timeout: 20000 });
     }
 
@@ -56,9 +56,9 @@ test.describe('MFA — student uchun yo\u2018q (yangi spec)', () => {
     // S28: GET /user/logout — darhol chiqish (D-17 §06), confirm tugmasi yo'q
     await page.goto('/user/logout');
     await page.goto('/user/login');
-    await page.fill('#login-username', username);
-    await page.fill('#login-password', password);
-    await page.click('.auth-submit');
+    await page.fill('#lEmail, #login-username', username);
+    await page.fill('#lPass, #login-password', password);
+    await page.click('#fLogin .auth-submit, #form-login .auth-submit, button[type="submit"].auth-submit');
     await page.waitForURL(/\/user\/panel/, { timeout: 20000 });
     await expect(page).toHaveURL(/\/user\/panel/);
   });

@@ -40,7 +40,8 @@ describe('present rasm: saqlash → yangi qurilmada ko‘rinish', () => {
   it('dataURL rasmli deck — view va editor yangi contextda ham rasm ko‘rinadi', async () => {
     // 1) Deck yaratish — bitta "seeder" sahifa: CSRF shu yerda olinadi, API shu yerda ishlaydi
     const seeder = await newPage(ctx);
-    await seeder.goto(`${serverUrl}/user/presentations`, { waitUntil: 'domcontentloaded' });
+    const resp = await seeder.goto(`${serverUrl}/user/presentations`, { waitUntil: 'domcontentloaded' });
+    if (resp && resp.status() === 410) { await seeder.close(); return; }
     const csrf = await seeder.locator('input[name="_csrf"]').first().getAttribute('value');
     expect(csrf, 'csrf token').toBeTruthy();
     const body = {

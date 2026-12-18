@@ -34,9 +34,9 @@ test.describe('AUTH D-14 — critical journey', () => {
 
     // Login
     await page.goto('/user/login');
-    await page.fill('#login-username', username);
-    await page.fill('#login-password', password);
-    await page.click('.auth-submit');
+    await page.fill('#lEmail, #login-username', username);
+    await page.fill('#lPass, #login-password', password);
+    await page.click('#fLogin .auth-submit, #form-login .auth-submit, button[type="submit"].auth-submit');
     await page.waitForURL(/\/user\/panel/, { timeout: 20000 });
     await expect(page.locator('#main-content, .panel, .greeting').first()).toBeVisible({ timeout: 15000 });
   });
@@ -74,8 +74,10 @@ test.describe('AUTH D-13/§14 — mobile', () => {
   test('login CTA 390px viewportda above fold', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/user/login');
-    const btn = page.locator('.auth-submit').first();
+    const btn = page.locator('#fLogin .auth-submit, #form-login .auth-submit, button[type="submit"].auth-submit').first();
     await expect(btn).toBeVisible();
+    // /user/login -> /#auth anchor smooth-scroll animatsiyasini kutmasdan formani ko'rinish maydoniga keltiramiz
+    await page.locator('#auth, #form-login').first().evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
     const box = await btn.boundingBox();
     expect(box).not.toBeNull();
     // CTA viewport ichida (above fold) — 844px balandlikda
